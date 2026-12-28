@@ -68,6 +68,30 @@ CONTROL_SV    := $(addprefix $(SRC_DIR)/, $(call read_filelist,$(CORE_F)))
 # list (passing a .svh to Verilator as a compilation unit fails).
 CONTROL_DEPS  := $(CONTROL_SV) $(SVH_SRCS) $(CORE_F) Makefile
 
+# -----------------------------------------------------------------------
+# Simulation-only assertions (rtl/common/src/assertions/taccel_sva.sv).
+# The checker is attached to taccel_top with `bind`; it is NOT in core.f and
+# is never passed to sv2v/Yosys. Every rule that verilates top-module
+# taccel_top compiles it and enables it with --assert, in the normal build
+# directory of that bench. A failed assertion stops the simulation with
+# "%Error: ... Assertion failed in TOP.taccel_top.u_taccel_sva.<name>: ..." on
+# stdout and a non-zero exit status.
+# SVA=0 builds without the checker (and without --assert). Use it only with a
+# private BUILD_DIR: make cannot see that an existing binary was built with
+# the other setting.
+# -----------------------------------------------------------------------
+SVA             ?= 1
+SVA_SV          := $(SRC_DIR)/assertions/taccel_sva.sv
+ifeq ($(SVA),1)
+TOP_SIM_SV      := $(CONTROL_SV) $(SVA_SV)
+TOP_SIM_DEPS    := $(CONTROL_DEPS) $(SVA_SV)
+TOP_SIM_VFLAGS  := --assert
+else
+TOP_SIM_SV      := $(CONTROL_SV)
+TOP_SIM_DEPS    := $(CONTROL_DEPS)
+TOP_SIM_VFLAGS  :=
+endif
+
 .PHONY: all run_program run_program_synth run_program_noovl test_decode test_control test_dma test_helpers test_sfu \
         test_systolic test_systolic_array_chained test_systolic_chained \
         test_systolic_query test_systolic_qkt \
@@ -95,15 +119,15 @@ all: test_decode test_control test_dma test_helpers test_sfu test_systolic
 # -----------------------------------------------------------------------
 # run_program: build the full-program Verilator runner
 # -----------------------------------------------------------------------
-$(BUILD_DIR)/run_program/Vtaccel_top: $(CONTROL_DEPS) run_program.cpp $(TB_HEADERS)
+$(BUILD_DIR)/run_program/Vtaccel_top: $(TOP_SIM_DEPS) run_program.cpp $(TB_HEADERS)
 	mkdir -p $(BUILD_DIR)/run_program
 	$(VERILATOR) $(VFLAGS) \
 	  -GSYSTOLIC_ARCH_MODE=$(SYSTOLIC_ARCH_MODE) \
 	  -GDRAM_SIZE=$(DRAM_SIZE) \
 	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
-	  --top-module taccel_top \
+	  --top-module taccel_top $(TOP_SIM_VFLAGS) \
 	  --Mdir $(BUILD_DIR)/run_program \
-	  $(CONTROL_SV) \
+	  $(TOP_SIM_SV) \
 	  run_program.cpp \
 	  -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
 	$(MAKE) -C $(BUILD_DIR)/run_program -f Vtaccel_top.mk
@@ -124,7 +148,7 @@ run_program: $(BUILD_DIR)/run_program/Vtaccel_top
 # -----------------------------------------------------------------------
 DRAM_SIZE_124M ?= 1073741824
 
-$(BUILD_DIR)/run_program_synth/Vtaccel_top: $(CONTROL_DEPS) run_program.cpp $(TB_HEADERS)
+$(BUILD_DIR)/run_program_synth/Vtaccel_top: $(TOP_SIM_DEPS) run_program.cpp $(TB_HEADERS)
 	mkdir -p $(BUILD_DIR)/run_program_synth
 	$(VERILATOR) $(VFLAGS) \
 	  -GSYSTOLIC_ARCH_MODE=$(SYSTOLIC_ARCH_MODE) \
@@ -133,9 +157,9 @@ $(BUILD_DIR)/run_program_synth/Vtaccel_top: $(CONTROL_DEPS) run_program.cpp $(TB
 	  -GFETCH_BUFFER_ENABLE="1'b1" \
 	  -GDRAM_SIZE=$(DRAM_SIZE_124M) \
 	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
-	  --top-module taccel_top \
+	  --top-module taccel_top $(TOP_SIM_VFLAGS) \
 	  --Mdir $(BUILD_DIR)/run_program_synth \
-	  $(CONTROL_SV) \
+	  $(TOP_SIM_SV) \
 	  run_program.cpp \
 	  -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
 	$(MAKE) -C $(BUILD_DIR)/run_program_synth -f Vtaccel_top.mk
@@ -144,16 +168,16 @@ run_program_synth: $(BUILD_DIR)/run_program_synth/Vtaccel_top
 
 # Corrected hardware baseline: identical compute modes, instruction buffer off.
 # Keep a separate output directory so A/B runs never reuse the wrong binary.
-$(BUILD_DIR)/run_program_synth_nofetch/Vtaccel_top: $(CONTROL_DEPS) run_program.cpp $(TB_HEADERS)
+$(BUILD_DIR)/run_program_synth_nofetch/Vtaccel_top: $(TOP_SIM_DEPS) run_program.cpp $(TB_HEADERS)
 	mkdir -p $(BUILD_DIR)/run_program_synth_nofetch
 	$(VERILATOR) $(VFLAGS) \
 	  -GSYSTOLIC_ARCH_MODE=$(SYSTOLIC_ARCH_MODE) \
 	  -GSFU_SYNTH_MODE=1 -GHELPER_SYNTH_MODE=1 -GFETCH_BUFFER_ENABLE="1'b0" \
 	  -GDRAM_SIZE=$(DRAM_SIZE_124M) \
 	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
-	  --top-module taccel_top \
+	  --top-module taccel_top $(TOP_SIM_VFLAGS) \
 	  --Mdir $(BUILD_DIR)/run_program_synth_nofetch \
-	  $(CONTROL_SV) run_program.cpp \
+	  $(TOP_SIM_SV) run_program.cpp \
 	  -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
 	$(MAKE) -C $(BUILD_DIR)/run_program_synth_nofetch -f Vtaccel_top.mk
 
@@ -173,7 +197,7 @@ run_program_synth_nofetch: $(BUILD_DIR)/run_program_synth_nofetch/Vtaccel_top
 # A/B gates (identical bytes at lower concurrency), and the safe-mode
 # fallback if a future overlap bug needs bisecting.
 # -----------------------------------------------------------------------
-$(BUILD_DIR)/run_program_noovl/Vtaccel_top: $(CONTROL_DEPS) run_program.cpp $(TB_HEADERS)
+$(BUILD_DIR)/run_program_noovl/Vtaccel_top: $(TOP_SIM_DEPS) run_program.cpp $(TB_HEADERS)
 	mkdir -p $(BUILD_DIR)/run_program_noovl
 	$(VERILATOR) $(VFLAGS) \
 	  -GSYSTOLIC_ARCH_MODE=$(SYSTOLIC_ARCH_MODE) \
@@ -183,9 +207,9 @@ $(BUILD_DIR)/run_program_noovl/Vtaccel_top: $(CONTROL_DEPS) run_program.cpp $(TB
 	  -GDRAM_SIZE=$(DRAM_SIZE_124M) \
 	  -GSYS_DMA_OVERLAP="1'b0" \
 	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
-	  --top-module taccel_top \
+	  --top-module taccel_top $(TOP_SIM_VFLAGS) \
 	  --Mdir $(BUILD_DIR)/run_program_noovl \
-	  $(CONTROL_SV) \
+	  $(TOP_SIM_SV) \
 	  run_program.cpp \
 	  -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
 	$(MAKE) -C $(BUILD_DIR)/run_program_noovl -f Vtaccel_top.mk
@@ -213,14 +237,14 @@ test_decode: $(BUILD_DIR)/test_decode/Vtb_decode_unit
 # -----------------------------------------------------------------------
 # test_control: verilate taccel_top + compile + run
 # -----------------------------------------------------------------------
-$(BUILD_DIR)/test_control/Vtaccel_top: $(CONTROL_DEPS) test_control.cpp $(TB_HEADERS)
+$(BUILD_DIR)/test_control/Vtaccel_top: $(TOP_SIM_DEPS) test_control.cpp $(TB_HEADERS)
 	mkdir -p $(BUILD_DIR)/test_control
 	$(VERILATOR) $(VFLAGS) \
 	  -GSYSTOLIC_ARCH_MODE=$(SYSTOLIC_ARCH_MODE) \
 	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
-	  --top-module taccel_top \
+	  --top-module taccel_top $(TOP_SIM_VFLAGS) \
 	  --Mdir $(BUILD_DIR)/test_control \
-	  $(CONTROL_SV) \
+	  $(TOP_SIM_SV) \
 	  test_control.cpp \
 	  -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
 	$(MAKE) -C $(BUILD_DIR)/test_control -f Vtaccel_top.mk
@@ -232,14 +256,14 @@ test_control: $(BUILD_DIR)/test_control/Vtaccel_top
 # -----------------------------------------------------------------------
 # test_dma: verilate taccel_top (with DMA engine) + compile + run
 # -----------------------------------------------------------------------
-$(BUILD_DIR)/test_dma/Vtaccel_top: $(CONTROL_DEPS) test_dma.cpp $(TB_HEADERS)
+$(BUILD_DIR)/test_dma/Vtaccel_top: $(TOP_SIM_DEPS) test_dma.cpp $(TB_HEADERS)
 	mkdir -p $(BUILD_DIR)/test_dma
 	$(VERILATOR) $(VFLAGS) \
 	  -GSYSTOLIC_ARCH_MODE=$(SYSTOLIC_ARCH_MODE) \
 	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
-	  --top-module taccel_top \
+	  --top-module taccel_top $(TOP_SIM_VFLAGS) \
 	  --Mdir $(BUILD_DIR)/test_dma \
-	  $(CONTROL_SV) \
+	  $(TOP_SIM_SV) \
 	  test_dma.cpp \
 	  -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
 	$(MAKE) -C $(BUILD_DIR)/test_dma -f Vtaccel_top.mk
@@ -248,12 +272,12 @@ test_dma: $(BUILD_DIR)/test_dma/Vtaccel_top
 	@echo "--- Running DMA tests ---"
 	$(BUILD_DIR)/test_dma/Vtaccel_top
 
-$(BUILD_DIR)/test_dma_buffer/Vtaccel_top: $(CONTROL_DEPS) test_dma.cpp $(TB_HEADERS)
+$(BUILD_DIR)/test_dma_buffer/Vtaccel_top: $(TOP_SIM_DEPS) test_dma.cpp $(TB_HEADERS)
 	mkdir -p $(BUILD_DIR)/test_dma_buffer
 	$(VERILATOR) $(VFLAGS) -GSYSTOLIC_ARCH_MODE=$(SYSTOLIC_ARCH_MODE) \
 	  -GFETCH_BUFFER_ENABLE="1'b1" -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
-	  --top-module taccel_top --Mdir $(BUILD_DIR)/test_dma_buffer \
-	  $(CONTROL_SV) test_dma.cpp -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
+	  --top-module taccel_top $(TOP_SIM_VFLAGS) --Mdir $(BUILD_DIR)/test_dma_buffer \
+	  $(TOP_SIM_SV) test_dma.cpp -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
 	$(MAKE) -C $(BUILD_DIR)/test_dma_buffer -f Vtaccel_top.mk
 
 test_dma_buffer: $(BUILD_DIR)/test_dma_buffer/Vtaccel_top
@@ -262,14 +286,14 @@ test_dma_buffer: $(BUILD_DIR)/test_dma_buffer/Vtaccel_top
 # -----------------------------------------------------------------------
 # test_helpers: verilate taccel_top (with helper engine) + compile + run
 # -----------------------------------------------------------------------
-$(BUILD_DIR)/test_helpers/Vtaccel_top: $(CONTROL_DEPS) test_helpers.cpp $(TB_HEADERS)
+$(BUILD_DIR)/test_helpers/Vtaccel_top: $(TOP_SIM_DEPS) test_helpers.cpp $(TB_HEADERS)
 	mkdir -p $(BUILD_DIR)/test_helpers
 	$(VERILATOR) $(VFLAGS) \
 	  -GSYSTOLIC_ARCH_MODE=$(SYSTOLIC_ARCH_MODE) \
 	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
-	  --top-module taccel_top \
+	  --top-module taccel_top $(TOP_SIM_VFLAGS) \
 	  --Mdir $(BUILD_DIR)/test_helpers \
-	  $(CONTROL_SV) \
+	  $(TOP_SIM_SV) \
 	  test_helpers.cpp \
 	  -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
 	$(MAKE) -C $(BUILD_DIR)/test_helpers -f Vtaccel_top.mk
@@ -281,14 +305,14 @@ test_helpers: $(BUILD_DIR)/test_helpers/Vtaccel_top
 # -----------------------------------------------------------------------
 # test_sfu: verilate taccel_top (with Stage D SFU) + compile + run
 # -----------------------------------------------------------------------
-$(BUILD_DIR)/test_sfu/Vtaccel_top: $(CONTROL_DEPS) test_sfu.cpp $(TB_HEADERS)
+$(BUILD_DIR)/test_sfu/Vtaccel_top: $(TOP_SIM_DEPS) test_sfu.cpp $(TB_HEADERS)
 	mkdir -p $(BUILD_DIR)/test_sfu
 	$(VERILATOR) $(VFLAGS) \
 	  -GSYSTOLIC_ARCH_MODE=$(SYSTOLIC_ARCH_MODE) \
 	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
-	  --top-module taccel_top \
+	  --top-module taccel_top $(TOP_SIM_VFLAGS) \
 	  --Mdir $(BUILD_DIR)/test_sfu \
-	  $(CONTROL_SV) \
+	  $(TOP_SIM_SV) \
 	  test_sfu.cpp \
 	  -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
 	$(MAKE) -C $(BUILD_DIR)/test_sfu -f Vtaccel_top.mk
@@ -302,15 +326,15 @@ test_sfu: $(BUILD_DIR)/test_sfu/Vtaccel_top
 # All active W8A16 SFU opcodes use the synthesizable pipeline in this build;
 # there is no DPI fallback for those operations.
 # -----------------------------------------------------------------------
-$(BUILD_DIR)/test_sfu_synth/Vtaccel_top: $(CONTROL_DEPS) test_sfu.cpp $(TB_HEADERS)
+$(BUILD_DIR)/test_sfu_synth/Vtaccel_top: $(TOP_SIM_DEPS) test_sfu.cpp $(TB_HEADERS)
 	mkdir -p $(BUILD_DIR)/test_sfu_synth
 	$(VERILATOR) $(VFLAGS) \
 	  -GSYSTOLIC_ARCH_MODE=$(SYSTOLIC_ARCH_MODE) \
 	  -GSFU_SYNTH_MODE=1 \
 	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
-	  --top-module taccel_top \
+	  --top-module taccel_top $(TOP_SIM_VFLAGS) \
 	  --Mdir $(BUILD_DIR)/test_sfu_synth \
-	  $(CONTROL_SV) \
+	  $(TOP_SIM_SV) \
 	  test_sfu.cpp \
 	  -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
 	$(MAKE) -C $(BUILD_DIR)/test_sfu_synth -f Vtaccel_top.mk
@@ -331,15 +355,15 @@ test_ln_quality: $(BUILD_DIR)/test_sfu/Vtaccel_top $(BUILD_DIR)/test_sfu_synth/V
 # the synthesizable helper implementation, including the retained dequant-add
 # primitive chain.
 # -----------------------------------------------------------------------
-$(BUILD_DIR)/test_helpers_synth/Vtaccel_top: $(CONTROL_DEPS) test_helpers.cpp $(TB_HEADERS)
+$(BUILD_DIR)/test_helpers_synth/Vtaccel_top: $(TOP_SIM_DEPS) test_helpers.cpp $(TB_HEADERS)
 	mkdir -p $(BUILD_DIR)/test_helpers_synth
 	$(VERILATOR) $(VFLAGS) \
 	  -GSYSTOLIC_ARCH_MODE=$(SYSTOLIC_ARCH_MODE) \
 	  -GHELPER_SYNTH_MODE=1 \
 	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
-	  --top-module taccel_top \
+	  --top-module taccel_top $(TOP_SIM_VFLAGS) \
 	  --Mdir $(BUILD_DIR)/test_helpers_synth \
-	  $(CONTROL_SV) \
+	  $(TOP_SIM_SV) \
 	  test_helpers.cpp \
 	  -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
 	$(MAKE) -C $(BUILD_DIR)/test_helpers_synth -f Vtaccel_top.mk
@@ -352,16 +376,16 @@ test_helpers_synth: $(BUILD_DIR)/test_helpers_synth/Vtaccel_top
 # test_sfu_helper_synth: BOTH SFU and HELPER on synth paths simultaneously.
 # Catches cross-mode interactions when both mode-1 datapaths are selected.
 # -----------------------------------------------------------------------
-$(BUILD_DIR)/test_sfu_helper_synth/Vtaccel_top: $(CONTROL_DEPS) test_sfu.cpp $(TB_HEADERS)
+$(BUILD_DIR)/test_sfu_helper_synth/Vtaccel_top: $(TOP_SIM_DEPS) test_sfu.cpp $(TB_HEADERS)
 	mkdir -p $(BUILD_DIR)/test_sfu_helper_synth
 	$(VERILATOR) $(VFLAGS) \
 	  -GSYSTOLIC_ARCH_MODE=$(SYSTOLIC_ARCH_MODE) \
 	  -GSFU_SYNTH_MODE=1 \
 	  -GHELPER_SYNTH_MODE=1 \
 	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
-	  --top-module taccel_top \
+	  --top-module taccel_top $(TOP_SIM_VFLAGS) \
 	  --Mdir $(BUILD_DIR)/test_sfu_helper_synth \
-	  $(CONTROL_SV) \
+	  $(TOP_SIM_SV) \
 	  test_sfu.cpp \
 	  -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
 	$(MAKE) -C $(BUILD_DIR)/test_sfu_helper_synth -f Vtaccel_top.mk
@@ -373,14 +397,14 @@ test_sfu_helper_synth: $(BUILD_DIR)/test_sfu_helper_synth/Vtaccel_top
 # -----------------------------------------------------------------------
 # test_systolic: verilate taccel_top (with systolic) + compile + run
 # -----------------------------------------------------------------------
-$(BUILD_DIR)/test_systolic/Vtaccel_top: $(CONTROL_DEPS) test_systolic.cpp $(TB_HEADERS)
+$(BUILD_DIR)/test_systolic/Vtaccel_top: $(TOP_SIM_DEPS) test_systolic.cpp $(TB_HEADERS)
 	mkdir -p $(BUILD_DIR)/test_systolic
 	$(VERILATOR) $(VFLAGS) \
 	  -GSYSTOLIC_ARCH_MODE=$(SYSTOLIC_ARCH_MODE) \
 	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
-	  --top-module taccel_top \
+	  --top-module taccel_top $(TOP_SIM_VFLAGS) \
 	  --Mdir $(BUILD_DIR)/test_systolic \
-	  $(CONTROL_SV) \
+	  $(TOP_SIM_SV) \
 	  test_systolic.cpp \
 	  -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
 	$(MAKE) -C $(BUILD_DIR)/test_systolic -f Vtaccel_top.mk
@@ -415,14 +439,14 @@ test_systolic_array_chained: $(BUILD_DIR)/test_systolic_array_chained/Vsystolic_
 # -----------------------------------------------------------------------
 # test_systolic_chained: top-level chained MATMUL verification
 # -----------------------------------------------------------------------
-$(BUILD_DIR)/test_systolic_chained/Vtaccel_top: $(CONTROL_DEPS) test_systolic_chained.cpp $(TB_HEADERS)
+$(BUILD_DIR)/test_systolic_chained/Vtaccel_top: $(TOP_SIM_DEPS) test_systolic_chained.cpp $(TB_HEADERS)
 	mkdir -p $(BUILD_DIR)/test_systolic_chained
 	$(VERILATOR) $(VFLAGS) \
 	  -GSYSTOLIC_ARCH_MODE=1 \
 	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
-	  --top-module taccel_top \
+	  --top-module taccel_top $(TOP_SIM_VFLAGS) \
 	  --Mdir $(BUILD_DIR)/test_systolic_chained \
-	  $(CONTROL_SV) \
+	  $(TOP_SIM_SV) \
 	  test_systolic_chained.cpp \
 	  -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
 	$(MAKE) -C $(BUILD_DIR)/test_systolic_chained -f Vtaccel_top.mk
@@ -434,14 +458,14 @@ test_systolic_chained: $(BUILD_DIR)/test_systolic_chained/Vtaccel_top
 # -----------------------------------------------------------------------
 # test_accum_snapshot_readback: #114 ACCUM-snapshot readback reproducer
 # -----------------------------------------------------------------------
-$(BUILD_DIR)/test_accum_snapshot_readback/Vtaccel_top: $(CONTROL_DEPS) test_accum_snapshot_readback.cpp $(TB_HEADERS)
+$(BUILD_DIR)/test_accum_snapshot_readback/Vtaccel_top: $(TOP_SIM_DEPS) test_accum_snapshot_readback.cpp $(TB_HEADERS)
 	mkdir -p $(BUILD_DIR)/test_accum_snapshot_readback
 	$(VERILATOR) $(VFLAGS) \
 	  -GSYSTOLIC_ARCH_MODE=1 \
 	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
-	  --top-module taccel_top \
+	  --top-module taccel_top $(TOP_SIM_VFLAGS) \
 	  --Mdir $(BUILD_DIR)/test_accum_snapshot_readback \
-	  $(CONTROL_SV) \
+	  $(TOP_SIM_SV) \
 	  test_accum_snapshot_readback.cpp \
 	  -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
 	$(MAKE) -C $(BUILD_DIR)/test_accum_snapshot_readback -f Vtaccel_top.mk
@@ -704,14 +728,14 @@ test_fp32_gelu_p33: $(BUILD_DIR)/test_fp32_gelu_p33/Vfp32_gelu_p33_tb
 # -----------------------------------------------------------------------
 # test_systolic_query: focused chained query-projection regression
 # -----------------------------------------------------------------------
-$(BUILD_DIR)/test_systolic_query/Vtaccel_top: $(CONTROL_DEPS) test_systolic_query.cpp $(TB_HEADERS)
+$(BUILD_DIR)/test_systolic_query/Vtaccel_top: $(TOP_SIM_DEPS) test_systolic_query.cpp $(TB_HEADERS)
 	mkdir -p $(BUILD_DIR)/test_systolic_query
 	$(VERILATOR) $(VFLAGS) \
 	  -GSYSTOLIC_ARCH_MODE=1 \
 	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
-	  --top-module taccel_top \
+	  --top-module taccel_top $(TOP_SIM_VFLAGS) \
 	  --Mdir $(BUILD_DIR)/test_systolic_query \
-	  $(CONTROL_SV) \
+	  $(TOP_SIM_SV) \
 	  test_systolic_query.cpp \
 	  -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
 	$(MAKE) -C $(BUILD_DIR)/test_systolic_query -f Vtaccel_top.mk
@@ -729,14 +753,14 @@ test_systolic_query: $(BUILD_DIR)/test_systolic_query/Vtaccel_top
 # all current splits for backward compatibility with the old target name.
 # -----------------------------------------------------------------------
 define QKT_SPLIT_RULES
-$$(BUILD_DIR)/test_systolic_qkt_$(1)/Vtaccel_top: $$(CONTROL_DEPS) test_systolic_qkt_$(1).cpp $$(TB_HEADERS)
+$$(BUILD_DIR)/test_systolic_qkt_$(1)/Vtaccel_top: $$(TOP_SIM_DEPS) test_systolic_qkt_$(1).cpp $$(TB_HEADERS)
 	mkdir -p $$(BUILD_DIR)/test_systolic_qkt_$(1)
 	$$(VERILATOR) $$(VFLAGS) \
 	  -GSYSTOLIC_ARCH_MODE=1 \
 	  -I$$(INCLUDE_DIR) -I$$(SYSTOLIC_DIR) \
-	  --top-module taccel_top \
+	  --top-module taccel_top $$(TOP_SIM_VFLAGS) \
 	  --Mdir $$(BUILD_DIR)/test_systolic_qkt_$(1) \
-	  $$(CONTROL_SV) \
+	  $$(TOP_SIM_SV) \
 	  test_systolic_qkt_$(1).cpp \
 	  -CFLAGS "-I$$(CURDIR)/include $$(CXXFLAGS)"
 	$$(MAKE) -C $$(BUILD_DIR)/test_systolic_qkt_$(1) -f Vtaccel_top.mk
@@ -772,15 +796,15 @@ test_systolic_qkt: test_systolic_qkt_basic test_systolic_qkt_replay \
 # Pre-fix:  raw_hazard_consecutive FAILS (stale HI sampled → wrong address).
 # Post-fix: all three sub-tests PASS.
 # -----------------------------------------------------------------------
-$(BUILD_DIR)/test_addr_raw_hazard/Vtaccel_top: $(CONTROL_DEPS) test_addr_raw_hazard.cpp $(TB_HEADERS)
+$(BUILD_DIR)/test_addr_raw_hazard/Vtaccel_top: $(TOP_SIM_DEPS) test_addr_raw_hazard.cpp $(TB_HEADERS)
 	mkdir -p $(BUILD_DIR)/test_addr_raw_hazard
 	$(VERILATOR) $(VFLAGS) \
 	  -GSYSTOLIC_ARCH_MODE=$(SYSTOLIC_ARCH_MODE) \
 	  -GDRAM_SIZE=536870912 \
 	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
-	  --top-module taccel_top \
+	  --top-module taccel_top $(TOP_SIM_VFLAGS) \
 	  --Mdir $(BUILD_DIR)/test_addr_raw_hazard \
-	  $(CONTROL_SV) \
+	  $(TOP_SIM_SV) \
 	  test_addr_raw_hazard.cpp \
 	  -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
 	$(MAKE) -C $(BUILD_DIR)/test_addr_raw_hazard -f Vtaccel_top.mk
@@ -962,6 +986,53 @@ test_sfu_vectors: $(BUILD_DIR)/test_sfu/Vtaccel_top $(BUILD_DIR)/test_sfu_synth/
 	done; exit $$rc
 
 # -----------------------------------------------------------------------
+# test_sva_scenarios: reach the antecedents of the simulation-only assertions.
+#
+# Directed programs that reach the antecedents of the simulation-only
+# assertions (rtl/common/src/assertions/taccel_sva.sv) which the other
+# taccel_top benches do not reach: AXI backpressure without a C++ protocol
+# checker in front, extra clocks after done/fault, a second instruction issued
+# behind a busy STORE, out-of-range systolic drain, same-buffer Port A/Port S
+# use. The assertions are the checkers; the bench itself only expects "halts
+# cleanly" or "faults with code N".
+#
+# The last step is a canary: this bench is built with
+# +define+TACCEL_SVA_SELFTEST, and with +sva_selftest the checker's self-test
+# assertion (a_selftest_canary) must stop the run. It fails the target if the
+# build has no active assertions (e.g. --assert was dropped).
+#
+# Always built with the checker and --assert (SVA=0 does not apply here).
+# Needs rtl/verilator/test_sva_scenarios.cpp and the checker file; works with
+# or without the TOP_SIM_* variables of the main Makefile.
+# -----------------------------------------------------------------------
+SVA_SCN_CPP ?= test_sva_scenarios.cpp
+
+.PHONY: test_sva_scenarios
+$(BUILD_DIR)/test_sva_scenarios/Vtaccel_top: $(CONTROL_DEPS) $(SVA_SV) $(SVA_SCN_CPP) $(TB_HEADERS)
+	mkdir -p $(BUILD_DIR)/test_sva_scenarios
+	$(VERILATOR) $(VFLAGS) \
+	  -GSYSTOLIC_ARCH_MODE=1 \
+	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
+	  --top-module taccel_top --assert +define+TACCEL_SVA_SELFTEST \
+	  --Mdir $(BUILD_DIR)/test_sva_scenarios \
+	  $(CONTROL_SV) $(SVA_SV) \
+	  $(SVA_SCN_CPP) \
+	  -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
+	$(MAKE) -C $(BUILD_DIR)/test_sva_scenarios -f Vtaccel_top.mk
+
+test_sva_scenarios: $(BUILD_DIR)/test_sva_scenarios/Vtaccel_top
+	@echo "--- Running assertion scenario bench ---"
+	$(BUILD_DIR)/test_sva_scenarios/Vtaccel_top all
+	@echo "--- Canary: +sva_selftest must stop the run on a_selftest_canary ---"
+	@out=$$($(BUILD_DIR)/test_sva_scenarios/Vtaccel_top done_post +sva_selftest 2>&1); rc=$$?; \
+	if [ $$rc -ne 0 ] && echo "$$out" | grep -q 'Assertion failed in TOP.taccel_top.u_taccel_sva.a_selftest_canary'; then \
+	  echo "PASS: canary stopped on a_selftest_canary (exit status $$rc)"; \
+	else \
+	  echo "FAIL: canary did not stop on a_selftest_canary (exit status $$rc); assertions are not active in this build"; \
+	  exit 1; \
+	fi
+
+# -----------------------------------------------------------------------
 # verify-rtl / verify: the single entry points.
 #
 # `all` is kept as the historical fast subset (six benches, SFU and helpers in
@@ -982,7 +1053,7 @@ VERIFY_RTL_TARGETS := all \
     test_fp32_sqrt test_fp32_sqrt_p3 test_fp32_sqrt_p4 test_fp32_sqrt_p6 \
     test_fp32_exp_p18 test_fp32_gelu_p33 \
     test_fp32_mul test_fp16_to_fp32 test_fp32_to_fp16 test_i32_to_fp32 test_fp32_quantize_i8 \
-    test_systolic_vectors
+    test_systolic_vectors test_sva_scenarios
 
 verify-rtl: $(VERIFY_RTL_TARGETS)
 	@echo "=== verify-rtl: every native bench passed ==="
