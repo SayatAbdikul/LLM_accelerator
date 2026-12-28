@@ -664,10 +664,11 @@ This is the only generic shared-core hierarchy/check/stat target. The older
 `synth-check-ctrl` partial gate and its black-box stubs were removed after the
 full gate became authoritative.
 
-It needs `sv2v` and Yosys and is not part of `verify`. As of 2026-12-28 it,
-`make -C rtl/asic yosys-asic` and `make -C rtl/fpga yosys-fpga` have not been
-run on the SFU as changed by `584e33c`: `sv2v` is not installed on the
-development host, and the CI job that runs them has never run. These gates
+It needs `sv2v` and Yosys and is not part of `verify`. `sv2v` is not
+installed on the development host, so it,
+`make -C rtl/asic yosys-asic` and `make -C rtl/fpga yosys-fpga` run in the CI
+job `elaborate`, where all three passed on 2026-12-28 on the SFU as changed
+by `584e33c`. These gates
 check that the design elaborates. They do not simulate it, which is how the
 as-synthesized SFU defect stayed green in them.
 

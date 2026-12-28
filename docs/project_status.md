@@ -11,11 +11,11 @@ status. Dated roadmaps under `docs/` remain experiment records.
 ## December verification hardening (2026-12-28)
 
 This section records the verification work on branch `verification-hardening`,
-commits `435e6ab` through `584e33c` on top of `94cc802`. On 2026-12-28 the
-branch is local: nothing has been pushed, and the CI workflow added by
-`d3d23a9` has never run. Unless a line names Verilator 5.055, results come
-from one development host with Verilator 5.037, g++ 13, Python 3.12 and
-torch 2.15. Every count names the commit it was measured at. The October
+commits `435e6ab` through `584e33c` on top of `94cc802`. The branch was
+pushed on 2026-12-28, and the first run of the CI workflow added by `d3d23a9`
+passed its three default jobs ([First CI run](#first-ci-run)). Unless a line
+names Verilator 5.055 or the CI runner, results come from one development
+host with Verilator 5.037, g++ 13, Python 3.12 and torch 2.15. Every count names the commit it was measured at. The October
 sections below are unchanged except where a correction carries this date.
 
 `make -C rtl/verilator verify` is now the single entry point: `verify-rtl`
@@ -175,6 +175,34 @@ bands and change no frozen band.
 - A failed assertion ends the process through SIGABRT (status 134) on 5.037
   and with status 1 on 5.055. The text is on stdout in both.
 
+### First CI run
+
+The first run of `.github/workflows/verify.yml` was on `124af75`, which
+differs from `584e33c` in documentation only. It ran on a GitHub-hosted
+`ubuntu-24.04` runner with 4 CPUs: g++ 13.3.0, Verilator 5.055, Yosys
+0.71+77, sv2v v0.0.13, torch 2.16.0+cpu and NumPy 2.5.5. The three default
+jobs passed:
+
+- `rtl` (`make -k -j4 verify-rtl`, about 11 minutes): every native bench
+  passed with the counts of the table above, including the ten 1-ULP
+  masked-softmax elements. The QKT replay and padded benches printed
+  "SKIPPED (not a pass)" there too.
+- `cosim` (about 4 minutes): the required profile gave 738 passed, 220
+  deselected, and the tiny fixture generated on the runner matched its
+  pinned payload hash.
+- `elaborate` (about 5 minutes): `synth-check`, `yosys-asic` and
+  `yosys-fpga` each ended with "Found and reported 0 problems", at 55,432,
+  55,432 and 55,433 cells. These are the first `sv2v` and Yosys runs of the
+  SFU as changed by `584e33c`. Yosys warns "converting real value
+  0.000000e+00 to binary 0" once for every `<= 0.0` reset assignment of an
+  FP32 register in `sfu_engine.sv`; those assignments are the same at
+  `94cc802`.
+- Both pinned downloads (oss-cad-suite and `sv2v`) passed their SHA-256
+  check on the runner.
+
+The nightly jobs (`mutation`, `coverage`, `xinit`) do not run on an ordinary
+push and had not run when this was written.
+
 ### Defects found and fixed
 
 RTL defects. The golden model was not changed for any of them, and no frozen
@@ -328,9 +356,9 @@ the seven with the lowest toggle coverage. What the numbers do not cover:
 ### Not run
 
 - `make synth-check`, `make -C rtl/asic yosys-asic` and
-  `make -C rtl/fpga yosys-fpga`: `sv2v` is not installed on the development
-  host. The CI workflow has a job for them and has never run.
-- Any gate on the CI runner: the workflow has not run.
+  `make -C rtl/fpga yosys-fpga` on the development host: `sv2v` is not
+  installed there. They ran in CI ([First CI run](#first-ci-run)).
+- The nightly CI jobs (`mutation`, `coverage`, `xinit`).
 - GPT-2 124M on RTL, the tests that need the converted GPT-2 checkpoint, the
   QKT replay and padded cases, and the whole developer profile after the
   baseline.
@@ -346,15 +374,14 @@ new gates. The older list at the end of this file
 
 Not run or not verified:
 
-1. The CI workflow (`.github/workflows/verify.yml`) has never run because the
-   branch is not pushed. The SHA-256 it enforces for the oss-cad-suite
-   archive is the digest the release API reports; it has not been recomputed
-   from a download.
+1. The nightly jobs of the CI workflow (`mutation`, `coverage`, `xinit`)
+   have not run. The three default jobs passed once
+   ([First CI run](#first-ci-run)), and the SHA-256 the workflow enforces
+   for the oss-cad-suite archive matched the download on the runner.
 2. The `sv2v` and Yosys gates (`synth-check`, `yosys-asic`, `yosys-fpga`)
-   were not run after the SFU change of `584e33c`. What was done instead: a
-   slang front-end elaboration of `sfu_engine` with and without
-   `SFU_SYNTH_NO_DPI` (0 errors, 0 warnings) and a line-by-line reading that
-   the 29 newly synthesized lines contain no `real` and no DPI call.
+   have run on the SFU change of `584e33c` only in that one CI run. They
+   check that the design elaborates; no synthesis to a cell library and no
+   timing run followed (next item).
 3. The new DEQUANT capture path (SRAM read data to `i32_to_fp32` to
    `row_data_q`) has had no timing analysis. A Yosys estimate of the
    primitives alone gives about 3.7k AIG AND gates and a logic depth of 172
@@ -362,12 +389,15 @@ Not run or not verified:
    `fp16_to_fp32` scale decoders. A variant with a register after the
    conversion (one more cycle) is the alternative; it was not built. Every
    fmax and area figure in this repository predates the change.
-4. The pinned fixture payload hashes (`provenance.payload_sha256`) have been
-   reproduced on one host only. The payload of the trained d128 fixture
-   depends on the torch thread count. Replacing a pin needs `--repin`.
+4. Of the four pinned fixture payload hashes (`provenance.payload_sha256`),
+   the tiny fixture's has been reproduced on a second host: the CI runner,
+   with torch 2.16.0+cpu and NumPy 2.5.5. The other three have been checked
+   on one host only. The payload of the trained d128 fixture depends on the
+   torch thread count. Replacing a pin needs `--repin`.
 5. The golden model's results depend on the host's NumPy float32 kernels: 235
    GELU FP16 codes differ between the AVX2 kernel and libm. The gates hold
-   under both on this host. AVX-512 and ARM hosts are untested.
+   under both on this host, and they held on the CI runner, whose CPU the
+   log does not record. AVX-512 and ARM hosts are otherwise untested.
 6. On Verilator 5.055 at `584e33c`, `verify-xinit` and the bug table were
    not run (both ran on 5.037), and the 5.055 results come from a sweep in
    groups of targets, not from one `make verify`
@@ -608,9 +638,8 @@ into full-chip area, achieved frequency or energy/token.
   collision faults.
 - Native Verilator unit, subsystem, primitive, and program-level benches.
 - Full shared-core generic Yosys hierarchy/check/stat gate, and SKY130 and
-  FPGA wrapper elaboration checks. Both were last run before `584e33c`
-  changed the SFU and have not been re-run since (2026-12-28; see
-  [Open items and decisions](#open-items-and-decisions)).
+  FPGA wrapper elaboration checks. Both passed in CI on 2026-12-28, after
+  `584e33c` changed the SFU ([First CI run](#first-ci-run)).
 - Since 2026-12-28: a simulation-only assertion checker on every `taccel_top`
   bench, generated MATMUL and SFU vector gates, standalone benches for every
   FP32 primitive on the chip path, as-synthesized simulation of the mode-1
@@ -710,7 +739,7 @@ Full-SFU/full-chip PNR on a larger machine remains necessary.
 ### FPGA
 
 - The shared core and FPGA wrapper elaborate through `sv2v + yosys` (last
-  run before `584e33c`; not re-run since).
+  run in CI on 2026-12-28, after `584e33c`).
 - Clock, reset, DDR, and IO blocks are placeholders.
 - No device, board, vendor project, or constraints file is selected.
 
