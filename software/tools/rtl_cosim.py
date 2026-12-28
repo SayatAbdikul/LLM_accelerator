@@ -336,8 +336,9 @@ def run_rtl(program_bytes: bytes, csv_text: str, *, max_cycles: int = 5_000_000,
         cp = subprocess.run(argv, capture_output=True, text=True,
                             timeout=timeout_s)
         if cp.returncode != 0:
+            from tools.benchmark_support import runner_failure_text
             raise RuntimeError(
-                f"run_program exited {cp.returncode}\n{cp.stderr[-2000:]}"
+                f"run_program exited {cp.returncode}\n{runner_failure_text(cp)}"
             )
         summary = json.loads((td / "sum.json").read_text())
         from tools.benchmark_support import validate_runner_summary

@@ -154,7 +154,8 @@ def main() -> int:
             capture_output=True, text=True, timeout=28800,
         )
         if not sum_json.exists():
-            print(f"RTL run failed rc={cp.returncode}: {cp.stderr[-600:]}",
+            from tools.benchmark_support import runner_failure_text
+            print(f"RTL run failed rc={cp.returncode}\n{runner_failure_text(cp, 600)}",
                   file=sys.stderr)
             return 1
         s = json.loads(sum_json.read_text())

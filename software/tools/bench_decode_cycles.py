@@ -180,8 +180,9 @@ def run_one(rtl: Path, bin_path: Path, max_cycles: int, *, beat_interval: int = 
             capture_output=True, text=True, timeout=9000,
         )
         if cp.returncode != 0 or not js.exists():
+            from tools.benchmark_support import runner_failure_text
             raise RuntimeError(
-                f"run failed rc={cp.returncode}: {cp.stderr[-400:]}")
+                f"run failed rc={cp.returncode}\n{runner_failure_text(cp, 600)}")
         summary = json.loads(js.read_text())
         validate_runner_summary(summary)
         summary["decoder_logits"] = decoder_logits_metrics(

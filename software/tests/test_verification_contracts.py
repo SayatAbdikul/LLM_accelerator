@@ -584,3 +584,29 @@ def test_shape_benchmark_writes_logits_layout_and_compiler_metrics(tmp_path):
                             vocab_size=int(payload["model_args"]["vocab_size"]), position=0)
     assert manifest["logical_decoder_work"]["capacity_ratios"] == {}
     assert manifest["ptq_transforms"] == bundle_ptq_transform_manifest("weight_only_int8_quarot")
+
+
+def test_runner_failure_text_reports_stdout_where_assertions_are_printed():
+    """A runner that stops on an RTL assertion prints the reason on stdout.
+
+    Verilator writes "%Error: ... Assertion failed in ..." to stdout and the
+    stopped process may leave stderr empty, so an error message built from
+    stderr alone would hide the only useful line.
+    """
+    import subprocess
+    from tools.benchmark_support import runner_failure_text
+
+    line = ("[0] %Error: taccel_sva.sv:471: Assertion failed in "
+            "TOP.taccel_top.u_taccel_sva.a_sram_b_oob_faults: SVA sram cyc=23")
+    stopped = subprocess.CompletedProcess(["Vtaccel_top"], -6, stdout="banner\n" + line + "\n", stderr="")
+    text = runner_failure_text(stopped)
+    assert line in text
+    assert "stderr" not in text
+
+    both = subprocess.CompletedProcess(["Vtaccel_top"], 1, stdout=b"out-" + b"x" * 5000, stderr=b"err-tail")
+    text = runner_failure_text(both, limit=100)
+    assert "err-tail" in text and "--- stdout (tail) ---" in text
+    assert "out-" not in text and len(text) < 400
+
+    silent = subprocess.CompletedProcess(["Vtaccel_top"], 1, stdout="", stderr=None)
+    assert runner_failure_text(silent) == "(the runner printed nothing)"

@@ -116,7 +116,9 @@ def run_one(rtl: Path, bin_path: Path, max_cycles: int):
             capture_output=True, text=True, timeout=14400,
         )
         if not js.exists():
-            raise RuntimeError(f"run failed rc={cp.returncode}: {cp.stderr[-400:]}")
+            from tools.benchmark_support import runner_failure_text
+            raise RuntimeError(
+                f"run failed rc={cp.returncode}\n{runner_failure_text(cp, 600)}")
         s = json.loads(js.read_text())
         if s.get("status") != "halted" or s.get("fault"):
             raise RuntimeError(f"FAULT: {s.get('status')} {s.get('fault')}")

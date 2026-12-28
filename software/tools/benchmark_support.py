@@ -246,6 +246,24 @@ def decoder_logits_metrics(raw: bytes, *, rows: int, vocab_size: int,
             "argmax": [int(np.argmax(row)) if np.isfinite(row).all() else None for row in logits]}
 
 
+def runner_failure_text(cp, limit: int = 2000) -> str:
+    """Tail of a failed runner's output, for an error message.
+
+    Verilator prints a failed assertion ("%Error: ... Assertion failed in
+    TOP.taccel_top.u_taccel_sva.<name>: ...") on stdout, and a runner that stops
+    on one can leave stderr empty, so both streams are reported.
+    """
+    parts = []
+    for name in ("stderr", "stdout"):
+        text = getattr(cp, name, None) or ""
+        if isinstance(text, bytes):
+            text = text.decode("utf-8", errors="replace")
+        text = text.strip()
+        if text:
+            parts.append(f"--- {name} (tail) ---\n{text[-limit:]}")
+    return "\n".join(parts) if parts else "(the runner printed nothing)"
+
+
 def check_runner_freshness(repo: Path, rtl: Path) -> None:
     """Reject stale binaries, including custom variants and changed filelists."""
     paths = [repo / "rtl/verilator/Makefile", repo / "rtl/common/filelists/core.f"]

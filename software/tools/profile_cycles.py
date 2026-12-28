@@ -47,7 +47,8 @@ def main():
         cp = subprocess.run(argv, capture_output=True, text=True,
                             timeout=args.timeout)
         if cp.returncode != 0:
-            print("STDERR:", cp.stderr[-2000:])
+            from tools.benchmark_support import runner_failure_text
+            print(runner_failure_text(cp))
             raise SystemExit(f"run_program exited {cp.returncode}")
         summary = json.loads((td / "sum.json").read_text())
 
