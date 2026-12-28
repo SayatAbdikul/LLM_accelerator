@@ -26,8 +26,8 @@ module systolic_array
   output logic [SYS_DIM*SYS_DIM*32-1:0] acc_flat
 );
 
-  logic [7:0] a_vec [0:SYS_DIM-1];
-  logic [7:0] b_vec [0:SYS_DIM-1];
+  logic [7:0] a_vec [0:SYS_DIM-1] /* verilator public_flat_rd */;
+  logic [7:0] b_vec [0:SYS_DIM-1] /* verilator public_flat_rd */;
   logic [7:0] a_edge_vec [0:SYS_DIM-1];
   logic [7:0] b_edge_vec [0:SYS_DIM-1];
   // Phase-3: packed 2D arrays for yosys-built-in SV frontend compatibility.

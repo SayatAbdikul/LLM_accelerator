@@ -34,8 +34,8 @@ module fp32_quantize_i8 (
 
   // Unbiased exponent. For finite-rounding-to-int we only care if
   // |value| >= 0.5 (need rounding) or < 0.5 (rounds to 0).
-  logic signed [9:0] E;
-  assign E = $signed({2'b0, e}) - 10'sd127;
+  logic signed [9:0] e_unb;  // "E" in the comments
+  assign e_unb = $signed({2'b0, e}) - 10'sd127;
 
   // Reconstruct 24-bit significand (hidden 1 + 23-bit mantissa) for normal;
   // for subnormal, |value| < 2^-126 << 0.5, so output is 0 anyway.
@@ -73,9 +73,9 @@ module fp32_quantize_i8 (
     st          = 1'b0;
     abs_int     = 32'd0;
 
-    if (E >= -10'sd1 && !is_zero && !is_inf && !is_nan && (e != 8'd0)) begin
+    if (e_unb >= -10'sd1 && !is_zero && !is_inf && !is_nan && (e != 8'd0)) begin
       // Finite normal with |value| >= 0.5.
-      if (E >= 10'sd23) begin
+      if (e_unb >= 10'sd23) begin
         // |value| >= 2^23 -> already integer; will saturate to ±127/-128 below
         // since 2^23 > 127. Just set abs_int huge.
         abs_int = 32'h7FFF_FFFF;
@@ -83,7 +83,7 @@ module fp32_quantize_i8 (
         st      = 1'b0;
       end else begin
         // shamt = 23 - E, range [0, 24].
-        shamt       = 5'(10'sd23 - E);
+        shamt       = 5'(10'sd23 - e_unb);
         sig_shifted = {8'd0, sig24} >> shamt;
         abs_int     = sig_shifted;
         if (shamt >= 5'd1) begin

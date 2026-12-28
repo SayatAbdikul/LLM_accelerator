@@ -45,8 +45,8 @@ module fp32_to_fp16 (
   assign a_nan  = (e == 8'd255) && (m != 23'd0);
 
   // Unbiased exponent (signed). Range for normals: [-126, 127].
-  logic signed [9:0] E;
-  assign E = $signed({2'b0, e}) - 10'sd127;
+  logic signed [9:0] e_unb;  // "E" in the comments
+  assign e_unb = $signed({2'b0, e}) - 10'sd127;
 
   // --- normal -> normal (E in [-14, 15]) ---
   logic [4:0]  exp_h_n;     // biased fp16 exp pre-carry
@@ -57,7 +57,7 @@ module fp32_to_fp16 (
   logic [9:0]  mant_n_final;
   logic        ovfl_n;
   always_comb begin
-    exp_h_n    = 5'(E + 10'sd15);          // E in [-14,15] -> [1,30]
+    exp_h_n    = 5'(e_unb + 10'sd15);      // E in [-14,15] -> [1,30]
     mant_h_n   = m[22:13];
     rb_n       = m[12];
     st_n       = |m[11:0];
@@ -89,7 +89,7 @@ module fp32_to_fp16 (
   logic [9:0]  mant_s_final;
   always_comb begin
     full_sig    = {1'b1, m};
-    shamt       = 5'(-E - 10'sd1);                // 14..24
+    shamt       = 5'(-e_unb - 10'sd1);            // 14..24
     sub_shifted = full_sig >> shamt;
     mant_s_pre  = sub_shifted[9:0];
 
@@ -121,11 +121,11 @@ module fp32_to_fp16 (
       y = {s, 5'd31, 10'd0};
     end else if (a_zero || a_sub) begin
       y = {s, 5'd0, 10'd0};                       // fp32 ±0 or subnormal -> fp16 ±0
-    end else if (E > 10'sd15) begin
+    end else if (e_unb > 10'sd15) begin
       y = {s, 5'd31, 10'd0};                      // overflow -> ±inf
-    end else if (E < -10'sd25) begin
+    end else if (e_unb < -10'sd25) begin
       y = {s, 5'd0, 10'd0};                       // far underflow -> ±0
-    end else if (E >= -10'sd14) begin             // normal-out
+    end else if (e_unb >= -10'sd14) begin         // normal-out
       y = ovfl_n ? {s, 5'd31, 10'd0}
                  : {s, exp_n_final, mant_n_final};
     end else begin                                // subnormal-out (E in [-25,-15])

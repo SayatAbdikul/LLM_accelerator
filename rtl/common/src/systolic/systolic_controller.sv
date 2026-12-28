@@ -131,7 +131,7 @@ module systolic_controller
   logic [15:0] tile_drain_base_q;
   logic [15:0] drain_row_addr_q;
 
-  logic step_en;
+  logic step_en /* verilator public_flat_rd */;
   // #116: public_flat_rd forces Verilator to materialize this net so the
   // run_program debug headers (systolic_window_trace.h /
   // systolic_debug_artifacts.h) can backdoor-read it. The post-#116
@@ -142,7 +142,7 @@ module systolic_controller
   logic       src2_is_wbuf;
   logic [15:0] lane_row_idx;
   logic [127:0] a_row_data_q, b_row_data_q;
-  logic [SYS_DIM*SYS_DIM*32-1:0] acc_flat;
+  logic [SYS_DIM*SYS_DIM*32-1:0] acc_flat /* verilator public_flat_rd */;
 
   localparam int CHAIN_FLUSH_CYCLES = (2 * (SYS_DIM - 1));
   localparam int CHAIN_TOTAL_STEPS  = SYS_DIM + CHAIN_FLUSH_CYCLES;

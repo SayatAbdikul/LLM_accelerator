@@ -308,7 +308,7 @@ module taccel_top
   // reading (the snapshot anchor PC can retire mid-drain). Pure Verilator
   // pragma — no RTL/synthesis semantic change (taccel_top house style).
   logic sys_busy /* verilator public_flat_rd */;
-  logic sfu_busy, helper_busy;
+  logic sfu_busy /* verilator public_flat_rd */, helper_busy /* verilator public_flat_rd */;
 
   // -----------------------------------------------------------------------
   // Internal-only observability state used by the Verilator program runner.
@@ -506,7 +506,7 @@ module taccel_top
   logic         obs_terminal_event_w;
 
   // SRAM Port A requests from helper / SFU / DMA / Systolic
-  logic         helper_sram_a_en,  helper_sram_a_we;
+  logic         helper_sram_a_en /* verilator public_flat_rd */, helper_sram_a_we /* verilator public_flat_rd */;
   logic [1:0]   helper_sram_a_buf;
   logic [15:0]  helper_sram_a_row;
   logic [127:0] helper_sram_a_wdata, helper_sram_a_rdata;
@@ -517,7 +517,7 @@ module taccel_top
   logic [15:0]  helper_sram_b_row;
   logic [127:0] helper_sram_b_rdata;
 
-  logic         sfu_sram_a_en,  sfu_sram_a_we;
+  logic         sfu_sram_a_en /* verilator public_flat_rd */, sfu_sram_a_we /* verilator public_flat_rd */;
   logic [1:0]   sfu_sram_a_buf;
   logic [15:0]  sfu_sram_a_row;
   logic [127:0] sfu_sram_a_wdata;
@@ -531,30 +531,30 @@ module taccel_top
   logic [15:0]  sfu_sram_b_row;
   logic [127:0] sfu_sram_b_rdata;
 
-  logic         dma_sram_en,  dma_sram_we;
+  logic         dma_sram_en /* verilator public_flat_rd */, dma_sram_we /* verilator public_flat_rd */;
   logic [1:0]   dma_sram_buf;
   logic [15:0]  dma_sram_row;
   logic [127:0] dma_sram_wdata, dma_sram_rdata;
 
   // The systolic's Port-A-class request. It drives the subsystem's Port S, NOT
   // the shared Port-A mux — that is the bus split.
-  logic         sys_sram_a_en,  sys_sram_a_we;
+  logic         sys_sram_a_en /* verilator public_flat_rd */, sys_sram_a_we /* verilator public_flat_rd */;
   logic [1:0]   sys_sram_a_buf   /* verilator public_flat_rd */;
   logic [15:0]  sys_sram_a_row   /* verilator public_flat_rd */;
   logic [127:0] sys_sram_a_wdata /* verilator public_flat_rd */;
   logic [127:0] sys_sram_a_rdata;
 
   // SRAM Port B request from Systolic
-  logic         sys_sram_b_en;
+  logic         sys_sram_b_en    /* verilator public_flat_rd */;
   logic [1:0]   sys_sram_b_buf;
-  logic [15:0]  sys_sram_b_row;
+  logic [15:0]  sys_sram_b_row   /* verilator public_flat_rd */;
   logic [127:0] sys_sram_b_rdata;
 
   // SRAM Port W request from Systolic (WBUF-dedicated weight read). Wired
   // directly to the subsystem's W port — no arbitration: the W port reads
   // WBUF.PortB, which is otherwise unused, so the systolic array owns it.
-  logic         sys_sram_w_en;
-  logic [15:0]  sys_sram_w_row;
+  logic         sys_sram_w_en    /* verilator public_flat_rd */;
+  logic [15:0]  sys_sram_w_row   /* verilator public_flat_rd */;
   logic [127:0] sys_sram_w_rdata;
 
   // Arbitrated SRAM wires. The write-side signals of BOTH channels are read by
