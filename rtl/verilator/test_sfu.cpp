@@ -1177,6 +1177,91 @@ static int main_vectors(const char* binary, const std::string& path, int max_lin
 
 }  // namespace sfuvec
 
+// MAX_ABS_REDUCE (0x1F) must fold every lane of an 8-element chunk into the
+// running maximum (2026-12-28, added with software/tools/mutation_probe.py).
+// The std fixture's maximum sits at element 322 (lane 2) and the all_zero one
+// has none, so a fold that skipped a lane passed both (mutation
+// `sfu_maxabs_lane`, lane 7 of the synthesizable datapath).  One run per lane:
+// a 16x64 FP16 tile of 1.0 with a single -4.0 at an element whose index is
+// `lane` mod 8, each in a different chunk.  Golden model: max_abs = 4.0, so
+// scale_regs[5] = np.float16(127 / 4.0) = 0x4FF0 and scale_regs[6] =
+// np.float16(4.0 / 127) = 0x2808 whichever lane holds the maximum.
+static void test_g2_max_abs_reduce_every_lane() {
+    char nm[48];
+    for (int lane = 0; lane < 8; ++lane) {
+        std::snprintf(nm, sizeof(nm), "g2_max_abs_reduce_lane_%d", lane);
+        std::vector<uint8_t> tile(size_t(G2_M) * G2_N * 2);
+        for (size_t i = 0; i < tile.size(); i += 2) { tile[i] = 0x00; tile[i + 1] = 0x3C; }
+        const size_t hot = size_t(8 * (3 + 17 * lane) + lane);
+        tile[2 * hot + 1] = 0xC4;
+        SimHarness s;
+        sram_write_bytes(s.dut.get(), BUF_ABUF_ID, size_t(G2_S1) * 16, tile);
+        s.load({
+            insn::CONFIG_TILE(1, 4, 1),
+            insn::R_TYPE(0x1F, BUF_ABUF_ID, G2_S1, BUF_ABUF_ID, 0,
+                         BUF_ABUF_ID, 0, 5, 1),
+            insn::SYNC(0b100),
+            insn::HALT(),
+        });
+        s.run(250000);
+        if (s.dut->fault || !s.dut->done) TEST_FAIL(nm, "did not halt cleanly");
+        uint16_t g5 = scale_reg(s, 5), g6 = scale_reg(s, 6);
+        if (g5 != 0x4FF0 || g6 != 0x2808) {
+            std::fprintf(stderr, "%s: element %zu = -4.0: reg5 got=%04x exp=4ff0  "
+                         "reg6 got=%04x exp=2808\n", nm, hot, g5, g6);
+            TEST_FAIL(nm, "the maximum in this lane was not folded into the result");
+        }
+        TEST_PASS(nm);
+    }
+}
+
+// CONFIG_TILE m_exact (bits [27:16], isa_spec.md "C-type"): nonzero -> the SFU
+// processes exactly m_exact rows; 0 -> the padded (M+1)*16.  No hand-written
+// test set it, so an off-by-one in the row count was visible only to the
+// generated test_sfu_vectors cases (mutation `sfu_m_exact_plus1`).  VADD_FP32
+// on the std fixture with m_exact = 1, 5 and 15 of the 16 rows: the leading
+// m_exact rows must equal the golden rows bit for bit and every later
+// destination row must keep its 0xA5 fill.
+static void test_g2_m_exact_row_count() {
+    const std::string d = "fixtures/gen2/vadd_fp32/std";
+    static const int rows[] = {1, 5, 15};
+    char nm[48];
+    for (int m_exact : rows) {
+        std::snprintf(nm, sizeof(nm), "g2_m_exact_%d_rows_vadd", m_exact);
+        auto s1 = read_binary_file(nm, d + "/input_src1.raw");
+        auto s2 = read_binary_file(nm, d + "/input_src2.raw");
+        auto expected = read_binary_file(nm, d + "/expected_out.raw");
+        const size_t row_bytes = size_t(G2_N) * 2;
+        const size_t done_bytes = size_t(m_exact) * row_bytes;
+        std::fill(expected.begin() + long(done_bytes), expected.end(), uint8_t(0xA5));
+        SimHarness s;
+        sram_write_bytes(s.dut.get(), BUF_ABUF_ID, size_t(G2_S1) * 16, s1);
+        sram_write_bytes(s.dut.get(), BUF_ABUF_ID, size_t(G2_S2) * 16, s2);
+        sram_write_bytes(s.dut.get(), BUF_ABUF_ID, size_t(G2_DST) * 16,
+                         std::vector<uint8_t>(G2_OUT_BYTES, 0xA5));
+        s.load({
+            insn::CONFIG_TILE(1, 4, 1) | (uint64_t(m_exact) << 16),
+            insn::R_TYPE(0x19, BUF_ABUF_ID, G2_S1, BUF_ABUF_ID, G2_S2,
+                         BUF_ABUF_ID, G2_DST, 0, 1),
+            insn::SYNC(0b100),
+            insn::HALT(),
+        });
+        s.run(250000);
+        if (s.dut->fault || !s.dut->done) TEST_FAIL(nm, "did not halt cleanly");
+        auto got = sram_read_bytes(s.dut.get(), BUF_ABUF_ID,
+                                   size_t(G2_DST) * 16, G2_OUT_BYTES);
+        for (size_t i = 0; i < got.size(); ++i) {
+            if (got[i] == expected[i]) continue;
+            std::fprintf(stderr, "%s: dst row %zu byte %zu got=%02x exp=%02x (%s)\n",
+                         nm, i / row_bytes, i % row_bytes, got[i], expected[i],
+                         i < done_bytes ? "inside the m_exact rows"
+                                        : "past the m_exact rows: must be untouched");
+            TEST_FAIL(nm, "m_exact row count not honoured");
+        }
+        TEST_PASS(nm);
+    }
+}
+
 int main(int argc, char** argv) {
     Verilated::commandArgs(argc, argv);
 
@@ -1216,6 +1301,8 @@ int main(int argc, char** argv) {
     test_g2_max_abs_reduce_fp32();
     test_g2_dequant_accum_fp32_scaled();
     test_g2_scale_chain();
+    test_g2_max_abs_reduce_every_lane();
+    test_g2_m_exact_row_count();
 
     std::printf("\n%d / %d tests passed\n", tests_pass, tests_run);
     if (tests_pass != tests_run) std::exit(1);

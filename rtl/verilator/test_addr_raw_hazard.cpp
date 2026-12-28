@@ -275,6 +275,45 @@ static void test_raw_hazard_hi_to_zero_tight() {
     TEST_PASS(name);
 }
 
+// SET_ADDR_HI first, SET_ADDR_LO second (2026-12-28, added with
+// software/tools/mutation_probe.py).  "The low and high instructions update
+// their respective half without changing the other half" (isa_spec.md,
+// A-type), but every other program here writes LO before HI, so a SET_ADDR_LO
+// that cleared R[55:28] kept all cases green.  With HI=1 already set, the LO
+// write must leave it alone: the LOAD has to read region B (0xBB) at
+// (1<<28)|LO_VAL, not region A (0xAA) at LO_VAL.
+static void test_hi_then_lo_keeps_hi() {
+    const char* name = "hi_then_lo_keeps_hi";
+    auto s = make_harness();
+    s.load({
+        insn::SET_ADDR_HI(0, 1),
+        insn::SET_ADDR_LO(0, LO_VAL),
+        insn::LOAD(BUF_ABUF_ID, 0, 1, 0, 0),
+        insn::SYNC(0b001),
+        insn::HALT(),
+    });
+    s.run(2000000);
+    if (!s.dut->done || s.dut->fault)
+        TEST_FAIL(name, "did not halt cleanly");
+    print_dma_addr(s);
+    bool saw_region_b = false;
+    for (uint64_t a : s.dram.read_addr_log()) {
+        if (a == REGION_A_ADDR)
+            TEST_FAIL(name, "DMA read region A: SET_ADDR_LO cleared the high half written before it");
+        if (a == REGION_B_ADDR)
+            saw_region_b = true;
+    }
+    if (!saw_region_b)
+        TEST_FAIL(name, "no DMA read at (1<<28)|LO_VAL");
+    uint8_t got[16];
+    sram_read_row(s.dut.get(), BUF_ABUF_ID, 0, got);
+    if (got[0] != FILL_B)
+        TEST_FAIL(name, got[0] == FILL_A
+                        ? "ABUF=0xAA: SET_ADDR_LO cleared the high half written before it"
+                        : "ABUF has unexpected fill byte");
+    TEST_PASS(name);
+}
+
 int main(int argc, char** argv) {
     Verilated::commandArgs(argc, argv);
 
@@ -288,6 +327,8 @@ int main(int argc, char** argv) {
     test_raw_hazard_hi_to_zero_tight();
     // Root-cause: LOAD dispatch dropped when STORE DMA is running.
     test_dispatch_drop_via_store();
+    // HI written before LO: the LO write must not disturb the high half.
+    test_hi_then_lo_keeps_hi();
 
     printf("\n%d/%d tests passed\n", tests_pass, tests_run);
     return (tests_pass == tests_run) ? 0 : 1;

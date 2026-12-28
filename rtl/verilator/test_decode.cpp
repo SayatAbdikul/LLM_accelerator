@@ -83,6 +83,141 @@ static void end_test() {
 }
 
 // ============================================================================
+// Reserved-encoding matrix (2026-12-28, added with software/tools/mutation_probe.py).
+//
+// The directed cases in main() check ONE opcode per format and ONE reserved
+// bit: LOAD for the M-type buffer check, src_buf for BUF_COPY, bit 0 for
+// CONFIG_ATTN.  Two seeded decode bugs therefore passed every case: STORE
+// dropped from the M-type reserved-buffer check, and the CONFIG_ATTN reserved
+// mask shortened from [32:0] to [31:0].  This walks the contract of
+// software/docs/isa_spec.md field by field instead:
+//   - buffer ID 0b11 is illegal in EVERY buffer field of EVERY opcode that has
+//     one (R-, M- and B-type); IDs 0..2 are legal there;
+//   - the same bit positions hold ordinary data in the S/A/C/ATTN formats and
+//     must not be mistaken for a buffer ID;
+//   - CONFIG_ATTN: each reserved bit [32:0] alone makes the word illegal, each
+//     defined bit [58:33] alone does not;
+//   - the reserved bits the spec documents as ignored (M-type [2:1], C-type
+//     [15:0]) stay ignored.
+// ============================================================================
+static int g_matrix_checks = 0;
+
+static void expect_illegal(const char* what, uint64_t word, uint64_t expected) {
+    char nm[160];
+    std::snprintf(nm, sizeof(nm), "decode_reserved_matrix: %s, word 0x%016llx",
+                  what, (unsigned long long)word);
+    g_test = nm;
+    apply(word);
+    CHK(opcode,  word >> OPCODE_SHIFT);
+    CHK(illegal, expected);
+    g_matrix_checks++;
+}
+
+static void run_reserved_encoding_matrix() {
+    char what[96];
+
+    // -- R-type: src1_buf [58:57], src2_buf [40:39], dst_buf [22:21] ---------
+    static const uint64_t kRType[] = {0x0A, 0x0B, 0x0C, 0x0D, 0x11, 0x13,
+                                      0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1D, 0x1E, 0x1F};
+    static const int kRShift[3] = {R_SRC1_BUF_SHIFT, R_SRC2_BUF_SHIFT, R_DST_BUF_SHIFT};
+    static const char* const kRField[3] = {"src1_buf", "src2_buf", "dst_buf"};
+    begin_test("decode_reserved_matrix_r_type_buffers");
+    for (uint64_t op : kRType) {
+        for (int f = 0; f < 3; f++) {
+            for (uint64_t id = 0; id < 4; id++) {
+                // The two other buffer fields hold the two other LEGAL IDs.
+                uint64_t word = op << OPCODE_SHIFT;
+                for (int g = 0; g < 3; g++)
+                    word |= (g == f ? id : uint64_t((f + g) % 3)) << kRShift[g];
+                std::snprintf(what, sizeof(what), "opcode 0x%02llx %s=%llu",
+                              (unsigned long long)op, kRField[f], (unsigned long long)id);
+                expect_illegal(what, word, id == 3);
+            }
+        }
+    }
+    g_test = "decode_reserved_matrix_r_type_buffers";
+    end_test();
+
+    // -- M-type (LOAD 0x07, STORE 0x08): buf_id [58:57] ----------------------
+    begin_test("decode_reserved_matrix_m_type_buffers");
+    static const uint64_t kMType[] = {0x07, 0x08};
+    for (uint64_t op : kMType) {
+        for (uint64_t id = 0; id < 4; id++) {
+            std::snprintf(what, sizeof(what), "opcode 0x%02llx buf_id=%llu",
+                          (unsigned long long)op, (unsigned long long)id);
+            expect_illegal(what, (op << OPCODE_SHIFT) | (id << M_BUF_ID_SHIFT) |
+                                 (uint64_t(1) << M_XFER_LEN_SHIFT), id == 3);
+        }
+        // Bits [2:1] are documented as ignored by both decoders.
+        std::snprintf(what, sizeof(what), "opcode 0x%02llx ignored bits [2:1]",
+                      (unsigned long long)op);
+        expect_illegal(what, (op << OPCODE_SHIFT) | uint64_t(0x6), 0);
+    }
+    g_test = "decode_reserved_matrix_m_type_buffers";
+    end_test();
+
+    // -- B-type (BUF_COPY 0x09): src_buf [58:57], dst_buf [40:39] ------------
+    begin_test("decode_reserved_matrix_b_type_buffers");
+    for (uint64_t id = 0; id < 4; id++) {
+        std::snprintf(what, sizeof(what), "opcode 0x09 src_buf=%llu", (unsigned long long)id);
+        expect_illegal(what, (uint64_t(0x09) << OPCODE_SHIFT) | (id << B_SRC_BUF_SHIFT) |
+                             (uint64_t(1) << B_DST_BUF_SHIFT), id == 3);
+        std::snprintf(what, sizeof(what), "opcode 0x09 dst_buf=%llu", (unsigned long long)id);
+        expect_illegal(what, (uint64_t(0x09) << OPCODE_SHIFT) | (uint64_t(2) << B_SRC_BUF_SHIFT) |
+                             (id << B_DST_BUF_SHIFT), id == 3);
+    }
+    g_test = "decode_reserved_matrix_b_type_buffers";
+    end_test();
+
+    // -- Formats without a buffer field: 0b11 at [58:57] / [40:39] is data ----
+    begin_test("decode_reserved_matrix_no_buffer_formats");
+    expect_illegal("SYNC mask=0b111",
+                   (uint64_t(0x02) << OPCODE_SHIFT) | (uint64_t(7) << SYNC_MASK_SHIFT), 0);
+    expect_illegal("CONFIG_TILE M=1024 N=1024 K=1024",
+                   (uint64_t(0x03) << OPCODE_SHIFT) | (uint64_t(0x3FF) << C_M_SHIFT) |
+                   (uint64_t(0x3FF) << C_N_SHIFT) | (uint64_t(0x3FF) << C_K_SHIFT), 0);
+    expect_illegal("CONFIG_TILE ignored bits [15:0]",
+                   (uint64_t(0x03) << OPCODE_SHIFT) | uint64_t(0xFFFF), 0);
+    expect_illegal("SET_SCALE S15 imm=0xFFFF",
+                   (uint64_t(0x04) << OPCODE_SHIFT) | (uint64_t(15) << SS_SREG_SHIFT) |
+                   (uint64_t(0xFFFF) << SS_IMM16_SHIFT), 0);
+    expect_illegal("SET_ADDR_LO R3 imm=0xFFFFFFF",
+                   (uint64_t(0x05) << OPCODE_SHIFT) | (uint64_t(3) << A_ADDR_REG_SHIFT) |
+                   (uint64_t(0xFFFFFFF) << A_IMM28_SHIFT), 0);
+    expect_illegal("SET_ADDR_HI R3 imm=0xFFFFFFF",
+                   (uint64_t(0x06) << OPCODE_SHIFT) | (uint64_t(3) << A_ADDR_REG_SHIFT) |
+                   (uint64_t(0xFFFFFFF) << A_IMM28_SHIFT), 0);
+    g_test = "decode_reserved_matrix_no_buffer_formats";
+    end_test();
+
+    // -- CONFIG_ATTN: reserved [32:0] must be zero, [58:33] are fields --------
+    begin_test("decode_reserved_matrix_config_attn_bits");
+    const uint64_t attn = (uint64_t(0x14) << OPCODE_SHIFT) |
+                          (uint64_t(19)   << ATTN_QUERY_ROW_BASE_SHIFT) |
+                          (uint64_t(48)   << ATTN_VALID_KV_LEN_SHIFT) |
+                          (uint64_t(0b11) << ATTN_MODE_SHIFT);
+    for (int bit = 0; bit <= 32; bit++) {
+        std::snprintf(what, sizeof(what), "CONFIG_ATTN reserved bit %d set", bit);
+        expect_illegal(what, attn | (uint64_t(1) << bit), 1);
+    }
+    for (int bit = 33; bit <= 58; bit++) {
+        std::snprintf(what, sizeof(what), "CONFIG_ATTN field bit %d set", bit);
+        expect_illegal(what, (uint64_t(0x14) << OPCODE_SHIFT) | (uint64_t(1) << bit), 0);
+    }
+    expect_illegal("CONFIG_ATTN all field bits set, reserved zero",
+                   (uint64_t(0x14) << OPCODE_SHIFT) | (((uint64_t(1) << 26) - 1) << 33), 0);
+    g_test = "decode_reserved_matrix_config_attn_bits";
+    end_test();
+
+    // The loops above must really have run: 14*3*4 R-type, 2*5 M-type,
+    // 4*2 B-type, 6 no-buffer, 33 + 26 + 1 CONFIG_ATTN.
+    begin_test("decode_reserved_matrix_check_count");
+    check_impl("g_matrix_checks", uint64_t(g_matrix_checks), 168 + 10 + 8 + 6 + 60,
+               __FILE__, __LINE__);
+    end_test();
+}
+
+// ============================================================================
 int main(int argc, char** argv) {
     Verilated::commandArgs(argc, argv);
     g_dut = new Vtb_decode_unit;
@@ -467,6 +602,8 @@ int main(int argc, char** argv) {
     CHK(illegal, 0);
     CHK(opcode,  0x00);
     end_test();
+
+    run_reserved_encoding_matrix();
 
     // -----------------------------------------------------------------------
     printf("\n%d / %d tests passed\n", tests_pass, tests_run);

@@ -198,6 +198,44 @@ static void test_illegal_opcode() {
 }
 
 // ============================================================================
+// Retired and reserved opcodes fault with FAULT_ILLEGAL_OP (1), never with
+// FAULT_BAD_BUF (5).
+//
+// software/docs/isa_spec.md, "Fault behavior":
+//   1  FAULT_ILLEGAL_OP  Retired/reserved opcode or malformed encoding
+//   5  FAULT_BAD_BUF     Buffer ID 0b11
+// and the opcode table marks 0x0E 0x0F 0x10 0x12 0x15 0x16 "Retired / Illegal".
+// The golden model raises IllegalOpcodeError for them, never IllegalBufferError.
+// Until 2026-12-28 control_unit.sv reported FAULT_ILLEGAL_OP only for 0x1C and
+// CONFIG_ATTN, so the six retired generation-1 SFU opcodes came out as
+// FAULT_BAD_BUF although their buffer fields were legal. The opcode decides:
+// a retired opcode is FAULT_ILLEGAL_OP with legal buffer ids and with the
+// reserved id 0b11 alike.
+// ============================================================================
+static void test_retired_opcode_fault_code() {
+    static const int ops[] = {0x1C, 0x0E, 0x0F, 0x10, 0x12, 0x15, 0x16};
+    char nm[48];
+    for (int variant = 0; variant < 2; ++variant)
+    for (int op : ops) {
+        const int src1_buf = variant ? 3 : 0;   // 3 = the reserved buffer id
+        std::snprintf(nm, sizeof(nm), "retired_opcode_0x%02x_illegal_op%s", op,
+                      variant ? "_reserved_buf" : "");
+        SimHarness s;
+        s.load({ insn::CONFIG_TILE(1, 1, 1), insn::R_TYPE(op, src1_buf, 0, 1, 0, 2, 0, 0, 1), insn::HALT() });
+        s.run(1000);
+        if (s.dut->fault == 1 && s.dut->done == 0 && s.dut->fault_code == 1) {
+            TEST_PASS(nm);
+        } else {
+            std::fprintf(stderr, "FAIL: %s: fault=%d done=%d fault_code=%d, expected fault=1 done=0 "
+                         "fault_code=1 (FAULT_ILLEGAL_OP)\n",
+                         nm, int(s.dut->fault), int(s.dut->done), int(s.dut->fault_code));
+            ++tests_fail;
+            ++tests_run;
+        }
+    }
+}
+
+// ============================================================================
 // Test: all 8 gen-2 ops are implemented (P2-P5) for flags=1 (FP16 storage),
 // but flags=0 (FP32/W8A32 storage) is permanently out of scope and must
 // fault FAULT_UNSUPPORTED_OP. Permanent invariant (no longer per-phase).
@@ -524,6 +562,228 @@ static void test_load_dispatch() {
 }
 
 // ============================================================================
+// Tests added 2026-12-28 with software/tools/mutation_probe.py: each closes a
+// hole that a seeded one-line RTL bug went through with every bench green.
+// ============================================================================
+
+// SET_ADDR_LO / SET_ADDR_HI "update their respective half without changing the
+// other half" (software/docs/isa_spec.md, A-type).  Every program in the suite
+// wrote LO first and HI second (or rewrote HI afterwards), so a SET_ADDR_LO
+// that cleared bits [55:28] was invisible.  Both orders are checked here, on
+// all four registers, with complementary bit patterns.
+static uint64_t addr_reg_peek(const SimHarness& s, int reg) {
+    return uint64_t(s.dut->rootp->taccel_top__DOT__u_regfile__DOT__addr_regs[reg])
+           & 0x00FFFFFFFFFFFFFFULL;
+}
+
+static void test_set_addr_halves_independent() {
+    const char* name = "set_addr_halves_independent";
+    constexpr uint32_t M28 = 0x0FFFFFFF;
+    {
+        // HI first, then LO: the high half must survive the LO write.
+        static const uint32_t hi[4] = {0x0FFFFFFF, 0x0A5A5A5A, 0x00000001, 0x08000000};
+        static const uint32_t lo[4] = {0x00000000, 0x05A5A5A5, 0x08000000, 0x00000001};
+        SimHarness s;
+        std::vector<uint64_t> prog;
+        for (int r = 0; r < 4; r++) {
+            prog.push_back(insn::SET_ADDR_HI(r, hi[r]));
+            prog.push_back(insn::SET_ADDR_LO(r, lo[r]));
+        }
+        prog.push_back(insn::HALT());
+        s.load(prog);
+        s.run(2000);
+        EXPECT(s.dut->done == 1 && s.dut->fault == 0, "HI-then-LO program should halt cleanly");
+        for (int r = 0; r < 4; r++) {
+            const uint64_t expected = (uint64_t(hi[r]) << 28) | uint64_t(lo[r]);
+            if (addr_reg_peek(s, r) != expected)
+                fprintf(stderr, "  R%d = 0x%014llx, expected 0x%014llx\n", r,
+                        (unsigned long long)addr_reg_peek(s, r), (unsigned long long)expected);
+            EXPECT(addr_reg_peek(s, r) == expected,
+                   "SET_ADDR_HI then SET_ADDR_LO: 56-bit composition mismatch");
+        }
+    }
+    {
+        // Rewriting one half later leaves the other half, and the other
+        // registers, alone.
+        SimHarness s;
+        s.load({
+            insn::SET_ADDR_LO(0, 0x0123456), insn::SET_ADDR_HI(0, 0x0ABCDEF),
+            insn::SET_ADDR_LO(0, 0x0FEDCBA),                 // R0 = ABCDEF : FEDCBA
+            insn::SET_ADDR_HI(1, 0x0111111), insn::SET_ADDR_LO(1, 0x0222222),
+            insn::SET_ADDR_HI(1, 0x0333333),                 // R1 = 333333 : 222222
+            insn::SET_ADDR_HI(2, M28),                       // R2 = FFFFFFF : 0
+            insn::SET_ADDR_LO(3, M28),                       // R3 = 0 : FFFFFFF
+            insn::HALT()
+        });
+        s.run(2000);
+        EXPECT(s.dut->done == 1 && s.dut->fault == 0, "half-rewrite program should halt cleanly");
+        EXPECT(addr_reg_peek(s, 0) == ((uint64_t(0x0ABCDEF) << 28) | 0x0FEDCBA),
+               "second SET_ADDR_LO must keep R0[55:28]");
+        EXPECT(addr_reg_peek(s, 1) == ((uint64_t(0x0333333) << 28) | 0x0222222),
+               "second SET_ADDR_HI must keep R1[27:0]");
+        EXPECT(addr_reg_peek(s, 2) == (uint64_t(M28) << 28), "SET_ADDR_HI alone must leave R2[27:0] = 0");
+        EXPECT(addr_reg_peek(s, 3) == uint64_t(M28), "SET_ADDR_LO alone must leave R3[55:28] = 0");
+    }
+    TEST_PASS(name);
+}
+
+// Buffer ID 0b11 is reserved: FAULT_BAD_BUF (5) for every instruction format
+// that names a buffer.  Before this test the suite checked the reserved ID
+// only at decode level and only for LOAD / BUF_COPY.src / three R-type ops, so
+// a STORE to buffer 3 reaching the DMA (which reports FAULT_SRAM_OOB instead)
+// went unnoticed.
+static void test_reserved_buffer_id_faults() {
+    constexpr uint32_t BAD_BUF = 5;
+    expect_fault_program("bad_buf_load",
+                         { insn::LOAD(3, 0, 1, 0, 0), insn::SYNC(0b001), insn::HALT() },
+                         BAD_BUF, 2000);
+    expect_fault_program("bad_buf_store",
+                         { insn::STORE(3, 0, 1, 0, 0), insn::SYNC(0b001), insn::HALT() },
+                         BAD_BUF, 2000);
+    expect_fault_program("bad_buf_buf_copy_src",
+                         { insn::BUF_COPY(3, 0, 0, 0, 1, 0), insn::HALT() }, BAD_BUF, 2000);
+    expect_fault_program("bad_buf_buf_copy_dst",
+                         { insn::BUF_COPY(0, 0, 3, 0, 1, 0), insn::HALT() }, BAD_BUF, 2000);
+    expect_fault_program("bad_buf_matmul_src1",
+                         { insn::CONFIG_TILE(1, 1, 1),
+                           insn::MATMUL(3, 0, 1, 0, 2, 0, 0), insn::SYNC(0b010), insn::HALT() },
+                         BAD_BUF, 5000);
+    expect_fault_program("bad_buf_matmul_src2",
+                         { insn::CONFIG_TILE(1, 1, 1),
+                           insn::MATMUL(0, 0, 3, 0, 2, 0, 0), insn::SYNC(0b010), insn::HALT() },
+                         BAD_BUF, 5000);
+    expect_fault_program("bad_buf_matmul_dst",
+                         { insn::CONFIG_TILE(1, 1, 1),
+                           insn::MATMUL(0, 0, 1, 0, 3, 0, 0), insn::SYNC(0b010), insn::HALT() },
+                         BAD_BUF, 5000);
+    expect_fault_program("bad_buf_gen2_vadd_fp32_dst",
+                         { insn::CONFIG_TILE(1, 1, 1),
+                           insn::R_TYPE(0x19, 0, 0, 0, 16, 3, 0, 0, /*flags=*/1),
+                           insn::SYNC(0b100), insn::HALT() },
+                         BAD_BUF, 5000);
+}
+
+// CONFIG_ATTN reserved bits [32:0] must be zero -> FAULT_ILLEGAL_OP (1).  The
+// existing case sets bit 0 only; a reserved mask that stopped at bit 31 passed.
+// Both ends of the field and its interior are checked on an otherwise valid
+// word, which must itself be accepted.
+static void test_config_attn_reserved_field_faults() {
+    constexpr uint32_t ILLEGAL_OP = 1;
+    const uint64_t valid = insn::CONFIG_ATTN(0, 16, 0b01);
+    static const int bits[] = {32, 31, 16, 1};
+    char nm[48];
+    for (int bit : bits) {
+        std::snprintf(nm, sizeof(nm), "config_attn_reserved_bit_%d", bit);
+        expect_fault_program(nm, { insn::CONFIG_TILE(1, 1, 1), valid | (1ULL << bit), insn::HALT() },
+                             ILLEGAL_OP, 1000);
+    }
+    const char* name = "config_attn_reserved_zero_accepted";
+    SimHarness s;
+    s.load({ insn::CONFIG_TILE(1, 1, 1), valid, insn::HALT() });
+    s.run(1000);
+    EXPECT(s.dut->done == 1 && s.dut->fault == 0, "CONFIG_ATTN with reserved bits zero must not fault");
+    TEST_PASS(name);
+}
+
+// SYNC(SFU) is an ordering point: it retires only when the SFU is idle, so
+// nothing after it can take effect before the SFU operation issued before it.
+//
+// Every SFU bench runs "op; SYNC(0b100); HALT" or follows the SYNC with another
+// dispatch.  HALT is a full barrier and every dispatch arm waits on sfu_busy by
+// itself, so a SYNC whose wait ignored sfu_busy changed nothing those benches
+// could see (mutation `sync_sfu` survived test_sfu on 2026-12-28).  The
+// instructions that do NOT wait for the engines are the ones that expose it;
+// SET_SCALE is the one that shares state with the SFU: MAX_ABS_REDUCE (0x1F)
+// writes scale_regs[sreg] and [sreg+1] when it finishes.
+//
+//   0x1F(sreg=5) ; SYNC(mask) ; SET_SCALE(5,a) ; SET_SCALE(6,b) ; HALT
+//
+// The golden model runs these in program order, so the SET_SCALE values are
+// final.  Without the wait the SET_SCALEs land first and the SFU overwrites
+// them.  Checked twice: on the scale registers, and directly on the retire
+// stream (no SYNC retire while sfu_busy is high).
+static void test_sync_waits_for_sfu() {
+    constexpr uint16_t SFU5 = 0x4FF0;    // np.float16(127 / 4.0) = 31.75
+    constexpr uint16_t SFU6 = 0x2808;    // np.float16(4.0 / 127)
+    constexpr uint16_t LATE5 = 0x3C00;   // 1.0
+    constexpr uint16_t LATE6 = 0x4000;   // 2.0
+    const uint32_t op_sync = uint32_t((insn::SYNC(0b100) >> insn::OPCODE_SHIFT) & 0x1F);
+
+    // One 16x16 FP16 tile (ABUF rows 0..31): all 1.0 except one -4.0, so the
+    // golden model's max_abs is 4.0.
+    std::vector<uint8_t> tile(16 * 16 * 2);
+    for (size_t i = 0; i < tile.size(); i += 2) { tile[i] = 0x00; tile[i + 1] = 0x3C; }
+    tile[2 * 37 + 1] = 0xC4;
+    const uint64_t max_abs_op = insn::R_TYPE(0x1F, tbutil::BUF_ABUF_ID, 0, tbutil::BUF_ABUF_ID, 0, tbutil::BUF_ABUF_ID, 0, 5, 1);
+
+    {
+        // Control: with nothing after the SYNC the SFU's own result is final.
+        // This is what makes the ordering run below able to tell the orders apart.
+        const char* name = "sync_sfu_control_max_abs_result";
+        SimHarness s;
+        tbutil::sram_write_bytes(s.dut.get(), tbutil::BUF_ABUF_ID, 0, tile);
+        s.load({ insn::CONFIG_TILE(1, 1, 1), max_abs_op, insn::SYNC(0b100), insn::HALT() });
+        s.run(200000);
+        EXPECT(s.dut->done == 1 && s.dut->fault == 0, "control program must halt cleanly");
+        const uint32_t g5 = s.dut->rootp->taccel_top__DOT__u_regfile__DOT__scale_regs[5];
+        const uint32_t g6 = s.dut->rootp->taccel_top__DOT__u_regfile__DOT__scale_regs[6];
+        if (g5 != SFU5 || g6 != SFU6)
+            std::printf("  scale5=%04x (expected %04x) scale6=%04x (expected %04x)\n", g5, SFU5, g6, SFU6);
+        EXPECT(g5 == SFU5 && g6 == SFU6, "0x1F must write 127/max_abs and max_abs/127");
+        TEST_PASS(name);
+    }
+
+    static const int masks[] = {0b100, 0b111};
+    char nm[48];
+    for (int mask : masks) {
+        std::snprintf(nm, sizeof(nm), "sync_waits_for_sfu_mask_%d", mask);
+        const char* name = nm;
+        SimHarness s;
+        tbutil::sram_write_bytes(s.dut.get(), tbutil::BUF_ABUF_ID, 0, tile);
+        s.load({
+            insn::CONFIG_TILE(1, 1, 1),
+            max_abs_op,
+            insn::SYNC(uint8_t(mask)),
+            insn::SET_SCALE(5, LATE5),
+            insn::SET_SCALE(6, LATE6),
+            insn::HALT(),
+        });
+        s.start();
+        bool sfu_ran = false;
+        int sync_retires = 0;
+        int early_retires = 0;
+        for (int cycle = 0; cycle < 200000 && !s.dut->done && !s.dut->fault; ++cycle) {
+            s.step();
+            const auto* r = s.dut->rootp;
+            if (r->taccel_top__DOT__sfu_busy) sfu_ran = true;
+            if (r->taccel_top__DOT__obs_retire_pulse_w &&
+                r->taccel_top__DOT__obs_retire_opcode_w == op_sync) {
+                ++sync_retires;
+                if (r->taccel_top__DOT__sfu_busy || !sfu_ran) ++early_retires;
+            }
+        }
+        const auto* r = s.dut->rootp;
+        const uint32_t g5 = r->taccel_top__DOT__u_regfile__DOT__scale_regs[5];
+        const uint32_t g6 = r->taccel_top__DOT__u_regfile__DOT__scale_regs[6];
+        if (g5 != LATE5 || g6 != LATE6)
+            std::printf("  %s: scale5=%04x (expected %04x) scale6=%04x (expected %04x)\n",
+                        name, g5, LATE5, g6, LATE6);
+        if (early_retires != 0)
+            std::printf("  %s: %d SYNC retire(s) with sfu_busy high or before the SFU started\n",
+                        name, early_retires);
+        EXPECT(s.dut->done == 1 && s.dut->fault == 0, "program must halt cleanly");
+        EXPECT(sfu_ran, "the SFU never ran: the test checks nothing");
+        EXPECT(sync_retires == 1, "exactly one SYNC must retire");
+        EXPECT(r->taccel_top__DOT__obs_sync_wait_sfu_cycles_q > 0,
+               "SYNC found the SFU idle: the test checks nothing");
+        EXPECT(g5 == LATE5 && g6 == LATE6,
+               "SET_SCALE after SYNC(SFU) must be the last writer of the scale registers");
+        EXPECT(early_retires == 0, "SYNC(SFU) retired while the SFU was still running");
+        TEST_PASS(name);
+    }
+}
+
+// ============================================================================
 // main
 // ============================================================================
 int main(int argc, char** argv) {
@@ -539,6 +799,7 @@ int main(int argc, char** argv) {
     test_sync_nop();
     test_sync_all_idle();
     test_illegal_opcode();
+    test_retired_opcode_fault_code();
     test_gen2_unsupported();
     test_config_attn_context();
     test_config_attn_faults();
@@ -554,6 +815,10 @@ int main(int argc, char** argv) {
     test_systolic_sram_oob_fault();
     test_long_nop_sequence();
     test_load_dispatch();
+    test_set_addr_halves_independent();
+    test_reserved_buffer_id_faults();
+    test_config_attn_reserved_field_faults();
+    test_sync_waits_for_sfu();
 
     printf("\n%d / %d tests passed\n", tests_pass, tests_run);
     if (tests_pass != tests_run) std::exit(1);

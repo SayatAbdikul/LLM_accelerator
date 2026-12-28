@@ -232,6 +232,19 @@ module control_unit
     end
   endfunction
 
+  // Opcodes that decode_unit marks illegal because of the opcode itself (as
+  // opposed to a reserved buffer id or a reserved CONFIG_ATTN bit). Must list
+  // the same opcodes as decode_unit's illegal_opcode.
+  function automatic logic retired_or_reserved_opcode(input logic [4:0] opcode);
+    begin
+      retired_or_reserved_opcode =
+          (opcode == 5'h1C) ||
+          (opcode == OP_SOFTMAX) || (opcode == OP_LAYERNORM) || (opcode == OP_GELU) ||
+          (opcode == OP_SOFTMAX_ATTNV) ||
+          (opcode == OP_MASKED_SOFTMAX) || (opcode == OP_MASKED_SOFTMAX_ATTNV);
+    end
+  endfunction
+
   // MATMUL buffer placements that are rejected when the MATMUL is issued. The
   // golden model accepts some of them (see software/docs/isa_spec.md, "MATMUL
   // operand buffers"); the RTL used to dispatch all of them without a fault:
@@ -311,8 +324,10 @@ module control_unit
             fault_code_r <= ext_fault_code;
             state        <= S_FAULT;
           end else if (insn.illegal) begin
-            if (insn.opcode == 5'h1C) begin
-              // 0x1C SOFTMAX_FP32 is the only reserved opcode (gen-2 freeze).
+            if (retired_or_reserved_opcode(insn.opcode)) begin
+              // Reserved 0x1C SOFTMAX_FP32 and the six retired generation-1
+              // SFU opcodes: FAULT_ILLEGAL_OP, whatever their buffer fields
+              // hold (decode_unit does not check buffer ids for them).
               fault_code_r <= 4'(FAULT_ILLEGAL_OP);
               obs_ctrl_fault_code <= 4'(FAULT_ILLEGAL_OP);
             end else if (insn.opcode == OP_CONFIG_ATTN) begin

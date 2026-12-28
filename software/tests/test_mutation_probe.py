@@ -495,6 +495,23 @@ def test_check_baseline_refuses_a_red_baseline(fake, capsys):
     assert "1 of 1 checked gate(s) green" in capsys.readouterr().out
 
 
+def test_gate_that_is_red_on_the_baseline_is_not_named_as_the_catcher(fake, capsys):
+    # 2026-12-28: a whole-table run printed "... caught by test_sfu_vectors ... ERROR" for a gate
+    # that fails on the unmodified sources as well, and the JSON listed it in caught_by.
+    code, report = fake.run([_m("harmless", *COMMENT, "test_red")], "--check-baseline")
+    assert code == 2
+    (result,) = report["mutations"]
+    assert result["verdict"] == "error" and result["caught_by"] == []
+    # The raw facts stay: red with the mutation, red without it.
+    assert [(g["gate"], g["status"], g["baseline"]) for g in result["gates"]] == \
+        [("test_red", "caught", "failed")]
+    (row,) = [line for line in capsys.readouterr().out.splitlines() if line.startswith("harmless")]
+    assert row.split()[:5] == ["harmless", "test_red[red", "baseline]", "-", "ERROR"], row
+    # Without the baseline check nothing is known about the gate, and the claim stands.
+    code, report = fake.run([_m("harmless", *COMMENT, "test_red")])
+    assert code == 0 and report["mutations"][0]["caught_by"] == ["test_red"]
+
+
 def test_check_baseline_tells_a_broken_toolchain_from_a_broken_mutant(fake, capsys):
     # The mutant does not build, the unmodified sources do: the mutation's fault.
     code, report = fake.run([_m("broken", *SYNTAX, "test_mode")], "--check-baseline")

@@ -272,8 +272,12 @@ MUTATIONS: list[Mutation] = [
          SRC + "control_unit.sv",
          "assign sync_clear_q   = ((sync_mask_q & {sfu_busy, sys_busy, dma_busy}) == 3'b000);",
          "assign sync_clear_q   = ((sync_mask_q & {1'b0, sys_busy, dma_busy}) == 3'b000);",
-         gates=("test_sfu",),
-         note="audit: caught by test_sfu, test_sfu_synth, test_sfu_helper_synth, test_ln_quality"),
+         gates=("test_control", "test_sfu"),
+         note="audit: caught by test_sfu, test_sfu_synth, test_sfu_helper_synth, test_ln_quality then. "
+              "SURVIVED test_sfu on 2026-12-28: HALT now waits for every engine and every dispatch arm "
+              "waits on sfu_busy itself, so 'op; SYNC; HALT' cannot see it. Observable only through an "
+              "instruction that does not wait (SET_SCALE after 0x1F) or on the retire stream: "
+              "test_control sync_waits_for_sfu"),
     _mut("gelu_shared",
          "GELU has a wrong 0.044715 coefficient in BOTH the combinational parent and its pipelined copy",
          gates=("test_fp32_gelu_p33", "test_sfu_synth"),
@@ -294,9 +298,10 @@ MUTATIONS: list[Mutation] = [
          SRC + "control_unit.sv",
          "end else if (sys_busy || sfu_busy || helper_busy ||",
          "end else if (sfu_busy || helper_busy ||",
-         gates=("test_control", "test_systolic"), origin="new",
+         gates=("test_systolic", "test_control"), origin="new",
          note="observable: two MATMULs without a SYNC between them -> the second is skipped "
-              "(sys_dispatch stays low, PC advances); ACCUM keeps the first result"),
+              "(sys_dispatch stays low, PC advances); ACCUM keeps the first result. "
+              "test_systolic matmul_back_to_back_without_sync (survived both gates before it existed)"),
     _mut("dec_store_badbuf",
          "STORE (0x08) is dropped from the M-type reserved-buffer check",
          SRC + "decode_unit.sv",
@@ -359,7 +364,8 @@ MUTATIONS: list[Mutation] = [
          "for (int i = 0; i < 7; i = i + 1)\n      if (mar_cand[i] > m) m = mar_cand[i];",
          gates=("test_sfu_synth", "test_sfu_vectors"), origin="new",
          note="synthesizable (mode-1) path only; observable when the global max|x| sits in lane 7 "
-              "(element index 8k+7) and nowhere else"),
+              "(element index 8k+7) and nowhere else: test_sfu g2_max_abs_reduce_lane_7 "
+              "(the std fixture's maximum is in lane 2, so test_sfu_synth missed it before)"),
     _mut("sfu_m_exact_plus1",
          "SFU treats m_exact as 0-based like tile_m and processes one row too many",
          SRC + "sfu_engine.sv",
@@ -367,6 +373,7 @@ MUTATIONS: list[Mutation] = [
          "? ({3'h0, m_exact} + 15'd1)",
          gates=("test_sfu_synth", "test_sfu_vectors"), origin="new",
          note="observable only with CONFIG_TILE m_exact != 0 (one extra destination row is written); "
+              "test_sfu g2_m_exact_*_rows_vadd sets it since 2026-12-28; before that "
               "the hand-written SFU benches never set m_exact, the generated test_sfu_vectors cases do"),
     _mut("ctl_halt_busy",
          "HALT retires without waiting for the engines, so done rises while a STORE, MATMUL or SFU op "
@@ -378,6 +385,16 @@ MUTATIONS: list[Mutation] = [
          note="the OP_HALT arm of S_ISSUE; test_dma's halt_waits_for_inflight_* cases issue HALT with "
               "no SYNC behind an engine that is still busy, and halt_waits_for_inflight_store is the "
               "first to fail (done asserted before the transfer finished)"),
+    _mut("ctl_retired_code",
+         "a retired generation-1 SFU opcode faults with FAULT_BAD_BUF (5) instead of "
+         "FAULT_ILLEGAL_OP (1); only the reserved opcode 0x1C keeps the right code",
+         SRC + "control_unit.sv",
+         "if (retired_or_reserved_opcode(insn.opcode)) begin",
+         "if (insn.opcode == 5'h1C) begin",
+         gates=("test_control",), origin="new",
+         note="this was the RTL's behaviour until 2026-12-28; test_control's "
+              "retired_opcode_0x*_illegal_op cases issue each retired opcode with valid buffer ids "
+              "and check the fault code, which no bench did before"),
     _mut("ctl_matmul_bufs",
          "MATMUL buffer check is gone: both operands in WBUF with more than one K tile (wrong "
          "product), an operand in ACCUM and a destination outside ACCUM are dispatched again, no fault",
@@ -879,7 +896,9 @@ class MutationResult:
 
     @property
     def caught_by(self) -> list[str]:
-        return [g.gate for g in self.gates if g.status == CAUGHT]
+        # A gate that is red on the unmodified sources too has caught nothing: it keeps its
+        # raw status in `gates`, but it is not named as the catcher (table and JSON).
+        return [g.gate for g in self.gates if g.status == CAUGHT and g.baseline in (None, PASSED)]
 
     def as_json(self) -> dict:
         m = self.mutation
@@ -1162,7 +1181,8 @@ def format_table(results: Sequence[MutationResult]) -> str:
     header = ("mutation", "gates run", "caught by", "verdict", "seconds")
     rows = [header]
     for r in results:
-        ran = [g.gate if g.status in (PASSED, CAUGHT) else f"{g.gate}[{g.status}]" for g in r.gates]
+        ran = [g.gate if g.status == PASSED or (g.status == CAUGHT and g.baseline in (None, PASSED))
+               else f"{g.gate}[{'red baseline' if g.status == CAUGHT else g.status}]" for g in r.gates]
         if len(ran) > 4:
             odd = sum(1 for g in r.gates if g.status not in (PASSED, CAUGHT))
             ran_cell = f"{len(ran)} gates" + (f" ({odd} not run cleanly)" if odd else "")
