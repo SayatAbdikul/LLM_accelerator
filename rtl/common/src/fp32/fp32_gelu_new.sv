@@ -15,7 +15,9 @@
 // near-zero subtraction that lost ~9 mantissa bits for x ≲ -3.
 //
 // Combinational chain instantiates the proven fp32_add, fp32_mul, fp32_div,
-// fp32_exp cores. With Cody-Waite + degree-6 fp32_exp (≤3 ULP) and this
+// fp32_exp cores. With Cody-Waite + degree-6 fp32_exp (measured maximum error
+// 3.018 FP32 ULP against true exp, i.e. at most 3 representable codes from the
+// correctly rounded float32; frozen in test_fp32_exp_p18.cpp) and this
 // stable form, the GELU output band sits within freeze §7's ≤3 fp16 ULP.
 
 `ifndef FP32_GELU_NEW_SV

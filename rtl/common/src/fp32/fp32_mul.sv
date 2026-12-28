@@ -19,9 +19,10 @@
 //   inf * finite!=0  -> ±inf  (sign = sa^sb)
 //   0   * finite     -> ±0    (sign = sa^sb; RNE preserves -0 only with both)
 //
-// Pure combinational. Standalone-gated by test_fp32_mul (and via the
-// pipelined shell fp32_mul_pipe) bit-exact vs host float across directed
-// edges + millions of randoms incl. subnormal/inf/NaN.
+// Pure combinational. Standalone-gated by test_fp32_mul
+// (rtl/verilator/test_fp32_mul.cpp): bit-exact vs host float across a
+// special-value matrix, constructed rounding ties, the overflow and
+// underflow boundaries and millions of randoms incl. subnormal/inf/NaN.
 
 `ifndef FP32_MUL_SV
 `define FP32_MUL_SV

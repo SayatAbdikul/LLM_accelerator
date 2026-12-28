@@ -17,7 +17,11 @@
 //
 // Overflow/underflow:
 //   x >  88.7 (~ln(FLT_MAX)) -> +inf
-//   x < -87.3 (~ln(min_normal)) -> +0 (graceful underflow approximation)
+//   x < -87.3 (~ln(min_normal)) -> SUBNORMAL result, not +0: the significand
+//       is shifted into the subnormal range and TRUNCATED (not rounded).
+//   x < -102.59 (~ln(2^-148))   -> +0. The smallest non-zero output is 2^-148:
+//       the output mux zeroes e_scaled <= -22, so 2^-149 is never produced
+//       (measured over every float of the tail: error below 2 x 2^-149).
 //   NaN -> qNaN. -inf -> +0. +inf -> +inf.
 //
 // Instantiates the proven fp32_add and fp32_mul cores for the
@@ -67,9 +71,10 @@ module fp32_exp (
 
   // Saturation thresholds in fp32 bit-patterns.
   //   Overflow boundary: exp(x) > FLT_MAX  -> +inf at x ≈  88.72   (bits 0x42B17218).
-  //   Underflow boundary: exp(x) < 2^-149  ->  0   at x ≈ -103.97  (bits 0x42CFF1B5).
-  // Between -103.97 and -87.34 the result is a subnormal — let the polynomial
-  // path produce it; do NOT pre-saturate to 0.
+  //   Underflow guard:    exp(x) < 2^-150  ->  0   at x ≈ -103.97  (bits 0x42CFF1B5).
+  // Between -102.59 and -87.34 the result is a subnormal — let the polynomial
+  // path produce it; do NOT pre-saturate to 0. (From x ≈ -102.59 down to this
+  // guard the output mux already returns 0 through its e_scaled <= -22 arm.)
   logic a_overflow, a_underflow;
   assign a_overflow  = !sa && (a >  32'h42B1_7218);
   assign a_underflow =  sa && ((a & 32'h7FFF_FFFF) > 32'h42CF_F1B5);
