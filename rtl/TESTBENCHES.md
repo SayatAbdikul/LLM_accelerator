@@ -382,6 +382,81 @@ This is the only generic shared-core hierarchy/check/stat target. The older
 `synth-check-ctrl` partial gate and its black-box stubs were removed after the
 full gate became authoritative.
 
+## Reset and power-up robustness
+
+```sh
+make -C rtl/verilator verify-xinit
+make -C rtl/verilator verify-xinit XINIT_BENCHES=test_control XINIT_SEEDS="1 2 3 4 5"
+```
+
+Every normal build uses `--x-assign fast --x-initial fast` and runs without
+`+verilator+rand+reset`, so every register, every SRAM word, every top-level
+input and every X assignment starts as 0. `verify-xinit` rebuilds each
+`taccel_top` bench of `XINIT_BENCHES` with `--x-assign unique --x-initial
+unique` (assertion checker included), one bench at a time under
+`build/xinit/`, and runs it five times:
+
+| Run | Plusargs | Start state |
+|---|---|---|
+| `zero` | `+verilator+rand+reset+0` | all zeros: the control, it must pass like the normal build |
+| `ones` | `+verilator+rand+reset+1` | all ones: deterministic, the quickest reproducer |
+| `seedN` | `+verilator+rand+reset+2 +verilator+seed+N` | seeded random, N in `XINIT_SEEDS` (default 1 2 3) |
+
+It prints a bench x run table and fails if any run fails; a failed assertion
+stops a run like any other failure. The 15 default benches take 6 to 8 minutes
+and under 200 MB of transient disk. Things it relies on:
+
+- A bench must pass `argv` to `Verilated::commandArgs` before it builds a
+  model. Otherwise the plusargs are dropped and every run silently repeats
+  `zero`; the target cannot detect that.
+- The harness must drive every DUT input before the first evaluation; inputs
+  are randomized like state. `do_reset()` in `include/testbench.h` does it.
+- A seed means something only together with the Verilator version: 5.037
+  draws from one random stream per process (each model of a bench starts
+  differently), 5.055 derives the value from seed and variable (every model
+  of a run starts identically). `zero` and `ones` mean the same on both.
+- Verilator is two-state: this is random initialization, not X propagation.
+
+First run and triage (2026-12-28; triage on the then 14 benches with
+Verilator 5.037; final run of 15 benches x 5 runs on Verilator 5.037 and
+5.055, on commit `ffb3e1a` plus the two fixes below):
+
+- Found, bench artifact: `do_reset()` did not drive the AXI slave-side inputs,
+  and `AXI4SlaveModel` writes `m_axi_r_valid` only once it has a beat to
+  deliver. With the input starting at 1, `taccel_top` takes a phantom R beat
+  right after its first AR handshake
+  (`fetch_r_valid = m_axi_r_valid & rd_inflight_q & ~dma_r_owner_q`) and
+  executes garbage. This one input made 54 of the 56 randomized runs fail; a
+  search over all 3613 randomized sites of the generated model found it to be
+  the only site that has to start at 0, in every bench. Fixed: `do_reset()`
+  now drives every AXI input.
+- Found, bench artifact: `test_accum_snapshot_readback` did not pass `argv`
+  on. Fixed.
+- Not found: a register, SRAM word or X assignment of the design whose
+  power-up value changes a checked result, or an assertion that fires under a
+  randomized start. With the two fixes all 75 runs pass on both Verilator
+  versions.
+- Negative control (Verilator 5.037): without the reset of `rd_inflight_q` in
+  `taccel_top.sv`, `test_control` fails in `ones` and in all three seeds.
+  `test_systolic_query`, which builds a single model, fails only in `ones`:
+  three seeds miss a one-bit dependency with probability 1/8, which is what
+  the `ones` run is for.
+- Negative control of the assertion channel: with the checker's canary,
+  `make verify-xinit XINIT_BENCHES=test_sva_scenarios
+  XINIT_ARGS_test_sva_scenarios='done_post +sva_selftest'`, every run stops on
+  `a_selftest_canary` and the table shows `FAIL(134)` in all five columns.
+
+Not covered, so still untriaged:
+
+- `run_program*`, the standalone FP32 / decode / fetch / `systolic_array`
+  benches, the QKT replay and padded binaries, the gen-2 fixture replays and
+  the `--vectors` / `--ln-vectors` modes are not in `XINIT_BENCHES`.
+- This is not a reset audit. The RTL has registers without a reset (the SRAM
+  read registers and memories, helper and SFU datapath stages, the FP32
+  pipeline stages); the benches pass with all of them random, which says they
+  do not reach a checked result in these tests, not more.
+- Three seeds plus all-ones per bench is a small sample of the start states.
+
 ## Performance measurement
 
 Build:

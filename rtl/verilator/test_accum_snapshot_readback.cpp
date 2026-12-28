@@ -310,7 +310,8 @@ void diag_accum_snapshot_16x16() {
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+  Verilated::commandArgs(argc, argv);  // +verilator+seed+ / +verilator+rand+reset+
   Verilated::traceEverOn(false);
   std::printf("--- #114 ACCUM-snapshot readback regression "
               "(reproducer + hard fix-invariant gate) ---\n");

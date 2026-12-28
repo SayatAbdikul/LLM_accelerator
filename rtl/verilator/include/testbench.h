@@ -20,6 +20,7 @@
 #include "Vtaccel_top___024root.h"
 #include "verilated.h"
 #include "verilated_vcd_c.h"
+#include "tb_coverage.h"
 
 #include <cassert>
 #include <cstdint>
@@ -727,6 +728,20 @@ private:
 inline void do_reset(Vtaccel_top* dut, int cycles = 10) {
     dut->rst_n = 0;
     dut->start = 0;
+    // Drive every slave-side AXI input to idle. AXI4SlaveModel::tick() only
+    // writes R/B/W-ready when it has a beat to deliver, so until then these
+    // inputs would keep their power-up value: 0 in a normal build, but random
+    // under `make verify-xinit`, where a stale m_axi_r_valid=1 hands the DUT a
+    // phantom R beat for its first AR.
+    dut->m_axi_ar_ready = 0;
+    dut->m_axi_r_valid  = 0;
+    dut->m_axi_r_last   = 0;
+    dut->m_axi_r_resp   = 0;
+    for (int w = 0; w < 4; ++w) dut->m_axi_r_data[w] = 0;
+    dut->m_axi_aw_ready = 0;
+    dut->m_axi_w_ready  = 0;
+    dut->m_axi_b_valid  = 0;
+    dut->m_axi_b_resp   = 0;
     for (int i = 0; i < cycles; i++) {
         dut->clk = 0; dut->eval();
         dut->clk = 1; dut->eval();
@@ -782,11 +797,14 @@ constexpr int BUF_WBUF_ID  = 1;
 constexpr int BUF_ACCUM_ID = 2;
 
 struct SimHarness {
-    std::unique_ptr<Vtaccel_top> dut;
+    // ModelPtr = unique_ptr whose deleter flushes coverage (tb_coverage.h)
+    // before the model is destroyed. Keep SimHarness free of a user-declared
+    // destructor: it is returned by value (test_addr_raw_hazard).
+    tbcov::ModelPtr<Vtaccel_top> dut;
     AXI4SlaveModel dram;
 
     explicit SimHarness(size_t dram_size = 16 * 1024 * 1024)
-        : dut(std::make_unique<Vtaccel_top>()), dram(dram_size) {
+        : dut(tbcov::make_model<Vtaccel_top>()), dram(dram_size) {
         do_reset(dut.get());
     }
 

@@ -670,6 +670,7 @@ static void test_transpose_load_c32() { run_transpose_case("transpose_load_c32_r
 class ProtocolMemory {
 public:
     Vtaccel_top dut;
+    tbcov::ModelScope cov_scope;  // after dut: flushes coverage before it dies
     std::vector<uint8_t> bytes;
     std::vector<std::pair<uint64_t, unsigned>> reads, writes;
     bool hold_instruction_reads_during_store = false;

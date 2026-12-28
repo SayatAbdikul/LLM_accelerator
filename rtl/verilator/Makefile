@@ -836,7 +836,7 @@ synth-check: $(SV2V_OUT)
 
 # Focused fetch tests compile only the fetch unit; both cache configurations
 # exercise the same protocol, coherence, and architectural fault contract.
-$(BUILD_DIR)/test_fetch_buffer/Vfetch_unit: $(PKG) $(SRC_DIR)/fetch_unit.sv test_fetch.cpp Makefile
+$(BUILD_DIR)/test_fetch_buffer/Vfetch_unit: $(PKG) $(SRC_DIR)/fetch_unit.sv test_fetch.cpp include/tb_coverage.h Makefile
 	mkdir -p $(BUILD_DIR)/test_fetch_buffer
 	$(VERILATOR) $(VFLAGS) -I$(INCLUDE_DIR) --top-module fetch_unit \
 	  -GFETCH_BUFFER_ENABLE="1'b1" --Mdir $(BUILD_DIR)/test_fetch_buffer \
@@ -846,7 +846,7 @@ $(BUILD_DIR)/test_fetch_buffer/Vfetch_unit: $(PKG) $(SRC_DIR)/fetch_unit.sv test
 test_fetch_buffer: $(BUILD_DIR)/test_fetch_buffer/Vfetch_unit
 	$(BUILD_DIR)/test_fetch_buffer/Vfetch_unit
 
-$(BUILD_DIR)/test_fetch_no_buffer/Vfetch_unit: $(PKG) $(SRC_DIR)/fetch_unit.sv test_fetch.cpp Makefile
+$(BUILD_DIR)/test_fetch_no_buffer/Vfetch_unit: $(PKG) $(SRC_DIR)/fetch_unit.sv test_fetch.cpp include/tb_coverage.h Makefile
 	mkdir -p $(BUILD_DIR)/test_fetch_no_buffer
 	$(VERILATOR) $(VFLAGS) -I$(INCLUDE_DIR) --top-module fetch_unit \
 	  -GFETCH_BUFFER_ENABLE="1'b0" --Mdir $(BUILD_DIR)/test_fetch_no_buffer \
@@ -1077,6 +1077,371 @@ verify-cosim: run_program_synth
 
 verify: verify-rtl verify-cosim
 	@echo "=== verify: native benches + required software/co-sim profile passed ==="
+
+# -----------------------------------------------------------------------
+# coverage / verify-xinit: instrumented rebuilds of the existing benches.
+#
+# Neither target has a verilator command line of its own. A bench is rebuilt
+# by re-invoking this Makefile on the bench's ORDINARY binary rule with
+#     BUILD_DIR=<private directory>  VFLAGS_EXTRA=<instrumentation flags>
+# so the instrumented binary has the same sources and the same -G parameters
+# as the normal one by construction, and the normal build tree is not touched.
+# (BUILD_DIR is a plain `:=` assignment above, so the command line overrides
+# it; VFLAGS_EXTRA is appended to VFLAGS right here.)
+#
+# The disk is the constraint: a taccel_top build directory is ~180 MB normally
+# and larger when instrumented, so both targets work ONE BENCH AT A TIME
+# (build, run, keep the small results, delete the objects) even under -jN.
+# The benches are chained with order-only prerequisites for that; the C++
+# compile inside each build is parallel (INSTR_JOBS).
+# -----------------------------------------------------------------------
+VFLAGS_EXTRA ?=
+VFLAGS += $(VFLAGS_EXTRA)
+
+# The recipes below delete directories under $(BUILD_DIR)/cov and
+# $(BUILD_DIR)/xinit; refuse to run with a BUILD_DIR that would make those
+# absolute paths.
+ifeq ($(strip $(BUILD_DIR)),)
+$(error BUILD_DIR must not be empty)
+endif
+
+# Parallelism of one instrumented build (verilator --build-jobs).
+INSTR_JOBS ?= 4
+# The sub-make must read the same makefiles as this one (-f is not inherited):
+# all of them, also those read after this fragment, hence the deferred
+# $(MAKEFILE_LIST). It is reached through a variable on purpose: a recipe line
+# that contains a literal $(MAKE) is executed even under `make -n`, and these
+# recipe lines also delete directories. Nothing is lost by not being a
+# "recursive" line: the sub-make builds a single target and the compile
+# parallelism comes from --build-jobs, not from the jobserver.
+INSTR_MAKE = $(MAKE) $(addprefix -f ,$(MAKEFILE_LIST))
+
+# Per-build flags that are attached to the ordinary rule follow it into the
+# instrumented clone, because the clone IS that rule under another BUILD_DIR:
+# a target-specific `$(BUILD_DIR)/<bench>/Vtaccel_top: VFLAGS += ...` matches
+# the clone's path in the sub-make. For the one such flag that changes what is
+# elaborated this is checked, not assumed: NODPI_BUILDS (owned by another
+# fragment, possibly read after this one) lists the builds that are compiled
+# with NODPI_FLAG; after each instrumented build the verilator command line
+# recorded in its build directory must carry the flag if and only if the
+# bench is in that list, otherwise the bench is reported as FLAG_FAIL. Nothing
+# is checked while NODPI_BUILDS is undefined or empty.
+NODPI_FLAG ?= -DSFU_SYNTH_NO_DPI
+# $(1) = bench whose rule was built, $(2) = its build directory. Shell test.
+instr_nodpi_ok = { [ -z "$(strip $(NODPI_BUILDS))" ] || \
+    [ "$$(grep -l -e '^C ".*$(NODPI_FLAG)' $(2)/*__verFiles.dat 2> /dev/null | wc -l)" = \
+      "$(if $(filter $(1),$(NODPI_BUILDS)),1,0)" ]; }
+# A bench is named after its build directory. Model binary inside it:
+INSTR_TOP_test_decode          := Vtb_decode_unit
+INSTR_TOP_test_fetch_buffer    := Vfetch_unit
+INSTR_TOP_test_fetch_no_buffer := Vfetch_unit
+instr_top = $(or $(INSTR_TOP_$(1)),Vtaccel_top)
+
+# -----------------------------------------------------------------------
+# coverage: line + toggle coverage of the RTL from the native benches.
+#
+#   make coverage PYTHON=<python with numpy+torch>
+#   make coverage COVERAGE_BENCHES="test_control test_dma"     (subset)
+#   make coverage COVERAGE_EXTRA_BENCHES="..."     (the default list plus these)
+#   make coverage COVERAGE_RESUME=1    (keep the benches that already passed)
+#
+# Results (all under $(BUILD_DIR)/cov, nothing tracked is modified):
+#   dat/<bench>.dat        merged coverage of one bench
+#   merged.dat             all benches
+#   coverage_summary.txt   per-source-file table (software/tools/coverage_summary.py)
+#   log/<bench>.{build,run}.log
+# Report only: there is no threshold. The target fails if a bench does not
+# build (BUILD_FAIL), does not pass (RUN_FAIL), produces no coverage data
+# (NO_DATA) or was built without / with a flag it must / must not have
+# (FLAG_FAIL, see NODPI_BUILDS above), or if the merged data is empty -- an
+# empty or partial report must not look like success. A bench that exits 77
+# (every case skipped, as the QKT split binaries do) is listed as SKIPPED and
+# does not fail the target.
+#
+# COVERAGE_RESUME=1 does not start from an empty $(BUILD_DIR)/cov: a bench
+# whose previous status is PASS (with its .dat still there) or SKIPPED is not
+# rebuilt. That is for adding a bench, or repeating a failed one, without
+# paying for all the others again. It does not look at what changed since:
+# after an RTL or bench change run without it.
+#
+# Cost, measured at 4 jobs:
+#   Verilator 5.055, the default list (19 benches): 46 minutes; at most
+#       ~480 MB under $(BUILD_DIR)/cov at any moment, ~230 MB of .dat files
+#       left there afterwards. test_sva_scenarios is 21 of the 46 minutes.
+#   Verilator 5.037, the 18 benches that existed before test_sva_scenarios:
+#       84 minutes, under 700 MB. Not measured with test_sva_scenarios: its
+#       388 models add at least 15 minutes (2.4 s each) plus simulation time.
+# Per taccel_top bench:
+#                               5.037            5.055
+#   build                       2.5-4.5 min      25-40 s
+#   build directory             ~535 MB          ~290 MB   (normal: ~175 MB)
+#   per model (= per test)      ~2.4 s           ~3 s
+# The build directory is deleted before the next bench. The per-model time is
+# the registration and the dump of the coverage points, which the benches pay
+# once per test. Simulation itself is ~125 times slower per cycle on 5.037
+# (toggle coverage compares every bit of every instance on every evaluation):
+# the tiny co-simulation takes 13 minutes there instead of 6 seconds (11
+# seconds on 5.055). The numbers of the two versions are not comparable either:
+# 5.055 counts a toggle point per bit and direction, 5.037 per bit.
+#
+# How the data gets written: every model teardown site in the benches flushes
+# through include/tb_coverage.h into $TACCEL_COV_DIR (see that header for why
+# a dump at exit does not work). A bench whose models are not torn down
+# through tb_coverage.h shows up here as NO_DATA.
+#
+# To add a bench: append its build-directory name to COVERAGE_BENCHES. If its
+# model is not Vtaccel_top add INSTR_TOP_<bench>; if it needs arguments or
+# more than one run add COV_RUN_<bench> (shell; $$BIN is the instrumented
+# binary, absolute; the working directory is this one). A second stimulus for
+# a binary that is already in the list is a bench of its own, with its own
+# status line and .dat: give it a name and COV_BUILD_OF_<name> := <bench>.
+# -----------------------------------------------------------------------
+COVERAGE_EXTRA_BENCHES ?=
+COVERAGE_BENCHES ?= test_control test_dma test_dma_buffer \
+    test_helpers test_helpers_synth \
+    test_sfu test_sfu_synth test_sfu_helper_synth \
+    test_systolic test_systolic_chained test_systolic_query \
+    test_systolic_qkt_basic test_accum_snapshot_readback test_addr_raw_hazard \
+    test_sva_scenarios \
+    test_decode test_fetch_buffer test_fetch_no_buffer \
+    run_program_synth $(COVERAGE_EXTRA_BENCHES)
+COVERAGE_VFLAGS    := --coverage-line --coverage-toggle
+# Coverage measures the DESIGN: the simulation-only assertion checker
+# (assertions/taccel_sva.sv, bound into every taccel_top bench) is left out of
+# the coverage models. SVA=0 does that for the ordinary rules; the empty SVA_SV
+# does it for test_sva_scenarios, whose rule names the checker itself (that
+# rule keeps its own `--assert +define+TACCEL_SVA_SELFTEST`; without the
+# checker source neither has anything to act on, the design files contain no
+# assertion). The assertions are therefore NOT checked during a coverage run --
+# that is what the normal builds are for. test_sva_scenarios still contributes
+# its stimulus (the `all` scenarios, without the canary step, which needs the
+# checker).
+COVERAGE_MAKE_ARGS ?= SVA=0 SVA_SV=
+COV_RUN_test_sva_scenarios = "$$BIN" all
+# C++ optimization of a coverage build. Toggle coverage turns the 20 MB of
+# generated C++ of taccel_top into ~235 MB, half of it Verilator "slow" code
+# (the settle-phase copy of the logic and the registration of ~40,000 points)
+# that runs once per model. The blanket -O2 in CXXFLAGS applies to that code
+# too, which costs minutes per file; so a coverage build drops the -O word from
+# CXXFLAGS and uses Verilator's own fast/slow split instead.
+COVERAGE_OPT_FAST  ?= -O1
+COVERAGE_OPT_SLOW  ?= -O0
+ifeq ($(COVERAGE_BUILD),1)
+CXXFLAGS := $(filter-out -O%,$(CXXFLAGS))
+endif
+VERILATOR_COVERAGE ?= $(VERILATOR)_coverage
+COV_DIR            := $(BUILD_DIR)/cov
+COV_SUMMARY_PY     := ../../software/tools/coverage_summary.py
+# Sources that are compiled into the models but are not design code (the bench
+# wrapper of test_decode, the bound assertion checker): the summary lists them
+# separately and keeps them out of its totals. Names as the summary prints them.
+COV_SUMMARY_EXCLUDE ?= common/src/tb/* common/src/assertions/*
+
+# test_ln_quality's vector run, as two benches of their own on the test_sfu
+# and test_sfu_synth binaries (the target itself needs both build directories
+# at once). They are NOT in the default list because of their cost -- 512
+# models each, and the bench accepts only the complete vector file, so it
+# cannot be thinned out: measured on Verilator 5.055 at 2.9 s per vector plus
+# 7 ms per element, i.e. about an hour per bench (first 93 vectors,
+# extrapolated), against 19 s in a normal build. To add one to a finished run:
+#   make coverage COVERAGE_RESUME=1 COVERAGE_EXTRA_BENCHES=test_ln_quality_sfu_synth
+COV_BUILD_OF_test_ln_quality_sfu       := test_sfu
+COV_BUILD_OF_test_ln_quality_sfu_synth := test_sfu_synth
+COV_LN_VECTORS := $(COV_DIR)/ln_quality.bin
+COV_LN_RUN      = $(PYTHON) gen_ln_vectors.py --out $(COV_LN_VECTORS) $(if $(LN_CAPTURED_PREFIX),--captured-prefix "$(LN_CAPTURED_PREFIX)") && \
+    "$$BIN" --ln-vectors $(COV_LN_VECTORS)
+COV_RUN_test_ln_quality_sfu       = $(COV_LN_RUN)
+COV_RUN_test_ln_quality_sfu_synth = $(COV_LN_RUN)
+# test_systolic_vectors' stimulus (the generated MATMUL shape sweep) as a
+# bench of its own on the test_systolic_chained binary. It is always the
+# COMPLETE vector file, replayed the way the gate replays it, so the bench's
+# own completeness floor applies; a `--partial` subset is not used anywhere
+# (the generator has no option to write one, and a subset would make the
+# report depend on which cases were picked). One model per case; the ~23 MB
+# vector file is deleted after the run. NOT in the default list because of
+# its cost: 392 cases at 3.6 s each on Verilator 5.055 (first 61 cases
+# measured, i.e. about 25 minutes for the file, extrapolated) against about a
+# minute in a normal build, and far more on 5.037, where coverage is two
+# orders of magnitude slower per cycle. To include it:
+#   make coverage COVERAGE_EXTRA_BENCHES=test_systolic_vectors
+# (with COVERAGE_RESUME=1 to add it to a finished run).
+COV_BUILD_OF_test_systolic_vectors := test_systolic_chained
+COV_MM_VECTORS := $(COV_DIR)/matmul_vectors.bin
+COV_RUN_test_systolic_vectors = $(PYTHON) gen_matmul_vectors.py --out $(COV_MM_VECTORS) && \
+    { "$$BIN" --vectors $(COV_MM_VECTORS); rc=$$?; rm -f $(COV_MM_VECTORS); exit $$rc; }
+# End-to-end stimulus: the mode-1 program runner driven by the tiny
+# RTL-vs-golden co-simulation (one prefill, byte-compared against the golden).
+# The fixture is NOT trained here: training rewrites its tracked metadata
+# file, and this target must not modify tracked files. `make verify` makes it.
+COV_RUN_run_program_synth = cd $(REPO_ROOT_DIR) && \
+    { test -f $(TINY_FIXTURE) || { echo "coverage: $(TINY_FIXTURE) is missing; create it with 'make verify' (or software/tools/train_tiny_fixture.py), or drop run_program_synth from COVERAGE_BENCHES"; exit 1; }; } && \
+    PYTHONPATH=software $(PYTHON_ABS) software/tools/rtl_cosim.py --cosim --rtl "$$BIN"
+cov_run = $(or $(COV_RUN_$(1)),"$$BIN")
+# Build directory (= the bench whose binary rule is used) and binary of a bench.
+cov_build = $(or $(COV_BUILD_OF_$(1)),$(1))
+cov_bin   = $(COV_DIR)/$(call cov_build,$(1))/$(call instr_top,$(call cov_build,$(1)))
+
+.PHONY: coverage cov-prepare
+cov-prepare:
+	$(if $(COVERAGE_RESUME),,rm -rf $(COV_DIR))
+	mkdir -p $(COV_DIR)/dat $(COV_DIR)/log $(COV_DIR)/status $(COV_DIR)/raw
+
+COV_CHAIN := cov-prepare
+define COVERAGE_BENCH_RULE
+.PHONY: cov-run-$(1)
+cov-run-$(1): | $$(COV_CHAIN)
+	@echo "--- coverage: $(1) (build, run, merge, delete objects) ---"
+	@if [ -n "$$(COVERAGE_RESUME)" ] && \
+	    { grep -q ' SKIPPED ' $$(COV_DIR)/status/$(1) 2> /dev/null || \
+	      { grep -q ' PASS ' $$(COV_DIR)/status/$(1) 2> /dev/null && test -s $$(COV_DIR)/dat/$(1).dat; }; }; then \
+	  echo "kept (COVERAGE_RESUME): $$$$(cat $$(COV_DIR)/status/$(1))"; exit 0; fi; \
+	rm -rf $$(COV_DIR)/$$(call cov_build,$(1)) $$(COV_DIR)/raw/$(1); \
+	rm -f $$(COV_DIR)/dat/$(1).dat $$(COV_DIR)/status/$(1); \
+	mkdir -p $$(COV_DIR)/raw/$(1); \
+	st=PASS; t0=$$$$(date +%s); mb=0; \
+	$$(INSTR_MAKE) BUILD_DIR=$$(COV_DIR) COVERAGE_BUILD=1 $$(COVERAGE_MAKE_ARGS) \
+	    VFLAGS_EXTRA='$$(COVERAGE_VFLAGS) --build-jobs $$(INSTR_JOBS) -MAKEFLAGS OPT_FAST=$$(COVERAGE_OPT_FAST) -MAKEFLAGS OPT_SLOW=$$(COVERAGE_OPT_SLOW)' \
+	    $$(call cov_bin,$(1)) > $$(COV_DIR)/log/$(1).build.log 2>&1 || st=BUILD_FAIL; \
+	if [ $$$$st = PASS ] && ! $$(call instr_nodpi_ok,$$(call cov_build,$(1)),$$(COV_DIR)/$$(call cov_build,$(1))); then st=FLAG_FAIL; fi; \
+	t1=$$$$(date +%s); \
+	if [ $$$$st = PASS ]; then \
+	  mb=$$$$(du -sm $$(COV_DIR)/$$(call cov_build,$(1)) | cut -f1); \
+	  BIN=$$(abspath $$(call cov_bin,$(1))); \
+	  export TACCEL_COV_DIR=$$(abspath $$(COV_DIR)/raw/$(1)); \
+	  rc=0; ( $$(call cov_run,$(1)) ) > $$(COV_DIR)/log/$(1).run.log 2>&1 || rc=$$$$?; \
+	  case $$$$rc in 0) ;; 77) st=SKIPPED;; *) st=RUN_FAIL;; esac; \
+	fi; \
+	t2=$$$$(date +%s); \
+	if [ $$$$st = PASS ]; then \
+	  if ls $$(COV_DIR)/raw/$(1)/*.dat > /dev/null 2>&1; then \
+	    $$(VERILATOR_COVERAGE) --write $$(COV_DIR)/dat/$(1).dat $$(COV_DIR)/raw/$(1)/*.dat \
+	      > $$(COV_DIR)/log/$(1).merge.log 2>&1 || st=MERGE_FAIL; \
+	  else st=NO_DATA; fi; \
+	fi; \
+	rm -rf $$(COV_DIR)/$$(call cov_build,$(1)) $$(COV_DIR)/raw/$(1); \
+	printf '%-30s %-10s build %4ss  run %4ss  build dir %4s MB\n' \
+	    $(1) $$$$st $$$$((t1 - t0)) $$$$((t2 - t1)) $$$$mb | tee $$(COV_DIR)/status/$(1)
+COV_CHAIN := cov-run-$(1)
+endef
+$(foreach b,$(COVERAGE_BENCHES),$(eval $(call COVERAGE_BENCH_RULE,$(b))))
+
+coverage: cov-prepare $(addprefix cov-run-,$(COVERAGE_BENCHES))
+	@echo "=== coverage: per-bench status ==="
+	@cat $(addprefix $(COV_DIR)/status/,$(COVERAGE_BENCHES))
+	@grep -H 'tb_coverage:' $(COV_DIR)/log/*.run.log 2> /dev/null | sort | uniq -c
+	@set --; for b in $(COVERAGE_BENCHES); do \
+	  if [ -s $(COV_DIR)/dat/$$b.dat ]; then set -- "$$@" $(COV_DIR)/dat/$$b.dat; fi; done; \
+	if [ $$# -eq 0 ]; then echo "coverage: no bench produced coverage data"; exit 1; fi; \
+	echo "$(VERILATOR_COVERAGE) --write $(COV_DIR)/merged.dat <.dat of $$# benches>"; \
+	$(VERILATOR_COVERAGE) --write $(COV_DIR)/merged.dat "$$@"
+	$(PYTHON) $(COV_SUMMARY_PY) $(COV_DIR)/merged.dat --filelist $(CORE_F) \
+	    $(foreach g,$(COV_SUMMARY_EXCLUDE),--exclude '$(g)') --out $(COV_DIR)/coverage_summary.txt
+	@if grep -L -E ' (PASS|SKIPPED) ' $(addprefix $(COV_DIR)/status/,$(COVERAGE_BENCHES)) | grep -q .; then \
+	  echo "coverage: FAILED: not every bench above is PASS (see $(COV_DIR)/log)"; exit 1; fi
+	@echo "=== coverage: report in $(COV_DIR)/coverage_summary.txt ==="
+
+# -----------------------------------------------------------------------
+# verify-xinit: reset / power-up robustness of the taccel_top benches.
+#
+# Every normal build uses `--x-assign fast --x-initial fast` and runs without
+# +verilator+rand+reset, so every register, every SRAM word and every X
+# assignment starts as 0: logic that depends on a register that is never
+# reset, and benches that read memory they never wrote, cannot be seen. Here
+# each bench is rebuilt with `--x-assign unique --x-initial unique` (the later
+# flags win over the `fast` ones in VFLAGS) and run with
+#     +verilator+rand+reset+2 +verilator+seed+<N>
+# for each N in XINIT_SEEDS: all of that state then starts with seeded random
+# values. The plusargs work only because every bench hands argv to
+# Verilated::commandArgs before it constructs a model; without
+# +verilator+rand+reset+2 a `unique` build still initializes to 0, and this
+# target cannot tell: a bench added to XINIT_BENCHES must do the same.
+# What a seed means depends on the Verilator version: 5.037 draws from one
+# random stream per process (each model of a bench gets different values),
+# 5.055 derives the value from seed and variable (every model of a run gets
+# the same values), so a failure is tied to (version, seed).
+# Two more runs per bench need no seed:
+#   zero  +verilator+rand+reset+0   the control: same state as a normal build,
+#                                   so it must pass, otherwise the rebuild
+#                                   itself is the problem;
+#   ones  +verilator+rand+reset+1   everything starts as all-ones: deterministic,
+#                                   and the quickest way to reproduce a failure.
+# Top-level INPUT ports are randomized too, so a harness that does not drive
+# every input before its first eval shows up here as well.
+#
+#   make verify-xinit                     (prints a bench x run table)
+#   make verify-xinit XINIT_BENCHES=test_sfu XINIT_SEEDS="1 2 3 4 5"
+#
+# The builds are the ordinary ones in every other respect, so they carry the
+# assertion checker (assertions/taccel_sva.sv, --assert): an assertion that
+# fires under a randomized start stops the run like any other failure, with
+# "%Error: ... Assertion failed in TOP.taccel_top.u_taccel_sva.<name>" in the
+# log of that run. To see that this channel is alive, run the checker's canary
+# through this target; every column must be FAIL(134):
+#   make verify-xinit XINIT_BENCHES=test_sva_scenarios \
+#       XINIT_ARGS_test_sva_scenarios='done_post +sva_selftest'
+#
+# Exit status is non-zero if any run fails; FAIL(n) shows the exit status
+# (124 = XINIT_TIMEOUT seconds exceeded, 134 = abort on an uncaught harness
+# exception such as "DUT did not halt" or on a failed assertion). BUILD_FAIL
+# and FLAG_FAIL (see NODPI_BUILDS above) replace the row of a bench that could
+# not be run. Logs: $(BUILD_DIR)/xinit/log.
+# One bench at a time, objects deleted after each (see the note on disk above).
+# -----------------------------------------------------------------------
+XINIT_BENCHES ?= test_control test_dma test_dma_buffer \
+    test_helpers test_helpers_synth \
+    test_sfu test_sfu_synth test_sfu_helper_synth \
+    test_systolic test_systolic_chained test_systolic_query \
+    test_systolic_qkt_basic test_accum_snapshot_readback test_addr_raw_hazard \
+    test_sva_scenarios
+# Arguments of a bench that does nothing without them (before the plusargs).
+XINIT_ARGS_test_sva_scenarios := all
+XINIT_SEEDS   ?= 1 2 3
+XINIT_TIMEOUT ?= 600
+XINIT_VFLAGS  := --x-assign unique --x-initial unique
+XINIT_DIR     := $(BUILD_DIR)/xinit
+
+.PHONY: verify-xinit xinit-prepare
+xinit-prepare:
+	rm -rf $(XINIT_DIR)
+	mkdir -p $(XINIT_DIR)/log $(XINIT_DIR)/status
+
+XINIT_CHAIN := xinit-prepare
+define XINIT_BENCH_RULE
+.PHONY: xinit-run-$(1)
+xinit-run-$(1): | $$(XINIT_CHAIN)
+	@echo "--- verify-xinit: $(1) (build, run zero, ones, seeds $$(XINIT_SEEDS), delete objects) ---"
+	@row=; \
+	if ! $$(INSTR_MAKE) BUILD_DIR=$$(XINIT_DIR) \
+	    VFLAGS_EXTRA='$$(XINIT_VFLAGS) --build-jobs $$(INSTR_JOBS)' \
+	    $$(XINIT_DIR)/$(1)/$$(call instr_top,$(1)) > $$(XINIT_DIR)/log/$(1).build.log 2>&1; then \
+	  row=" BUILD_FAIL"; \
+	elif ! $$(call instr_nodpi_ok,$(1),$$(XINIT_DIR)/$(1)); then \
+	  row=" FLAG_FAIL"; \
+	else \
+	  for run in zero ones $$(XINIT_SEEDS); do \
+	    case $$$$run in \
+	      zero) args="+verilator+rand+reset+0"; col=zero;; \
+	      ones) args="+verilator+rand+reset+1"; col=ones;; \
+	      *)    args="+verilator+rand+reset+2 +verilator+seed+$$$$run"; col=seed$$$$run;; \
+	    esac; \
+	    rc=0; timeout $$(XINIT_TIMEOUT) $$(XINIT_DIR)/$(1)/$$(call instr_top,$(1)) $$(XINIT_ARGS_$(1)) $$$$args \
+	        > $$(XINIT_DIR)/log/$(1).$$$$col.log 2>&1 || rc=$$$$?; \
+	    case $$$$rc in 0) res=PASS;; 77) res=SKIP;; *) res="FAIL($$$$rc)";; esac; \
+	    row="$$$$row $$$$col=$$$$res"; \
+	  done; \
+	fi; \
+	rm -rf $$(XINIT_DIR)/$(1); \
+	printf '%-30s%s\n' $(1) "$$$$row" | tee $$(XINIT_DIR)/status/$(1)
+XINIT_CHAIN := xinit-run-$(1)
+endef
+$(foreach b,$(XINIT_BENCHES),$(eval $(call XINIT_BENCH_RULE,$(b))))
+
+verify-xinit: xinit-prepare $(addprefix xinit-run-,$(XINIT_BENCHES))
+	@echo "=== verify-xinit: bench x {zero, ones, seed} (logs in $(XINIT_DIR)/log) ==="
+	@cat $(addprefix $(XINIT_DIR)/status/,$(XINIT_BENCHES))
+	@if cat $(addprefix $(XINIT_DIR)/status/,$(XINIT_BENCHES)) | grep -q 'FAIL'; then \
+	  echo "verify-xinit: FAILED (table above)"; exit 1; fi
+	@echo "=== verify-xinit: every bench passed in every run ==="
 
 # -----------------------------------------------------------------------
 clean:

@@ -7,6 +7,7 @@
 
 #include "Vtb_decode_unit.h"
 #include "verilated.h"
+#include "tb_coverage.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -221,6 +222,7 @@ static void run_reserved_encoding_matrix() {
 int main(int argc, char** argv) {
     Verilated::commandArgs(argc, argv);
     g_dut = new Vtb_decode_unit;
+    tbcov::model_created();
 
     // -----------------------------------------------------------------------
     // NOP
@@ -607,6 +609,7 @@ int main(int argc, char** argv) {
 
     // -----------------------------------------------------------------------
     printf("\n%d / %d tests passed\n", tests_pass, tests_run);
+    tbcov::model_destroying();  // coverage flush while the model is alive
     delete g_dut;
     if (tests_pass != tests_run) std::exit(1);
     return 0;

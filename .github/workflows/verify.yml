@@ -1,0 +1,725 @@
+# TACCEL verification gates.
+#
+# Every push, and every pull request that comes from a fork:
+#   rtl        make verify-rtl: builds and runs every native Verilator bench
+#   cosim      mode-1 program runner + tiny fixture + required pytest profile
+#   elaborate  sv2v + Yosys hierarchy gates (shared core, ASIC wrapper, FPGA wrapper)
+#
+# Nightly, on manual dispatch, or on a push whose head commit message contains
+# the literal text "[ci nightly]" (never on an ordinary push):
+#   mutation   one injected RTL bug per matrix job; a job is red when the bug SURVIVES
+#   coverage   make coverage; the summary is uploaded as an artifact (report only)
+#   xinit      make verify-xinit: every taccel_top bench under randomized reset state
+#
+# Things that are easy to get wrong when editing this file:
+#   * `schedule` and `workflow_dispatch` only exist once this file is on the
+#     default branch. Before that, "[ci nightly]" in a commit message is the
+#     only way to exercise the nightly jobs from a branch.
+#   * A pull request from a branch of this repository is NOT run a second time:
+#     the push to that branch already ran the same jobs on the same commit.
+#   * The QK^T replay benches print "SKIPPED (not a pass)" here because the
+#     external replay dataset is not available to CI. REQUIRE_QKT_REPLAY is
+#     deliberately left unset; the skip is copied into the job summary.
+#   * `rtl` and `cosim` share no build products on purpose. `verify-rtl` does
+#     not build run_program_synth, so nothing is compiled twice, and a restored
+#     build tree would be rejected anyway: make and check_runner_freshness()
+#     both compare binaries against the mtimes of a fresh checkout.
+#   * The three `cosim` steps repeat the recipe of the `verify` target in
+#     rtl/verilator/Makefile without its `verify-rtl` prerequisite. Keep them
+#     in step with that recipe.
+#
+# Pins (bump deliberately, one at a time):
+#   * oss-cad-suite 2026-11-23 provides Verilator 5.055 and Yosys 0.71+77.
+#     To move it, change OSS_CAD_SUITE_URL, OSS_CAD_SUITE_SHA256 and
+#     VERILATOR_EXPECT together.
+#   * sv2v v0.0.13 (latest release; needs libgmp.so.10 from the runner image).
+#   * Actions are pinned to commit SHAs; the tag each SHA carried on 2026-12-28
+#     is in the trailing comment.
+#   * Python packages are NOT pinned because software/requirements.txt does not
+#     pin them. Only the interpreter minor version and the CPU-only torch index
+#     are fixed here; every job prints `pip freeze`.
+
+name: verify
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  schedule:
+    - cron: '23 3 * * *'  # 03:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The event name is part of the group so that a push to the default branch
+# cannot cancel a running nightly (and the other way round).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    # An explicit shell gives `bash -eo pipefail`; the implicit default has no
+    # pipefail, and `make ... | tee log` would then hide a failing make.
+    shell: bash
+
+env:
+  OSS_CAD_SUITE_URL: https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-11-23/oss-cad-suite-linux-x64-20261123.tgz
+  # TODO(sha256): this is the digest GitHub's release API reports for the asset
+  # (GET /repos/YosysHQ/oss-cad-suite-build/releases/tags/2026-11-23 ->
+  # assets[].digest, read 2026-12-28; size 754443916 bytes). It has NOT been
+  # recomputed from a download by the author of this file. The install step
+  # enforces it with `sha256sum -c`, so the first run either confirms it or
+  # stops there. Delete this TODO once a run has passed that step.
+  OSS_CAD_SUITE_SHA256: c01d93f2f9091ba7eeb18540334fa0aaefa843b343cbdd627fd7669391de47ba
+  VERILATOR_EXPECT: Verilator 5.055
+  SV2V_URL: https://github.com/zachjs/sv2v/releases/download/v0.0.13/sv2v-Linux.zip
+  # Computed with sha256sum from two separate downloads on 2026-12-28.
+  SV2V_SHA256: 552799a1d76cd177b9b4cc63a3e77823a3d2a6eb4ec006569288abeff28e1ff8
+  PYTHON_VERSION: '3.12'
+  TORCH_INDEX_URL: https://download.pytorch.org/whl/cpu
+  PIP_DISABLE_PIP_VERSION_CHECK: '1'
+
+jobs:
+  # ---------------------------------------------------------------------
+  # Push / pull-request gates
+  # ---------------------------------------------------------------------
+  rtl:
+    name: rtl
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name != github.repository)
+    runs-on: ubuntu-24.04
+    # Sizing: ~8 min wall with -j10 on a 24-core workstation, so at least
+    # 20-40 min on a 4-vCPU runner; the build tree is ~3.5 GB.
+    timeout-minutes: 120
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: software/requirements.txt
+
+      - name: Install Python dependencies (CPU-only torch)
+        run: |
+          python -m pip install torch --index-url "$TORCH_INDEX_URL"
+          python -m pip install -r software/requirements.txt
+          python -m pip freeze > "$RUNNER_TEMP/pip-freeze.txt"
+          cat "$RUNNER_TEMP/pip-freeze.txt"
+          if grep -qi '^nvidia' "$RUNNER_TEMP/pip-freeze.txt"; then
+            echo "::error::CUDA packages were installed; torch must come from $TORCH_INDEX_URL"
+            exit 1
+          fi
+
+      - name: Install oss-cad-suite (Verilator, Yosys)
+        run: |
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors \
+            -o "$RUNNER_TEMP/oss-cad-suite.tgz" "$OSS_CAD_SUITE_URL"
+          echo "$OSS_CAD_SUITE_SHA256  $RUNNER_TEMP/oss-cad-suite.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/oss-cad-suite"
+          tar -xzf "$RUNNER_TEMP/oss-cad-suite.tgz" -C "$RUNNER_TEMP/oss-cad-suite" --strip-components=1
+          rm -f "$RUNNER_TEMP/oss-cad-suite.tgz"
+          # Only bin/ goes on PATH. py3bin/ (the suite's own Python 3.11) must
+          # not shadow the interpreter installed above.
+          echo "$RUNNER_TEMP/oss-cad-suite/bin" >> "$GITHUB_PATH"
+
+      - name: Check toolchain and runner
+        run: |
+          ver="$(verilator --version)"
+          echo "$ver"
+          case "$ver" in
+            "$VERILATOR_EXPECT"*) ;;
+            *) echo "::error::expected '$VERILATOR_EXPECT', got '$ver'"; exit 1 ;;
+          esac
+          yosys -V
+          g++ --version
+          make --version
+          echo "nproc=$(nproc)"
+          free -h
+          df -h "$GITHUB_WORKSPACE"
+
+      - name: Build and run every native bench (verify-rtl)
+        env:
+          PYTHON_BIN: ${{ steps.python.outputs.python-path }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          # -k: report every failing bench in one run instead of only the first.
+          make -C rtl/verilator -k -j"$(nproc)" verify-rtl PYTHON="$PYTHON_BIN" \
+            2>&1 | tee "$RUNNER_TEMP/logs/verify-rtl.log"
+
+      - name: Summarize
+        if: always()
+        run: |
+          log="$RUNNER_TEMP/logs/verify-rtl.log"
+          {
+            echo '### verify-rtl'
+            echo '```text'
+            if [ -f "$log" ]; then
+              grep -E 'SKIPPED \(not a pass\)|^=== verify-rtl|^make.*\*\*\*' "$log" \
+                || echo '(no summary lines found in the log)'
+            else
+              echo '(no log: the bench step did not start)'
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          df -h "$GITHUB_WORKSPACE" || true
+          du -sh rtl/verilator/build 2>/dev/null || true
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-rtl-log
+          path: ${{ runner.temp }}/logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  cosim:
+    name: cosim
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name != github.repository)
+    runs-on: ubuntu-24.04
+    # One taccel_top build (serial C++ compile) plus a ~80 s pytest profile
+    # on the workstation.
+    timeout-minutes: 60
+    env:
+      TINY_FIXTURE: software/tests/fixtures/generated/nanogpt_shakespeare_char_d128_l2.pt
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: software/requirements.txt
+
+      - name: Install Python dependencies (CPU-only torch)
+        run: |
+          python -m pip install torch --index-url "$TORCH_INDEX_URL"
+          python -m pip install -r software/requirements.txt
+          python -m pip freeze > "$RUNNER_TEMP/pip-freeze.txt"
+          cat "$RUNNER_TEMP/pip-freeze.txt"
+          if grep -qi '^nvidia' "$RUNNER_TEMP/pip-freeze.txt"; then
+            echo "::error::CUDA packages were installed; torch must come from $TORCH_INDEX_URL"
+            exit 1
+          fi
+
+      - name: Install oss-cad-suite (Verilator, Yosys)
+        run: |
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors \
+            -o "$RUNNER_TEMP/oss-cad-suite.tgz" "$OSS_CAD_SUITE_URL"
+          echo "$OSS_CAD_SUITE_SHA256  $RUNNER_TEMP/oss-cad-suite.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/oss-cad-suite"
+          tar -xzf "$RUNNER_TEMP/oss-cad-suite.tgz" -C "$RUNNER_TEMP/oss-cad-suite" --strip-components=1
+          rm -f "$RUNNER_TEMP/oss-cad-suite.tgz"
+          echo "$RUNNER_TEMP/oss-cad-suite/bin" >> "$GITHUB_PATH"
+
+      - name: Check toolchain and runner
+        run: |
+          ver="$(verilator --version)"
+          echo "$ver"
+          case "$ver" in
+            "$VERILATOR_EXPECT"*) ;;
+            *) echo "::error::expected '$VERILATOR_EXPECT', got '$ver'"; exit 1 ;;
+          esac
+          g++ --version
+          make --version
+          echo "nproc=$(nproc)"
+          free -h
+          df -h "$GITHUB_WORKSPACE"
+
+      - name: Build the mode-1 program runner (run_program_synth)
+        env:
+          PYTHON_BIN: ${{ steps.python.outputs.python-path }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          make -C rtl/verilator -j"$(nproc)" run_program_synth PYTHON="$PYTHON_BIN" \
+            2>&1 | tee "$RUNNER_TEMP/logs/run_program_synth-build.log"
+
+      - name: Generate and validate the tiny fixture
+        env:
+          PYTHON_BIN: ${{ steps.python.outputs.python-path }}
+          PYTHONPATH: software
+        run: |
+          test -f "$TINY_FIXTURE" || "$PYTHON_BIN" software/tools/train_tiny_fixture.py
+          "$PYTHON_BIN" software/tools/train_tiny_fixture.py --validate-only
+
+      - name: Required software and RTL-vs-golden profile
+        env:
+          PYTHON_BIN: ${{ steps.python.outputs.python-path }}
+          PYTHONPATH: software
+        run: |
+          "$PYTHON_BIN" -m pytest -q software/tests --verification-profile required \
+            2>&1 | tee "$RUNNER_TEMP/logs/pytest-required.log"
+
+      # Generating the fixture and running the profile must not rewrite any
+      # tracked file (the fixture metadata is a tracked pin).
+      - name: Tracked files are untouched
+        run: |
+          git status --porcelain --untracked-files=no
+          test -z "$(git status --porcelain --untracked-files=no)"
+
+      - name: Summarize
+        if: always()
+        run: |
+          log="$RUNNER_TEMP/logs/pytest-required.log"
+          {
+            echo '### required pytest profile'
+            echo '```text'
+            if [ -f "$log" ]; then tail -n 5 "$log"; else echo '(pytest did not start)'; fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          df -h "$GITHUB_WORKSPACE" || true
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cosim-logs
+          path: ${{ runner.temp }}/logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  elaborate:
+    name: elaborate
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name != github.repository)
+    runs-on: ubuntu-24.04
+    # synth-check alone was ~85 s and ~2.9 GB peak RSS with Yosys 0.65.
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install oss-cad-suite (Verilator, Yosys)
+        run: |
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors \
+            -o "$RUNNER_TEMP/oss-cad-suite.tgz" "$OSS_CAD_SUITE_URL"
+          echo "$OSS_CAD_SUITE_SHA256  $RUNNER_TEMP/oss-cad-suite.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/oss-cad-suite"
+          tar -xzf "$RUNNER_TEMP/oss-cad-suite.tgz" -C "$RUNNER_TEMP/oss-cad-suite" --strip-components=1
+          rm -f "$RUNNER_TEMP/oss-cad-suite.tgz"
+          echo "$RUNNER_TEMP/oss-cad-suite/bin" >> "$GITHUB_PATH"
+
+      - name: Install sv2v
+        run: |
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors \
+            -o "$RUNNER_TEMP/sv2v.zip" "$SV2V_URL"
+          echo "$SV2V_SHA256  $RUNNER_TEMP/sv2v.zip" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/sv2v/bin"
+          unzip -q -j "$RUNNER_TEMP/sv2v.zip" sv2v-Linux/sv2v -d "$RUNNER_TEMP/sv2v/bin"
+          chmod +x "$RUNNER_TEMP/sv2v/bin/sv2v"
+          rm -f "$RUNNER_TEMP/sv2v.zip"
+          echo "$RUNNER_TEMP/sv2v/bin" >> "$GITHUB_PATH"
+
+      - name: Check toolchain and runner
+        id: tools
+        run: |
+          yosys -V
+          sv2v --version
+          make --version
+          echo "nproc=$(nproc)"
+          free -h
+          df -h "$GITHUB_WORKSPACE"
+
+      # None of the three gates needs a PDK: the ASIC wrapper binds the
+      # behavioural rtl/asic/src/sram_dp_sky130.sv and a pad stub, the FPGA
+      # wrapper binds stubs, and no liberty file or macro view is read.
+      - name: Shared core (synth-check)
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          make -C rtl/verilator synth-check 2>&1 | tee "$RUNNER_TEMP/logs/synth-check.log"
+
+      # The wrapper gates still run when an earlier gate failed, so that one
+      # run reports all three; they do not run when the tools are unusable.
+      - name: ASIC wrapper (yosys-asic)
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          make -C rtl/asic yosys-asic 2>&1 | tee "$RUNNER_TEMP/logs/yosys-asic.log"
+
+      - name: FPGA wrapper (yosys-fpga)
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          make -C rtl/fpga yosys-fpga 2>&1 | tee "$RUNNER_TEMP/logs/yosys-fpga.log"
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: elaborate-logs
+          path: ${{ runner.temp }}/logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # ---------------------------------------------------------------------
+  # Nightly / manual jobs
+  # ---------------------------------------------------------------------
+  mutation-list:
+    name: mutation-list
+    if: >-
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' &&
+       contains(github.event.head_commit.message, '[ci nightly]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      names: ${{ steps.list.outputs.names }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No packages are installed here: mutation_probe.py uses the standard
+      # library only (see its module docstring).
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: List bug injections
+        id: list
+        shell: python
+        run: |
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+
+          out = subprocess.run(
+              [sys.executable, "software/tools/mutation_probe.py", "--list"],
+              check=True, stdout=subprocess.PIPE, text=True,
+          ).stdout
+          names = [line.strip() for line in out.splitlines() if line.strip()]
+          print("\n".join(names))
+          if not names:
+              sys.exit("mutation_probe.py --list printed no names; refusing to run an empty matrix")
+          bad = [n for n in names if not re.fullmatch(r"[A-Za-z0-9_.-]+", n)]
+          if bad or len(set(names)) != len(names) or len(names) > 256:
+              sys.exit("mutation_probe.py --list must print at most 256 unique names matching "
+                       f"[A-Za-z0-9_.-]+, one per line; got {names!r}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write("names=" + json.dumps(names) + "\n")
+
+  mutation:
+    # Skipped automatically whenever mutation-list is skipped or fails. No
+    # `name:` on purpose: the default is "mutation (<bug>)", and a skipped
+    # matrix job would otherwise show its unexpanded name expression.
+    needs: mutation-list
+    runs-on: ubuntu-24.04
+    # Baseline plus mutant build of at most three benches per bug.
+    timeout-minutes: 120
+    strategy:
+      # Every bug is reported; one survivor must not cancel the others.
+      fail-fast: false
+      matrix:
+        bug: ${{ fromJSON(needs.mutation-list.outputs.names) }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: software/requirements.txt
+
+      - name: Install Python dependencies (CPU-only torch)
+        run: |
+          python -m pip install torch --index-url "$TORCH_INDEX_URL"
+          python -m pip install -r software/requirements.txt
+          python -m pip freeze > "$RUNNER_TEMP/pip-freeze.txt"
+          cat "$RUNNER_TEMP/pip-freeze.txt"
+          if grep -qi '^nvidia' "$RUNNER_TEMP/pip-freeze.txt"; then
+            echo "::error::CUDA packages were installed; torch must come from $TORCH_INDEX_URL"
+            exit 1
+          fi
+
+      - name: Install oss-cad-suite (Verilator, Yosys)
+        run: |
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors \
+            -o "$RUNNER_TEMP/oss-cad-suite.tgz" "$OSS_CAD_SUITE_URL"
+          echo "$OSS_CAD_SUITE_SHA256  $RUNNER_TEMP/oss-cad-suite.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/oss-cad-suite"
+          tar -xzf "$RUNNER_TEMP/oss-cad-suite.tgz" -C "$RUNNER_TEMP/oss-cad-suite" --strip-components=1
+          rm -f "$RUNNER_TEMP/oss-cad-suite.tgz"
+          echo "$RUNNER_TEMP/oss-cad-suite/bin" >> "$GITHUB_PATH"
+
+      - name: Check toolchain and runner
+        run: |
+          ver="$(verilator --version)"
+          echo "$ver"
+          case "$ver" in
+            "$VERILATOR_EXPECT"*) ;;
+            *) echo "::error::expected '$VERILATOR_EXPECT', got '$ver'"; exit 1 ;;
+          esac
+          g++ --version
+          make --version
+          echo "nproc=$(nproc)"
+          free -h
+          df -h "$GITHUB_WORKSPACE"
+
+      # Exit status of the probe: 0 caught, 1 SURVIVED, 2 incomplete (pattern
+      # no longer applies, gate missing, mutant does not build, timeout, red
+      # baseline). Anything but 0 fails the job.
+      #   --check-baseline  re-runs every gate that reported the bug on the
+      #                     unmodified copy. Without it a gate that is red on
+      #                     this runner for an unrelated reason would be
+      #                     counted as "caught".
+      #   no --full         only the gates listed for the bug are run (a few
+      #                     benches); --full would rebuild every native bench
+      #                     in each of the matrix jobs.
+      # The matrix value reaches the shell through the environment only.
+      - name: Inject the bug and require a failing gate
+        env:
+          BUG: ${{ matrix.bug }}
+          PYTHON_BIN: ${{ steps.python.outputs.python-path }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          "$PYTHON_BIN" software/tools/mutation_probe.py \
+            --only "$BUG" --check-baseline --jobs "$(nproc)" --python "$PYTHON_BIN" \
+            --log-dir "$RUNNER_TEMP/logs/gates" --json "$RUNNER_TEMP/logs/mutation-$BUG.json" \
+            2>&1 | tee "$RUNNER_TEMP/logs/mutation-$BUG.log"
+
+      - name: Disk usage
+        if: always()
+        run: df -h "$GITHUB_WORKSPACE" || true
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-${{ matrix.bug }}-log
+          path: ${{ runner.temp }}/logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  coverage:
+    name: coverage
+    if: >-
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' &&
+       contains(github.event.head_commit.message, '[ci nightly]'))
+    runs-on: ubuntu-24.04
+    # Instrumented rebuild of every covered bench, one bench at a time.
+    timeout-minutes: 300
+    env:
+      TINY_FIXTURE: software/tests/fixtures/generated/nanogpt_shakespeare_char_d128_l2.pt
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: software/requirements.txt
+
+      - name: Install Python dependencies (CPU-only torch)
+        run: |
+          python -m pip install torch --index-url "$TORCH_INDEX_URL"
+          python -m pip install -r software/requirements.txt
+          python -m pip freeze > "$RUNNER_TEMP/pip-freeze.txt"
+          cat "$RUNNER_TEMP/pip-freeze.txt"
+          if grep -qi '^nvidia' "$RUNNER_TEMP/pip-freeze.txt"; then
+            echo "::error::CUDA packages were installed; torch must come from $TORCH_INDEX_URL"
+            exit 1
+          fi
+
+      - name: Install oss-cad-suite (Verilator, Yosys)
+        run: |
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors \
+            -o "$RUNNER_TEMP/oss-cad-suite.tgz" "$OSS_CAD_SUITE_URL"
+          echo "$OSS_CAD_SUITE_SHA256  $RUNNER_TEMP/oss-cad-suite.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/oss-cad-suite"
+          tar -xzf "$RUNNER_TEMP/oss-cad-suite.tgz" -C "$RUNNER_TEMP/oss-cad-suite" --strip-components=1
+          rm -f "$RUNNER_TEMP/oss-cad-suite.tgz"
+          echo "$RUNNER_TEMP/oss-cad-suite/bin" >> "$GITHUB_PATH"
+
+      - name: Check toolchain and runner
+        run: |
+          ver="$(verilator --version)"
+          echo "$ver"
+          case "$ver" in
+            "$VERILATOR_EXPECT"*) ;;
+            *) echo "::error::expected '$VERILATOR_EXPECT', got '$ver'"; exit 1 ;;
+          esac
+          verilator_coverage --version
+          g++ --version
+          make --version
+          echo "nproc=$(nproc)"
+          free -h
+          df -h "$GITHUB_WORKSPACE"
+
+      # run_program_synth is one of the coverage benches and replays the tiny
+      # conformance program, so the fixture has to exist; `make coverage` does
+      # not train it itself.
+      - name: Generate and validate the tiny fixture
+        env:
+          PYTHON_BIN: ${{ steps.python.outputs.python-path }}
+          PYTHONPATH: software
+        run: |
+          test -f "$TINY_FIXTURE" || "$PYTHON_BIN" software/tools/train_tiny_fixture.py
+          "$PYTHON_BIN" software/tools/train_tiny_fixture.py --validate-only
+
+      - name: Collect coverage (make coverage)
+        env:
+          PYTHON_BIN: ${{ steps.python.outputs.python-path }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          make -C rtl/verilator coverage PYTHON="$PYTHON_BIN" \
+            2>&1 | tee "$RUNNER_TEMP/logs/coverage.log"
+          # A green run without a report must not be possible.
+          test -s rtl/verilator/build/cov/coverage_summary.txt
+
+      - name: Summarize
+        if: always()
+        run: |
+          summary=rtl/verilator/build/cov/coverage_summary.txt
+          {
+            echo '### RTL coverage (report only, no threshold)'
+            echo '```text'
+            if [ -s "$summary" ]; then head -n 200 "$summary"; else echo '(no coverage summary was written)'; fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          df -h "$GITHUB_WORKSPACE" || true
+
+      - name: Upload coverage summary
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-summary
+          path: |
+            rtl/verilator/build/cov/coverage_summary.txt
+            rtl/verilator/build/cov/status/
+            rtl/verilator/build/cov/log/
+          if-no-files-found: warn
+
+      - name: Upload make log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-make-log
+          path: ${{ runner.temp }}/logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  xinit:
+    name: xinit
+    if: >-
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' &&
+       contains(github.event.head_commit.message, '[ci nightly]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: software/requirements.txt
+
+      - name: Install Python dependencies (CPU-only torch)
+        run: |
+          python -m pip install torch --index-url "$TORCH_INDEX_URL"
+          python -m pip install -r software/requirements.txt
+          python -m pip freeze > "$RUNNER_TEMP/pip-freeze.txt"
+          cat "$RUNNER_TEMP/pip-freeze.txt"
+          if grep -qi '^nvidia' "$RUNNER_TEMP/pip-freeze.txt"; then
+            echo "::error::CUDA packages were installed; torch must come from $TORCH_INDEX_URL"
+            exit 1
+          fi
+
+      - name: Install oss-cad-suite (Verilator, Yosys)
+        run: |
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors \
+            -o "$RUNNER_TEMP/oss-cad-suite.tgz" "$OSS_CAD_SUITE_URL"
+          echo "$OSS_CAD_SUITE_SHA256  $RUNNER_TEMP/oss-cad-suite.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/oss-cad-suite"
+          tar -xzf "$RUNNER_TEMP/oss-cad-suite.tgz" -C "$RUNNER_TEMP/oss-cad-suite" --strip-components=1
+          rm -f "$RUNNER_TEMP/oss-cad-suite.tgz"
+          echo "$RUNNER_TEMP/oss-cad-suite/bin" >> "$GITHUB_PATH"
+
+      - name: Check toolchain and runner
+        run: |
+          ver="$(verilator --version)"
+          echo "$ver"
+          case "$ver" in
+            "$VERILATOR_EXPECT"*) ;;
+            *) echo "::error::expected '$VERILATOR_EXPECT', got '$ver'"; exit 1 ;;
+          esac
+          g++ --version
+          make --version
+          echo "nproc=$(nproc)"
+          free -h
+          df -h "$GITHUB_WORKSPACE"
+
+      - name: Reset and X-randomization run (verify-xinit)
+        env:
+          PYTHON_BIN: ${{ steps.python.outputs.python-path }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/logs"
+          make -C rtl/verilator verify-xinit PYTHON="$PYTHON_BIN" \
+            2>&1 | tee "$RUNNER_TEMP/logs/verify-xinit.log"
+
+      - name: Summarize
+        if: always()
+        run: |
+          log="$RUNNER_TEMP/logs/verify-xinit.log"
+          {
+            echo '### verify-xinit'
+            echo '```text'
+            if [ -f "$log" ]; then tail -n 60 "$log"; else echo '(verify-xinit did not start)'; fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          df -h "$GITHUB_WORKSPACE" || true
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verify-xinit-log
+          path: ${{ runner.temp }}/logs/
+          if-no-files-found: ignore
+          retention-days: 14

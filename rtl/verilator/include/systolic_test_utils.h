@@ -19,10 +19,10 @@ constexpr int BUF_ACCUM_ID = 2;
 constexpr int SYS_DIM = 16;
 
 struct Sim {
-  std::unique_ptr<Vtaccel_top> dut;
+  tbcov::ModelPtr<Vtaccel_top> dut;  // flushes coverage before the model dies
   AXI4SlaveModel dram;
 
-  Sim() : dut(std::make_unique<Vtaccel_top>()), dram(16 * 1024 * 1024) {
+  Sim() : dut(tbcov::make_model<Vtaccel_top>()), dram(16 * 1024 * 1024) {
     do_reset(dut.get());
   }
 

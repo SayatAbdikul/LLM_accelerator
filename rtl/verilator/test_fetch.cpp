@@ -2,6 +2,7 @@
 // and TEST_FETCH_BUFFER_ENABLE set to the same value (0 or 1).
 #include "Vfetch_unit.h"
 #include "verilated.h"
+#include "include/tb_coverage.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -17,6 +18,7 @@ static void require(bool ok, const char* message) {
 
 struct FetchBench {
     Vfetch_unit dut;
+    tbcov::ModelScope cov_scope;  // after dut: flushes coverage before it dies
     unsigned reads = 0;
     struct Sample {
         bool ar, ar_ready, valid, ready, fault;
