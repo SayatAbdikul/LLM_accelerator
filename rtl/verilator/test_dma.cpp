@@ -15,6 +15,7 @@
 #include "verilated.h"
 #include "include/testbench.h"
 
+#include <array>
 #include <cassert>
 #include <cstring>
 #include <cstdio>
@@ -737,13 +738,22 @@ public:
         dut.m_axi_b_resp = error_bresp;
         dut.eval();
 
+        // A Port-S access to ABUF, at another row, while a STORE beat that was
+        // read from ABUF is stalled on W and the DMA itself is off the port.
+        // The two enables are not public signals (Verilator 5.055 drops the
+        // wires), so taccel_top's per-engine ABUF access counters stand in for
+        // them: each counts its engine's enable with the buffer equal to ABUF,
+        // and is compared across the clock edge at the end of this tick. The
+        // systolic only ever writes its destination, so with dst != ABUF (the
+        // one test that reads this count) such an access is a src2 read.
         const auto* root = dut.rootp;
-        if (dut.m_axi_w_valid && !dut.m_axi_w_ready &&
-            root->taccel_top__DOT__sys_sram_a_en && !root->taccel_top__DOT__sys_sram_a_we &&
-            !root->taccel_top__DOT__dma_sram_en &&
-            root->taccel_top__DOT__sys_sram_a_buf == root->taccel_top__DOT__dma_sram_buf &&
-            root->taccel_top__DOT__sys_sram_a_row != root->taccel_top__DOT__dma_sram_row)
-            ++stalled_w_same_buffer_s_reads;
+        const bool s_read_candidate =
+            dut.m_axi_w_valid && !dut.m_axi_w_ready &&
+            root->taccel_top__DOT__sys_sram_a_buf == BUF_ABUF_ID &&
+            root->taccel_top__DOT__sram_a_buf == BUF_ABUF_ID &&
+            root->taccel_top__DOT__sys_sram_a_row != root->taccel_top__DOT__sram_a_row;
+        const uint64_t sys_abuf_before = root->taccel_top__DOT__obs_sys_a_abuf_cycles_q;
+        const uint64_t dma_abuf_before = root->taccel_top__DOT__obs_dma_a_abuf_cycles_q;
 
         if (ar_wait && (!dut.m_axi_ar_valid || dut.m_axi_ar_addr != stalled_ar ||
                         dut.m_axi_ar_len != stalled_ar_len))
@@ -814,6 +824,10 @@ public:
         }
         dut.clk = 1;
         dut.eval();
+        if (s_read_candidate &&
+            root->taccel_top__DOT__obs_sys_a_abuf_cycles_q == sys_abuf_before + 1 &&
+            root->taccel_top__DOT__obs_dma_a_abuf_cycles_q == dma_abuf_before)
+            ++stalled_w_same_buffer_s_reads;
         ++cycles;
     }
 
@@ -1130,10 +1144,524 @@ static void test_fetch_counter_ignores_busy_start() {
 }
 
 // ============================================================================
+// Port A / Port S same-buffer, same-cycle collision (sram_subsystem.s_collision)
+// ============================================================================
+//
+// Contract under test (rtl/common/src/memory/sram_subsystem.sv "Port S";
+// docs/porta_bus_split.md "The fix" items 1 and 3; README "same-buffer Port
+// A/S collisions fault"):
+//   * ABUF, WBUF and ACCUM each have ONE physical Port A. It is shared by
+//     channel A (helper > SFU > DMA) and by the systolic's own channel S.
+//   * Different buffers in the same cycle: both channels proceed.
+//   * The SAME buffer in the SAME cycle: A keeps the port, the S access is
+//     dropped, and `s_collision` becomes the architectural fault
+//     FAULT_SRAM_OOB (taccel_top.sv sys_sram_fault_now / ext_fault_code_w).
+//   * The same buffer in DIFFERENT cycles is legal (see
+//     stalled_store_with_systolic_same_buffer_read above).
+//
+// Program (PC in brackets; the DMA instruction follows the MATMUL directly):
+//   [0..3] SET_ADDR R0/R1   [4] CONFIG_TILE 1x1x1   [5] MATMUL
+//   [6] LOAD|STORE (the collider)   [7] SYNC(DMA|SYS)
+//   [8] LOAD WBUF[SIDE_ROW] (the "later instruction")   [9] SYNC(DMA)   [10] HALT
+// (the after_sync control inserts SYNC(SYS) at [6]; everything else moves down one)
+//
+// WHY THE OVERLAP IS GUARANTEED (it does not depend on the fetch mode or on
+// the exact phase of either engine). Let T0 be the cycle in which the MATMUL
+// is issued. With the chained array this Makefile builds (SYSTOLIC_ARCH_MODE=1,
+// 46 lanes) systolic_controller.sv then drives channel S in two windows of
+// CONSECUTIVE cycles:
+//   src2 stream : ST_READ_REQ + ST_READ_USE lanes 0..14 = 16 read cycles,
+//                 T0+19 .. T0+34 (after INIT_TILE, A_LOAD_REQ, 16x A_LOAD_LATCH);
+//                 only when src2 is not WBUF (WBUF src2 uses the W port).
+//   ACCUM drain : 64x ST_DRAIN_WR = 64 write cycles, T0+67 .. T0+130.
+// The DMA instruction is issued at T0+6, with and without the fetch buffer
+// (unbuffered: AR, fixed AXI latency 2, one cycle for the slave model to drop
+// its previous RVALID, capture). From there dma_engine.sv runs
+//   LOAD : DISPATCH_CHECK, LOAD_AR, then one SRAM write per accepted R beat.
+//          The slave model returns the first beat 3 cycles after AR and then
+//          one beat every 3 cycles: writes at T0+11 + 3n, n = 0..63.
+//   STORE: DISPATCH_CHECK, STORE_AW, then (SRAM_PRE read, W) pairs; the model
+//          never back-pressures W: reads at T0+9 + 2n, n = 0..127.
+// DMA_DRAM is 4 KiB aligned and both lengths are <= 256 beats, so the transfer
+// is ONE burst and that cadence is unbroken from T0+11 to T0+200 (LOAD) and
+// from T0+9 to T0+263 (STORE). Every S window above starts later, ends
+// earlier, and is longer than the DMA period (16 and 64 consecutive cycles
+// versus one access every 3 or 2 cycles), so at least one cycle must have both
+// channels enabled. Predicted first overlap: T0+20 / T0+68 (LOAD: src2 / drain)
+// and T0+19 / T0+67 (STORE); the INFO lines print the measured values, which
+// are exactly these in both fetch modes. The margins are large on purpose: the
+// DMA instruction could be issued 20 cycles later, or the DMA could slow to
+// one access per 16 cycles, and even the short src2 window would still be hit.
+//
+// The overlap is nevertheless OBSERVED, not assumed. Every cycle the bench reads
+// taccel_top's co-access counter (raw sys_sram_a_en & dma_sram_en on one buffer,
+// independent of the collision logic) together with both channels' buffer and
+// row wires. A fault test FAILS if that counter never moves, if the overlap is
+// not on the rows this test set up, if the fault does not rise on the clock
+// edge of the first overlap, or if the DUT's own record of the denied access
+// (obs_sys_porta_lost_q, derived from s_collision) disagrees.
+namespace port_collision {
+
+constexpr uint64_t DMA_DRAM  = 0x600000;  // 4 KiB aligned: one AXI burst
+constexpr uint64_t SIDE_DRAM = 0x640000;
+constexpr int SRC1_ROW    = 0;     // ABUF rows 0..15         : A (16x16 INT8)
+constexpr int SRC2_ROW    = 16;    // src2 buffer rows 16..31 : B (16x16 INT8)
+constexpr int DST_ROW     = 0;     // ACCUM rows 0..63        : A x B (16x16 INT32)
+constexpr int DMA_ROW     = 512;   // DMA rows; every MATMUL row is below 64
+constexpr int SIDE_ROW    = 1024;  // WBUF row written by the LOAD after the SYNC
+constexpr int LOAD_BEATS  = 64;
+constexpr int STORE_BEATS = 128;
+constexpr int RUN_LIMIT   = 4000;  // cycles; the longest clean run takes < 600
+constexpr int POST_FAULT_CYCLES = 1000;  // > the 263 cycles either engine still needs
+constexpr unsigned MATMUL_PC          = 5;
+constexpr unsigned OPCODE_MATMUL      = 0x0A;
+constexpr unsigned FAULT_SRAM_OOB     = 3;
+constexpr unsigned OBS_FAULT_SRC_SRAM = 5;
+
+enum class Variant { Collide, OtherBuffer, AfterSync };
+
+struct Shape {
+    const char* tag;
+    bool dma_is_store;  // channel A access: SRAM read (STORE) or SRAM write (LOAD)
+    bool sys_write;     // channel S access: ACCUM drain write or src2 stream read
+};
+
+using Row = std::array<uint8_t, 16>;
+
+static Row get_row(Vtaccel_top* dut, int buf, int row) {
+    Row out{};
+    sram_read_row(dut, buf, row, out.data());
+    return out;
+}
+
+// Background pattern for every row/beat a test expects to be overwritten (or
+// expects to stay untouched). Never equal to a payload or a product row; the
+// places where a check depends on that are guarded explicitly.
+static Row fill_row(int buf, int row) {
+    Row out{};
+    for (int i = 0; i < 16; ++i)
+        out[i] = uint8_t(0xA5 ^ (buf * 0x40) ^ (row * 7) ^ (i * 29));
+    return out;
+}
+
+static int mat_a(int i, int k) { return ((i * 7 + k * 5 + 3) % 11) - 5; }
+static int mat_b(int k, int j) { return ((k * 3 + j * 9 + 1) % 13) - 6; }
+
+static void run_case(const Shape& shape, Variant variant) {
+    char name[96];
+    std::snprintf(name, sizeof name, "%s_%s",
+                  variant == Variant::Collide       ? "port_collision_fault"
+                  : variant == Variant::OtherBuffer ? "port_no_collision_other_buffer"
+                                                    : "port_no_collision_after_sync",
+                  shape.tag);
+
+    SimHarness s;
+    Vtaccel_top* dut = s.dut.get();
+    const auto* root = dut->rootp;
+
+    // s_buf: the buffer the systolic addresses on channel S in this shape.
+    // WBUF as src2 keeps channel S silent until the drain (W port instead).
+    const int s_buf    = shape.sys_write ? BUF_ACCUM_ID : BUF_ABUF_ID;
+    const int src2_buf = shape.sys_write ? BUF_WBUF_ID : BUF_ABUF_ID;
+    const int dma_buf  = variant != Variant::OtherBuffer ? s_buf
+                         : shape.sys_write ? BUF_ABUF_ID : BUF_WBUF_ID;
+    const int beats    = shape.dma_is_store ? STORE_BEATS : LOAD_BEATS;
+    const int sys_row_lo = shape.sys_write ? DST_ROW : SRC2_ROW;
+    const int sys_row_hi = sys_row_lo + (shape.sys_write ? 64 : 16);
+
+    // ---- fixture: MATMUL operands, exact INT32 product, ACCUM background ----
+    Row want_c[64];
+    for (int r = 0; r < 16; ++r) {
+        Row a_row{}, b_row{};
+        for (int k = 0; k < 16; ++k) {
+            a_row[k] = uint8_t(mat_a(r, k));
+            b_row[k] = uint8_t(mat_b(r, k));
+        }
+        sram_write_row(dut, BUF_ABUF_ID, SRC1_ROW + r, a_row.data());
+        sram_write_row(dut, src2_buf, SRC2_ROW + r, b_row.data());
+        for (int j = 0; j < 16; ++j) {
+            int32_t acc = 0;
+            for (int k = 0; k < 16; ++k) acc += mat_a(r, k) * mat_b(k, j);
+            for (int byte = 0; byte < 4; ++byte)
+                want_c[r * 4 + j / 4][(j % 4) * 4 + byte] = uint8_t(uint32_t(acc) >> (8 * byte));
+        }
+    }
+    for (int row = 0; row < 64; ++row) {
+        const Row fill = fill_row(BUF_ACCUM_ID, DST_ROW + row);
+        if (fill == want_c[row]) TEST_FAIL(name, "fixture: ACCUM background equals the product");
+        sram_write_row(dut, BUF_ACCUM_ID, DST_ROW + row, fill.data());
+    }
+
+    // ---- fixture: DMA payload. LOAD: DRAM -> SRAM; STORE: SRAM -> DRAM ----
+    std::vector<Row> payload(beats);
+    for (int beat = 0; beat < beats; ++beat) {
+        const uint64_t addr = DMA_DRAM + uint64_t(beat) * 16;
+        for (int i = 0; i < 16; ++i) payload[beat][i] = strict_source_byte(addr + i);
+        const Row fill = fill_row(dma_buf, DMA_ROW + beat);
+        if (fill == payload[beat]) TEST_FAIL(name, "fixture: DMA background equals the payload");
+        if (shape.dma_is_store) {
+            sram_write_row(dut, dma_buf, DMA_ROW + beat, payload[beat].data());
+            s.dram.write_bytes(addr, fill.data(), 16);
+        } else {
+            s.dram.write_bytes(addr, payload[beat].data(), 16);
+            sram_write_row(dut, dma_buf, DMA_ROW + beat, fill.data());
+        }
+    }
+
+    // ---- fixture: the side effect of the LOAD that follows the SYNC ----
+    Row side_data{};
+    for (int i = 0; i < 16; ++i) side_data[i] = strict_source_byte(SIDE_DRAM + i);
+    const Row side_fill = fill_row(BUF_WBUF_ID, SIDE_ROW);
+    if (side_fill == side_data) TEST_FAIL(name, "fixture: side-effect background equals its data");
+    s.dram.write_bytes(SIDE_DRAM, side_data.data(), 16);
+    sram_write_row(dut, BUF_WBUF_ID, SIDE_ROW, side_fill.data());
+
+    std::vector<uint64_t> prog = {
+        insn::SET_ADDR_LO(0, DMA_DRAM),  insn::SET_ADDR_HI(0, 0),
+        insn::SET_ADDR_LO(1, SIDE_DRAM), insn::SET_ADDR_HI(1, 0),
+        insn::CONFIG_TILE(1, 1, 1),
+        insn::MATMUL(BUF_ABUF_ID, SRC1_ROW, src2_buf, SRC2_ROW, BUF_ACCUM_ID, DST_ROW, 0),
+    };
+    if (prog.size() != MATMUL_PC + 1) TEST_FAIL(name, "fixture: MATMUL is not at MATMUL_PC");
+    if (variant == Variant::AfterSync) prog.push_back(insn::SYNC(0b010));
+    prog.push_back(shape.dma_is_store ? insn::STORE(dma_buf, DMA_ROW, beats, 0, 0)
+                                      : insn::LOAD(dma_buf, DMA_ROW, beats, 0, 0));
+    const uint64_t insns_before_sync = prog.size();
+    prog.push_back(insn::SYNC(0b011));
+    prog.push_back(insn::LOAD(BUF_WBUF_ID, SIDE_ROW, 1, 1, 0));
+    prog.push_back(insn::SYNC(0b001));
+    prog.push_back(insn::HALT());
+    s.load(prog);
+
+    // ---- per-cycle observation ----
+    // Only signals the RTL marks `verilator public_flat_rd` are used, so the
+    // same source builds on every Verilator version. The enables themselves are
+    // not public; taccel_top counts them instead:
+    //   obs_dma_sys_coaccess_{same,diff}_buf_q += sys_sram_a_en & dma_sram_en,
+    //   bucketed by sys_sram_a_buf == dma_sram_buf (while the run is active).
+    // Neither counter depends on s_collision, so a +1 on a clock edge is direct
+    // evidence that both raw requests were up in that cycle.
+    struct {
+        int      cycle = 0;
+        int      first = -1;           // cycle of the first same-buffer overlap
+        int      sys_busy_first = -1;  // characterisation only
+        uint64_t same_buf = 0, diff_buf = 0;  // counters as of the previous edge
+        uint64_t axi_w_beats = 0, sys_busy_cycles = 0;
+        // Both channels' request wires in the current cycle, before the edge.
+        unsigned sys_buf = 0, sys_row = 0, a_buf = 0, a_row = 0;
+        bool     intended = false;     // the buffer and row ranges this test set up
+        Row      pre_sys_row{}, pre_dma_row{};
+    } o;
+    auto observe = [&] {
+        if (root->taccel_top__DOT__sys_busy) {
+            ++o.sys_busy_cycles;
+            if (o.sys_busy_first < 0) o.sys_busy_first = o.cycle;
+        }
+        if (dut->m_axi_w_valid && dut->m_axi_w_ready) ++o.axi_w_beats;
+        if (o.first >= 0) return;  // frozen at the first overlap
+        o.sys_buf = root->taccel_top__DOT__sys_sram_a_buf;
+        o.sys_row = root->taccel_top__DOT__sys_sram_a_row;
+        o.a_buf   = root->taccel_top__DOT__sram_a_buf;  // helper and SFU idle: the DMA's
+        o.a_row   = root->taccel_top__DOT__sram_a_row;
+        o.intended = o.sys_buf == unsigned(s_buf) && o.a_buf == unsigned(s_buf) &&
+                     int(o.sys_row) >= sys_row_lo && int(o.sys_row) < sys_row_hi &&
+                     int(o.a_row) >= DMA_ROW && int(o.a_row) < DMA_ROW + beats;
+        if (o.intended) {
+            o.pre_sys_row = get_row(dut, s_buf, int(o.sys_row));
+            o.pre_dma_row = get_row(dut, s_buf, int(o.a_row));
+        }
+    };
+
+    auto dma_beats_done = [&] {
+        int done = 0;
+        for (int beat = 0; beat < beats; ++beat) {
+            bool same = true;
+            if (shape.dma_is_store) {
+                for (int i = 0; i < 16; ++i)
+                    same = same &&
+                           s.dram.read_byte(DMA_DRAM + uint64_t(beat) * 16 + i) == payload[beat][i];
+            } else {
+                same = get_row(dut, dma_buf, DMA_ROW + beat) == payload[beat];
+            }
+            if (same) ++done;
+        }
+        return done;
+    };
+    auto accum_rows = [&] {
+        std::array<Row, 64> rows;
+        for (int row = 0; row < 64; ++row) rows[row] = get_row(dut, BUF_ACCUM_ID, DST_ROW + row);
+        return rows;
+    };
+
+    s.start();
+    int end_cycle = -1;
+    Row post_sys_row{}, post_dma_row{};  // contents right after the collision edge
+    for (o.cycle = 0; o.cycle < RUN_LIMIT; ++o.cycle) {
+        tick_with_negedge_observer(dut, s.dram, observe);
+        const uint64_t same_now = root->taccel_top__DOT__obs_dma_sys_coaccess_same_buf_q;
+        const uint64_t diff_now = root->taccel_top__DOT__obs_dma_sys_coaccess_diff_buf_q;
+        if (same_now != o.same_buf && o.first < 0) {
+            o.first = o.cycle;
+            if (o.intended) {
+                post_sys_row = get_row(dut, s_buf, int(o.sys_row));
+                post_dma_row = get_row(dut, s_buf, int(o.a_row));
+            }
+        }
+        o.same_buf = same_now;
+        o.diff_buf = diff_now;
+        if (dut->done || dut->fault) {
+            end_cycle = o.cycle;
+            break;
+        }
+    }
+    if (end_cycle < 0) TEST_FAIL(name, "timeout: neither done nor fault");
+
+    const uint64_t lost       = root->taccel_top__DOT__obs_sys_porta_lost_q;
+    const uint64_t lost_wr    = root->taccel_top__DOT__obs_sys_porta_lost_wr_q;
+    const uint64_t lost_abuf  = root->taccel_top__DOT__obs_sys_porta_lost_abuf_q;
+    const uint64_t lost_wbuf  = root->taccel_top__DOT__obs_sys_porta_lost_wbuf_q;
+    const uint64_t lost_accum = root->taccel_top__DOT__obs_sys_porta_lost_accum_q;
+    const uint64_t lost_drain = root->taccel_top__DOT__obs_sys_porta_lost_drain_q;
+    const uint64_t cobusy     = root->taccel_top__DOT__obs_dma_sys_cobusy_cycles_q;
+    const uint64_t sys_abuf   = root->taccel_top__DOT__obs_sys_a_abuf_cycles_q;
+    const uint64_t dma_abuf   = root->taccel_top__DOT__obs_dma_a_abuf_cycles_q;
+
+    if (variant != Variant::Collide) {
+        // ---- control: same two instructions, no same-cycle same-buffer use ----
+        if (!dut->done || dut->fault || dut->fault_code != 0)
+            TEST_FAIL(name, "control did not halt cleanly");
+        if (o.first >= 0 || o.same_buf != 0 || lost != 0 ||
+            root->taccel_top__DOT__obs_fault_valid_q)
+            TEST_FAIL(name, "control unexpectedly overlapped on one buffer");
+        if (variant == Variant::OtherBuffer) {
+            // The engines must really share cycles, or "no fault" proves nothing.
+            if (o.diff_buf == 0 || cobusy == 0)
+                TEST_FAIL(name, "DMA and systolic never used their A-class ports in one cycle");
+        } else {
+            // Same buffer on both channels, but strictly one after the other.
+            if (o.diff_buf != 0 || cobusy != 0)
+                TEST_FAIL(name, "SYNC(systolic) did not separate the two engines");
+            // Both really used the shared buffer. For ACCUM the data checks
+            // below prove it; ABUF also has per-engine cycle counters.
+            if (s_buf == BUF_ABUF_ID && (sys_abuf < 16 || dma_abuf < uint64_t(beats)))
+                TEST_FAIL(name, "the two engines did not both use the shared buffer");
+        }
+        for (int row = 0; row < 64; ++row)
+            if (get_row(dut, BUF_ACCUM_ID, DST_ROW + row) != want_c[row])
+                TEST_FAIL(name, "MATMUL product mismatch");
+        if (dma_beats_done() != beats)
+            TEST_FAIL(name, shape.dma_is_store ? "STORE payload mismatch" : "LOAD payload mismatch");
+        if (get_row(dut, BUF_WBUF_ID, SIDE_ROW) != side_data)
+            TEST_FAIL(name, "instruction after the SYNC did not execute");
+        TEST_PASS(name);
+        return;
+    }
+
+    // ---- (a) the same-cycle, same-buffer overlap really happened ----
+    if (o.first < 0)
+        TEST_FAIL(name, "no same-cycle same-buffer Port A / Port S overlap occurred");
+    if (!o.intended)
+        TEST_FAIL(name, "overlap is not on the intended buffer / systolic phase / DMA rows");
+
+    // ---- (b)+(c) fault state and code, raised by exactly that cycle ----
+    if (!dut->fault)
+        TEST_FAIL(name, "Port A and Port S used one buffer in one cycle but no fault was raised");
+    if (dut->done) TEST_FAIL(name, "done asserted together with fault");
+    if (end_cycle != o.first)
+        TEST_FAIL(name, "fault did not rise on the clock edge of the first overlap");
+    if (dut->fault_code != FAULT_SRAM_OOB)
+        TEST_FAIL(name, "expected fault_code=3 (FAULT_SRAM_OOB)");
+    // The DUT's own record of the denied access (derived from s_collision).
+    if (lost != 1 || o.same_buf != 1)
+        TEST_FAIL(name, "DUT did not record exactly one denied Port-S access at the fault");
+    if (lost_wr != uint64_t(shape.sys_write) || lost_drain != uint64_t(shape.sys_write) ||
+        lost_accum != uint64_t(shape.sys_write) || lost_abuf != uint64_t(!shape.sys_write) ||
+        lost_wbuf != 0)
+        TEST_FAIL(name, "denied Port-S access recorded in the wrong bucket");
+    if (!root->taccel_top__DOT__obs_fault_valid_q ||
+        root->taccel_top__DOT__obs_fault_source_q != OBS_FAULT_SRC_SRAM ||
+        root->taccel_top__DOT__obs_fault_code_q != FAULT_SRAM_OOB ||
+        root->taccel_top__DOT__obs_fault_pc_q != MATMUL_PC ||
+        root->taccel_top__DOT__obs_fault_opcode_q != OPCODE_MATMUL)
+        TEST_FAIL(name, "fault context is not {SRAM, code 3, the MATMUL}");
+
+    // ---- which side kept the port: A wins, S is dropped ----
+    const int first_beat = int(o.a_row) - DMA_ROW;
+    if (!shape.dma_is_store &&
+        (o.pre_dma_row != fill_row(s_buf, int(o.a_row)) || post_dma_row != payload[first_beat]))
+        TEST_FAIL(name, "channel A (DMA) write of the collision cycle did not land");
+    if (shape.sys_write &&
+        (o.pre_sys_row != fill_row(s_buf, int(o.sys_row)) || post_sys_row != o.pre_sys_row))
+        TEST_FAIL(name, "channel S (systolic) write of the collision cycle was not dropped");
+
+    // ---- (d) sticky fault, nothing further is issued ----
+    const uint64_t retired_at_fault = root->taccel_top__DOT__obs_retired_insn_count_q;
+    if (retired_at_fault != insns_before_sync)
+        TEST_FAIL(name, "unexpected number of instructions retired before the fault");
+    const int      dma_done_at_fault  = dma_beats_done();
+    const auto     accum_at_fault     = accum_rows();
+    const uint64_t w_beats_at_fault   = o.axi_w_beats;
+    const uint64_t sys_busy_at_fault  = o.sys_busy_cycles;
+    for (int i = 0; i < POST_FAULT_CYCLES; ++i) {
+        ++o.cycle;
+        tick_with_negedge_observer(dut, s.dram, observe);
+        if (!dut->fault || dut->done || dut->fault_code != FAULT_SRAM_OOB)
+            TEST_FAIL(name, "fault state or fault code is not sticky");
+    }
+    if (root->taccel_top__DOT__obs_retired_insn_count_q != retired_at_fault)
+        TEST_FAIL(name, "an instruction retired after the fault");
+    if (get_row(dut, BUF_WBUF_ID, SIDE_ROW) != side_fill)
+        TEST_FAIL(name, "the instruction after the fault still executed");
+    for (uint64_t addr : s.dram.read_addr_log())
+        if (addr == SIDE_DRAM)
+            TEST_FAIL(name, "the instruction after the fault still issued its DMA read");
+    // For a STORE the only trace of what channel A read in the collision cycle
+    // is the W beat it sends afterwards. This check therefore relies on the DMA
+    // finishing its in-flight transfer after fault=1 (see the INFO line); if
+    // the design is changed to stop the DMA on a fault, drop or rework it.
+    if (shape.dma_is_store)
+        for (int i = 0; i < 16; ++i)
+            if (s.dram.read_byte(DMA_DRAM + uint64_t(first_beat) * 16 + i) != payload[first_beat][i])
+                TEST_FAIL(name, "channel A (DMA) read of the collision cycle returned wrong data");
+
+    // Characterisation only (not asserted): what the two engines, which the
+    // fault does not stop, did to memory afterwards.
+    const auto accum_final = accum_rows();
+    int bad_product_rows = 0, accum_changed_after_fault = 0;
+    for (int row = 0; row < 64; ++row) {
+        if (accum_final[row] != want_c[row]) ++bad_product_rows;
+        if (accum_final[row] != accum_at_fault[row]) ++accum_changed_after_fault;
+    }
+    const int t0 = o.sys_busy_first - 1;  // sys_busy rises the cycle after the issue
+    std::printf("INFO: %s: MATMUL issued at T0=%d; first overlap and fault edge at T0+%d "
+                "(systolic %s row %u, DMA beat %d %s row %u). After fault=1: systolic busy for %llu "
+                "more cycles, ACCUM rows rewritten=%d, DMA beats %d -> %d of %d, AXI W beats=%llu. "
+                "Final ACCUM rows != A*B: %d/64\n",
+                name, t0, o.first - t0, shape.sys_write ? "write" : "read", o.sys_row, first_beat,
+                shape.dma_is_store ? "read" : "write", o.a_row,
+                static_cast<unsigned long long>(o.sys_busy_cycles - sys_busy_at_fault),
+                accum_changed_after_fault, dma_done_at_fault, dma_beats_done(), beats,
+                static_cast<unsigned long long>(o.axi_w_beats - w_beats_at_fault),
+                bad_product_rows);
+    std::fflush(stdout);
+    TEST_PASS(name);
+}
+
+}  // namespace port_collision
+
+static void test_port_a_port_s_collision() {
+    using port_collision::Shape;
+    using port_collision::Variant;
+    const Shape shapes[] = {
+        {"load_vs_src2_read",    false, false},
+        {"load_vs_accum_drain",  false, true},
+        {"store_vs_src2_read",   true,  false},
+        {"store_vs_accum_drain", true,  true},
+    };
+    for (const Shape& shape : shapes) {
+        port_collision::run_case(shape, Variant::Collide);
+        port_collision::run_case(shape, Variant::OtherBuffer);
+        port_collision::run_case(shape, Variant::AfterSync);
+    }
+}
+
+// ----------------------------------------------------------------------------
+// Known-issue reproducer, NOT part of the default run (it would be red on the
+// current RTL). Run it explicitly:
+//     build/test_dma/Vtaccel_top --finding-collision-after-halt
+// Exit status 1 = the issue reproduces, 0 = the design reports the fault.
+//
+// Same collision as port_collision_fault_store_vs_accum_drain, but the program
+// HALTs straight after the STORE instead of waiting in a SYNC. control_unit.sv
+// S_HALT is terminal and does not look at ext_fault, so the collision that
+// happens ~55 cycles after `done` rose is latched inside taccel_top
+// (sys_sram_fault_latched, obs_fault_*) but never reaches `fault`/`fault_code`:
+// the chip reports a clean completion while systolic drain writes were dropped.
+// ----------------------------------------------------------------------------
+static int finding_collision_after_halt() {
+    using namespace port_collision;
+    SimHarness s;
+    Vtaccel_top* dut = s.dut.get();
+    const auto* root = dut->rootp;
+
+    Row want_c[64];
+    for (int r = 0; r < 16; ++r) {
+        Row a_row{}, b_row{};
+        for (int k = 0; k < 16; ++k) {
+            a_row[k] = uint8_t(mat_a(r, k));
+            b_row[k] = uint8_t(mat_b(r, k));
+        }
+        sram_write_row(dut, BUF_ABUF_ID, SRC1_ROW + r, a_row.data());
+        sram_write_row(dut, BUF_WBUF_ID, SRC2_ROW + r, b_row.data());
+        for (int j = 0; j < 16; ++j) {
+            int32_t acc = 0;
+            for (int k = 0; k < 16; ++k) acc += mat_a(r, k) * mat_b(k, j);
+            for (int byte = 0; byte < 4; ++byte)
+                want_c[r * 4 + j / 4][(j % 4) * 4 + byte] = uint8_t(uint32_t(acc) >> (8 * byte));
+        }
+    }
+    for (int row = 0; row < 64; ++row)
+        sram_write_row(dut, BUF_ACCUM_ID, DST_ROW + row, fill_row(BUF_ACCUM_ID, DST_ROW + row).data());
+
+    s.load({
+        insn::SET_ADDR_LO(0, DMA_DRAM), insn::SET_ADDR_HI(0, 0),
+        insn::CONFIG_TILE(1, 1, 1),
+        insn::MATMUL(BUF_ABUF_ID, SRC1_ROW, BUF_WBUF_ID, SRC2_ROW, BUF_ACCUM_ID, DST_ROW, 0),
+        insn::STORE(BUF_ACCUM_ID, DMA_ROW, STORE_BEATS, 0, 0),
+        insn::HALT(),
+    });
+
+    // After HALT the run is over for taccel_top's counters, so the collision is
+    // taken from the internal fault latch (obs_fault_*) and from memory: every
+    // dropped drain write leaves the ACCUM background in place.
+    int cycle = 0, done_cycle = -1, fault_cycle = -1, latch_cycle = -1;
+    s.start();
+    for (cycle = 0; cycle < RUN_LIMIT + POST_FAULT_CYCLES; ++cycle) {
+        tick(dut, s.dram);
+        if (dut->done && done_cycle < 0) done_cycle = cycle;
+        if (dut->fault && fault_cycle < 0) fault_cycle = cycle;
+        if (root->taccel_top__DOT__obs_fault_valid_q && latch_cycle < 0) latch_cycle = cycle;
+        if (done_cycle >= 0 && cycle >= done_cycle + POST_FAULT_CYCLES) break;
+    }
+    int wrong_rows = 0, dropped_rows = 0;
+    for (int row = 0; row < 64; ++row) {
+        const Row got = get_row(dut, BUF_ACCUM_ID, DST_ROW + row);
+        if (got != want_c[row]) ++wrong_rows;
+        if (got == fill_row(BUF_ACCUM_ID, DST_ROW + row)) ++dropped_rows;
+    }
+    const bool collided = root->taccel_top__DOT__obs_fault_valid_q &&
+                          root->taccel_top__DOT__obs_fault_source_q == OBS_FAULT_SRC_SRAM &&
+                          root->taccel_top__DOT__obs_fault_code_q == FAULT_SRAM_OOB;
+
+    std::printf("collision_after_halt: done first seen at cycle %d; internal SRAM fault latch "
+                "(obs_fault_valid=%u source=%u code=%u) set at cycle %d; chip outputs %d cycles "
+                "later: done=%u fault=%u fault_code=%u (fault first seen at cycle %d); "
+                "ACCUM rows != A*B: %d/64, of which never written (drain write dropped): %d\n",
+                done_cycle, unsigned(root->taccel_top__DOT__obs_fault_valid_q),
+                unsigned(root->taccel_top__DOT__obs_fault_source_q),
+                unsigned(root->taccel_top__DOT__obs_fault_code_q), latch_cycle,
+                cycle - latch_cycle, unsigned(dut->done), unsigned(dut->fault),
+                unsigned(dut->fault_code), fault_cycle, wrong_rows, dropped_rows);
+    if (!collided || dropped_rows == 0) {
+        std::printf("collision_after_halt: INCONCLUSIVE, no collision occurred\n");
+        return 2;
+    }
+    if (!dut->fault) {
+        std::printf("collision_after_halt: FINDING reproduced, collision after HALT is not reported\n");
+        return 1;
+    }
+    std::printf("collision_after_halt: the collision after HALT is reported as a fault\n");
+    return 0;
+}
+
+// ============================================================================
 // main
 // ============================================================================
 int main(int argc, char** argv) {
     Verilated::commandArgs(argc, argv);
+
+    if (argc > 1 && std::strcmp(argv[1], "--finding-collision-after-halt") == 0)
+        return finding_collision_after_halt();
 
     test_load_single_beat();
     test_load_16bytes_to_sram_direct();
@@ -1161,6 +1689,7 @@ int main(int argc, char** argv) {
     test_store_instruction_coherence();
     test_stalled_store_with_systolic_same_buffer_read();
     test_fetch_counter_ignores_busy_start();
+    test_port_a_port_s_collision();
 
     printf("\n%d / %d tests passed\n", tests_pass, tests_run);
     return (tests_pass == tests_run) ? 0 : 1;
