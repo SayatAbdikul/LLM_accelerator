@@ -25,6 +25,10 @@ REQUIRED_MODULES = {
     "test_numerical_quality_gate", "test_w8a16_numerical_reference",
     "test_w8a16_quality_cli", "test_w8a16_rtl_quality_cli",
     "test_multi_token_prefill",
+    # Verification-of-the-verification: the bug-injection table must keep
+    # applying to the sources, the fixture generator must never rewrite a
+    # tracked pin, and the speculative-decode default must stay inert.
+    "test_mutation_probe", "test_tiny_fixture_tooling", "test_speculative_decode",
 }
 
 # The `rtl` marker means "this test executes the Verilator hardware runner".
