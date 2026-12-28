@@ -160,11 +160,12 @@ bands and change no frozen band.
   18 internal signals that two benches read.
 - At `ffb3e1a` `verify-xinit` ran on both versions (75/75 on each).
 - At `584e33c`, on 5.055, every `verify-rtl` target was built and run in a
-  source-only copy of the commit, in 28 groups of targets with the build
+  source-only copy of the commit, in 25 groups of targets with the build
   directory emptied between groups, and not as one `make verify`. Every group
   exited 0 with no Verilator warning, and every count equals the 5.037 row of
   the table above, including the ten 1-ULP masked-softmax elements.
-  `run_program`, `run_program_synth_nofetch` and `run_program_noovl` built.
+  `run_program`, `run_program_synth_nofetch` and `run_program_noovl` were
+  built the same way (exit 0, no warning).
   The required pytest profile against a 5.055 `run_program_synth` gave 738
   passed, 220 deselected, and the tiny co-simulation retired on the same
   cycles (176,020; 171,852; 171,868) with no divergence.
