@@ -28,7 +28,7 @@ golden simulator, host runtime, fixtures, and RTL co-simulation tools.
 | Numeric path | W8A16: INT8 weights, FP16 activation storage, INT32 accumulators, FP32 SFU internals. The KV cache is stored as INT8. |
 | RTL | The full mode-1 shared-core hierarchy resolved through `sv2v + yosys` when last run in October; pre-process checks are diagnostic, not structural sign-off. FPGA and ASIC wrapper elaboration targets are also provided. These are not mapped synthesis or physical sign-off, and none has been re-run since the SFU change of 2026-12-28 (`584e33c`). Elaboration does not show function: until that commit the SFU as synthesis builds it dequantized zeros while every simulation passed. |
 | ISA | Fixed 64-bit, big-endian instructions. Six generation-1 SFU opcodes are retired. The RTL implements the causal generation-2 path; `SOFTMAX_FP32` (`0x1C`) remains software/golden-only and is illegal in RTL. |
-| Verification | `make -C rtl/verilator verify` runs every native bench and the required software and RTL-versus-golden profile. Since 2026-12-28 the mandatory co-simulation runs the design as synthesis builds it, on non-zero and locally trained weights as well as the zero-weight default fixture, with a simulation-only assertion checker bound in. Measured counts, the RTL defects this found, and what is still open or was not run (the nightly CI jobs; any timing analysis of the SFU fix) are in [the project status](docs/project_status.md#december-verification-hardening-2026-12-28). |
+| Verification | `make -C rtl/verilator verify` runs every native bench and the required software and RTL-versus-golden profile. Since 2026-12-28 the mandatory co-simulation runs the design as synthesis builds it, on non-zero and locally trained weights as well as the zero-weight default fixture, with a simulation-only assertion checker bound in. Measured counts, the RTL defects this found, and what is still open or was not run (any timing analysis of the SFU fix; decisions on several findings) are in [the project status](docs/project_status.md#december-verification-hardening-2026-12-28). |
 | Numerical quality | The selected QuaRot W8A16 preset passes the 5% FP32-relative limit on 256 software targets (+2.494%). The agreed three-step RTL continuation produces exact logits/whole KV. This is not corpus-wide or full-window RTL quality proof. |
 | Performance | Corrected mode-1 baselines and opt-in compiler/fetch A/B reports replace ambiguous historical runner provenance. No current full-chip post-layout fmax, power, or achieved tokens/second is established. |
 | Physical target | SKY130 is the measured ASIC research path. The FPGA directory is an elaboration-ready wrapper skeleton; no board or vendor flow is selected. |
@@ -81,8 +81,8 @@ Tool versions. The benches have been built and run with Verilator 5.037 and
 5.055; which gate ran on which version is in
 [the project status](docs/project_status.md#verilator-versions). The CI
 workflow (`.github/workflows/verify.yml`) pins Verilator 5.055 and Yosys from
-oss-cad-suite 2026-11-23, `sv2v` v0.0.13 and Python 3.12. Its three default
-jobs passed on their first run on 2026-12-28; its nightly jobs have not run
+oss-cad-suite 2026-11-23, `sv2v` v0.0.13 and Python 3.12. Its default jobs
+and its nightly jobs each passed on their first run on 2026-12-28
 ([details](docs/project_status.md#first-ci-run)). `sv2v` is not installed on
 the development host, so the elaboration gates below run only in CI.
 
@@ -336,7 +336,7 @@ fixed-total GB/s memory controller.
   does not consume `CONFIG_TILE.weight_int4`. Hardware-target compilation
   rejects W4 and noncausal `SOFTMAX_FP32`; research-golden stays explicit.
 - The verification work of 2026-12-28 leaves open items: the as-synthesized
-  SFU fix has had no timing analysis, the nightly CI jobs have not run, and
+  SFU fix has had no timing analysis, and
   several findings need a decision (masked-softmax accuracy off its
   fixture, the MATMUL destination rule, a GELU constant). The list is in
   [docs/project_status.md](docs/project_status.md#open-items-and-decisions).

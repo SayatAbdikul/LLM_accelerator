@@ -12,8 +12,9 @@ status. Dated roadmaps under `docs/` remain experiment records.
 
 This section records the verification work on branch `verification-hardening`,
 commits `435e6ab` through `584e33c` on top of `94cc802`. The branch was
-pushed on 2026-12-28, and the first run of the CI workflow added by `d3d23a9`
-passed its three default jobs ([First CI run](#first-ci-run)). Unless a line
+pushed on 2026-12-28 and fast-forwarded into `main` the same day, after the
+CI workflow added by `d3d23a9` had passed its default and its nightly jobs
+once each ([First CI run](#first-ci-run)). Unless a line
 names Verilator 5.055 or the CI runner, results come from one development
 host with Verilator 5.037, g++ 13, Python 3.12 and torch 2.15. Every count names the commit it was measured at. The October
 sections below are unchanged except where a correction carries this date.
@@ -170,8 +171,9 @@ bands and change no frozen band.
   passed, 220 deselected, and the tiny co-simulation retired on the same
   cycles (176,020; 171,852; 171,868) with no divergence.
 - At `584e33c`, on 5.055, `coverage` ran (below) and lint is clean in the
-  configurations of the table. `verify-xinit` and the bug table were run on
-  5.037 only at this commit.
+  configurations of the table. On the development host `verify-xinit` and
+  the bug table were run on 5.037 only at this commit; CI ran both on 5.055
+  ([First CI run](#first-ci-run)).
 - A failed assertion ends the process through SIGABRT (status 134) on 5.037
   and with status 1 on 5.055. The text is on stdout in both.
 
@@ -200,8 +202,20 @@ jobs passed:
 - Both pinned downloads (oss-cad-suite and `sv2v`) passed their SHA-256
   check on the runner.
 
-The nightly jobs (`mutation`, `coverage`, `xinit`) do not run on an ordinary
-push and had not run when this was written.
+The nightly jobs do not run on an ordinary push. They ran once, together
+with the default jobs, on `54e097c` (also documentation only over `584e33c`),
+started by the `[ci nightly]` marker in that commit's message. Every job
+passed, on Verilator 5.055:
+
+- `mutation`: 38 jobs, one per entry of the bug table. Each log shows its
+  bug caught and its gate green on the unmodified sources.
+- `xinit` (about 9 minutes): 15 benches, 5 runs each, 75/75.
+- `coverage` (about 56 minutes): all 19 benches passed, and the totals equal
+  the local run's: lines 3921/4347, branch arms 876/1071, toggle points
+  63289/89042.
+
+The `schedule` and `workflow_dispatch` triggers exist only once the workflow
+is on the default branch and had not fired when this was written.
 
 ### Defects found and fixed
 
@@ -358,7 +372,6 @@ the seven with the lowest toggle coverage. What the numbers do not cover:
 - `make synth-check`, `make -C rtl/asic yosys-asic` and
   `make -C rtl/fpga yosys-fpga` on the development host: `sv2v` is not
   installed there. They ran in CI ([First CI run](#first-ci-run)).
-- The nightly CI jobs (`mutation`, `coverage`, `xinit`).
 - GPT-2 124M on RTL, the tests that need the converted GPT-2 checkpoint, the
   QKT replay and padded cases, and the whole developer profile after the
   baseline.
@@ -374,10 +387,11 @@ new gates. The older list at the end of this file
 
 Not run or not verified:
 
-1. The nightly jobs of the CI workflow (`mutation`, `coverage`, `xinit`)
-   have not run. The three default jobs passed once
-   ([First CI run](#first-ci-run)), and the SHA-256 the workflow enforces
-   for the oss-cad-suite archive matched the download on the runner.
+1. The CI workflow has run twice, both times from a push
+   ([First CI run](#first-ci-run)). Its `schedule` and `workflow_dispatch`
+   triggers have not fired, and its pull-request path (runs only for forks)
+   has not been exercised. The SHA-256 it enforces for the oss-cad-suite
+   archive matched the download on the runner.
 2. The `sv2v` and Yosys gates (`synth-check`, `yosys-asic`, `yosys-fpga`)
    have run on the SFU change of `584e33c` only in that one CI run. They
    check that the design elaborates; no synthesis to a cell library and no
@@ -398,10 +412,11 @@ Not run or not verified:
    GELU FP16 codes differ between the AVX2 kernel and libm. The gates hold
    under both on this host, and they held on the CI runner, whose CPU the
    log does not record. AVX-512 and ARM hosts are otherwise untested.
-6. On Verilator 5.055 at `584e33c`, `verify-xinit` and the bug table were
-   not run (both ran on 5.037), and the 5.055 results come from a sweep in
-   groups of targets, not from one `make verify`
-   ([Verilator versions](#verilator-versions)).
+6. On the development host at `584e33c`, `verify-xinit` and the bug table
+   ran on Verilator 5.037 only, and the 5.055 results come from a sweep in
+   groups of targets ([Verilator versions](#verilator-versions)). On 5.055
+   both ran in CI, where `verify-rtl` also ran as one target
+   ([First CI run](#first-ci-run)).
 
 Decisions for the project owner:
 
