@@ -232,8 +232,37 @@ module control_unit
     end
   endfunction
 
+  // MATMUL buffer placements that are rejected when the MATMUL is issued. The
+  // golden model accepts some of them (see software/docs/isa_spec.md, "MATMUL
+  // operand buffers"); the RTL used to dispatch all of them without a fault:
+  //   * an operand in ACCUM: the operands are INT8 rows, ACCUM holds INT32
+  //     results (the golden model refuses these as well);
+  //   * a destination outside ACCUM: the result is drained one output tile at
+  //     a time, so a destination that overlaps an operand in ABUF/WBUF
+  //     overwrote rows that later output tiles still had to read (wrong
+  //     product). A destination that overlaps no operand row produced the
+  //     golden model's bytes, but row ranges are not compared here and ACCUM
+  //     is the only destination with a consumer and a verification gate, so
+  //     every other destination is rejected;
+  //   * both operands in WBUF with more than one K tile (wrong product): src1
+  //     is read through the shared Port B and src2 through Port W, and both
+  //     are WBUF's one read port (sram_subsystem lets Port W win). They only
+  //     meet while the next K tile of src1 is prefetched under the src2
+  //     stream, so a single K tile (tile_k == 0) is fine.
+  // Qualified with tile_valid so that a MATMUL without CONFIG_TILE keeps
+  // reporting FAULT_NO_CONFIG. A reserved buffer id is insn.illegal
+  // (FAULT_BAD_BUF) and never gets here.
+  logic matmul_unsupported_now;
+  assign matmul_unsupported_now =
+      (insn.opcode == OP_MATMUL) && tile_valid &&
+      ((insn.src1_buf == BUF_ACCUM) || (insn.src2_buf == BUF_ACCUM) ||
+       (insn.dst_buf != BUF_ACCUM) ||
+       ((insn.src1_buf == BUF_WBUF) && (insn.src2_buf == BUF_WBUF) &&
+        (tile_k != 10'h0)));
+
   logic unsupported_now;
-  assign unsupported_now = unsupported_op(insn.opcode, insn.s_src_mode, insn.flags);
+  assign unsupported_now = unsupported_op(insn.opcode, insn.s_src_mode, insn.flags) ||
+                           matmul_unsupported_now;
 
   // -------------------------------------------------------------------------
   // Sequential FSM + registers

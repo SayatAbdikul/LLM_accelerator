@@ -19,11 +19,20 @@ rtl/common/src/systolic/systolic_controller.sv):
   WRAP (no saturation). One MATMUL cannot overflow (K <= 8192 bounds |sum| by
   2**27), so wrap is reachable only through flags=1 over a pre-loaded ACCUM.
 * MATMUL writes exactly dst_off + [0, 64*m*n) ACCUM rows and nothing else.
-* Gated buffer combinations: src1 in ABUF, src2 in WBUF (dedicated W port; the
-  only form the compiler emits) or ABUF (shared Port-A read path), dst ACCUM.
-  Legal range in rows: src1_off + 16*m*k <= 8192, src2_off + 16*k*n <= 16384
-  (WBUF) or <= 8192 without overlapping src1 (ABUF), dst_off + 64*m*n <= 4096.
+* Gated buffer combinations (every one the RTL executes): src1 and src2 each
+  in ABUF or WBUF, dst ACCUM. (ABUF, WBUF) is the only form the compiler
+  emits (src1 on the shared Port B, src2 on the dedicated W port); src2 in
+  ABUF streams through the systolic Port S; src1 in WBUF is read through the
+  shared Port B. With BOTH operands in WBUF only k = 1 is legal: WBUF has one
+  read port for the two of them, and with more than one K tile the RTL faults
+  when the MATMUL is issued (UNSUPPORTED_OP, fault code 6). An operand in
+  ACCUM or a destination outside ACCUM faults the same way; Case.matmul()
+  refuses all three, so they cannot end up in a vector file (their fault is
+  checked by test_sva_scenarios).
+  Legal range in rows: src1_off + 16*m*k and src2_off + 16*k*n each within
+  their buffer (8192 rows ABUF, 16384 rows WBUF), dst_off + 64*m*n <= 4096.
   That gives m <= 64, n <= 64, k <= 512, each only in specific corners.
+  The operand spans may overlap or coincide when they share a buffer.
 
 Oracle: NumPy int64 matmul reduced modulo 2**32, written here independently of
 the golden simulator. Every case is ALSO executed by the golden simulator
@@ -144,13 +153,21 @@ class Case:
         self.load_bytes += len(raw)
         self.steps.append({'kind': STEP_LOAD, 'buf': buf, 'off': off_rows, 'raw': raw})
 
-    def matmul(self, m, n, k, *, a_off=0, b_buf=WBUF, b_off=0, d_off=0,
+    def matmul(self, m, n, k, *, a_buf=ABUF, a_off=0, b_buf=WBUF, b_off=0, d_off=0,
                acc=False, m_exact=0, pattern='-'):
         M, N, K = 16 * m, 16 * n, 16 * k
-        if min(m, n, k) < 1 or b_buf not in (ABUF, WBUF) or not (0 <= m_exact <= 0xFFF):
+        if min(m, n, k) < 1 or not (0 <= m_exact <= 0xFFF):
             raise ValueError('illegal MATMUL fields')
         what = f'{self.name}: MATMUL {m}x{n}x{k}'
-        a = self.machine.read(ABUF, a_off, M * K, what + ' src1').view(np.int8).reshape(M, K)
+        if a_buf not in (ABUF, WBUF) or b_buf not in (ABUF, WBUF):
+            raise ValueError(what + ': an operand outside ABUF/WBUF is not a vector case: the '
+                             'RTL rejects it with UNSUPPORTED_OP (fault code 6), reserved '
+                             'buffer id 3 with BAD_BUF (fault code 5)')
+        if a_buf == WBUF and b_buf == WBUF and k != 1:
+            raise ValueError(what + ': src1 and src2 both in WBUF with more than one K tile '
+                             'is not a vector case: the RTL rejects it with UNSUPPORTED_OP '
+                             '(fault code 6); only k = 1 is legal for this buffer pair')
+        a = self.machine.read(a_buf, a_off, M * K, what + ' src1').view(np.int8).reshape(M, K)
         b = self.machine.read(b_buf, b_off, K * N, what + ' src2').view(np.int8).reshape(K, N)
         if d_off < 0 or d_off + 64 * m * n > ROWS[ACCUM]:
             raise ValueError(what + ': dst span out of bounds')
@@ -162,13 +179,13 @@ class Case:
         self.machine.write(ACCUM, d_off, expected.astype('<i4').tobytes())
         self.steps.append({
             'kind': STEP_MATMUL, 'm': m, 'n': n, 'k': k, 'm_exact': m_exact,
-            'src1_buf': ABUF, 'src1_off': a_off, 'src2_buf': b_buf, 'src2_off': b_off,
+            'src1_buf': a_buf, 'src1_off': a_off, 'src2_buf': b_buf, 'src2_off': b_off,
             'dst_buf': ACCUM, 'dst_off': d_off, 'flags': int(acc),
             'expected': expected, 'pattern': pattern,
             'wrap_pos': int((exact > I32_MAX).sum()), 'wrap_neg': int((exact < I32_MIN).sum()),
             'exact_max': int((exact == I32_MAX).sum()), 'exact_min': int((exact == I32_MIN).sum()),
             'max_abs': int(np.abs(exact).max()),
-            'end_src1': a_off + 16 * m * k == ROWS[ABUF],
+            'end_src1': a_off + 16 * m * k == ROWS[a_buf],
             'end_src2': b_off + 16 * k * n == ROWS[b_buf],
             'end_dst': d_off + 64 * m * n == ROWS[ACCUM],
         })
@@ -613,20 +630,194 @@ def sequence_cases():
     return out
 
 
+def place_wbuf_src1(rng, m, n, k, b_buf, mode):
+    """(src1_off, src2_off, dst_off) in rows for src1 in WBUF."""
+    ra, rb, rd = 16 * m * k, 16 * k * n, 64 * m * n
+    d_off = {'zero': 0, 'end': ROWS[ACCUM] - rd}.get(mode)
+    if d_off is None:
+        d_off = int(rng.randint(0, ROWS[ACCUM] - rd + 1))
+    if b_buf == ABUF:
+        if mode == 'zero':
+            return 0, 0, d_off
+        if mode == 'end':
+            return ROWS[WBUF] - ra, ROWS[ABUF] - rb, d_off
+        return (int(rng.randint(0, ROWS[WBUF] - ra + 1)),
+                int(rng.randint(0, ROWS[ABUF] - rb + 1)), d_off)
+    # Both operands in WBUF (k = 1): disjoint spans in either order.
+    free = ROWS[WBUF] - ra - rb
+    if mode == 'zero':
+        return 0, ra, d_off
+    g1 = int(rng.randint(0, free + 1))
+    g2 = free - g1 if mode == 'end' else int(rng.randint(0, free - g1 + 1))
+    if rng.randint(2):
+        return g1, g1 + ra + g2, d_off
+    return g1 + rb + g2, g1, d_off
+
+
+def single_wbuf_src1(name, m, n, k, pattern, *, b_buf=ABUF, mode='zero', preload=None):
+    """One LOAD-A (into WBUF), LOAD-B, [LOAD-ACCUM], MATMUL program."""
+    rng = case_rng(name)
+    case = Case(name)
+    a, b = make_operands(pattern, rng, m, n, k)
+    a_off, b_off, d_off = place_wbuf_src1(rng, m, n, k, b_buf, mode)
+    case.load(WBUF, a_off, a)
+    case.load(b_buf, b_off, b)
+    if preload is not None:
+        case.load(ACCUM, d_off, make_preload(preload, rng, oracle(a, b)[1]))
+    case.matmul(m, n, k, a_buf=WBUF, a_off=a_off, b_buf=b_buf, b_off=b_off, d_off=d_off,
+                acc=preload is not None, pattern=pattern)
+    return case.finish()
+
+
+def operand_placement_cases():
+    """src1 in WBUF: with src2 in ABUF (any k) and with src2 in WBUF (k = 1).
+
+    The compiler never emits either, but the RTL executes both, so they are
+    gated like the rest: extremes of the row ranges, every data pattern in
+    both flag values, operand spans that coincide or overlap (also for two
+    operands in ABUF), and programs that switch between all four operand
+    placements.
+    """
+    out = [
+        # src2 in ABUF. k = 512 with m = 2 fills WBUF (src1) AND ABUF (src2).
+        single_wbuf_src1('wsrc1_min_1x1x1', 1, 1, 1, 'uniform'),
+        single_wbuf_src1('wsrc1_min_1x1x1_end_offsets', 1, 1, 1, 'index_coded', mode='end'),
+        single_wbuf_src1('wsrc1_full_wbuf_abuf_2x1x512', 2, 1, 512, 'uniform'),
+        single_wbuf_src1('wsrc1_kmax_1x1x512_boundary', 1, 1, 512, 'ext_random',
+                         preload='boundary', mode='end'),
+        single_wbuf_src1('wsrc1_mmax_64x1x16', 64, 1, 16, 'index_coded'),       # WBUF, ACCUM full
+        single_wbuf_src1('wsrc1_nmax_1x64x8', 1, 64, 8, 'row_col_code'),        # ABUF, ACCUM full
+        single_wbuf_src1('wsrc1_volume_8x8x64', 8, 8, 64, 'uniform', mode='end'),
+        single_wbuf_src1('wsrc1_5x12x42_near_min', 5, 12, 42, 'max_neg', preload='near_min',
+                         mode='end'),
+        # Both operands in WBUF: only k = 1 exists.
+        single_wbuf_src1('wsrc12_min_1x1x1', 1, 1, 1, 'uniform', b_buf=WBUF),
+        single_wbuf_src1('wsrc12_min_1x1x1_end_offsets', 1, 1, 1, 'index_coded', b_buf=WBUF,
+                         mode='end'),
+        single_wbuf_src1('wsrc12_mmax_64x1x1', 64, 1, 1, 'row_col_code', b_buf=WBUF, mode='end'),
+        single_wbuf_src1('wsrc12_nmax_1x64x1', 1, 64, 1, 'uniform', b_buf=WBUF),
+        single_wbuf_src1('wsrc12_volume_8x8x1_near_max', 8, 8, 1, 'aligned_pos', b_buf=WBUF,
+                         preload='near_max', mode='end'),
+        single_wbuf_src1('wsrc12_7x9x1', 7, 9, 1, 'ext_checker', b_buf=WBUF, mode='random'),
+    ]
+
+    # src1 and src2 are the very same rows of one buffer (m == n), or share
+    # some of them: in WBUF with the one K tile that is legal there, in ABUF
+    # with several (the original cases never let two ABUF operands overlap).
+    for name, buf, m, n, k, a_off, b_off in (
+            ('wsrc12_alias_3x3x1', WBUF, 3, 3, 1, 500, 500),
+            ('wsrc12_overlap_4x2x1', WBUF, 4, 2, 1, 16320, 16352),
+            ('wsrc12_overlap_2x5x1', WBUF, 2, 5, 1, 31, 0),
+            ('asrc12_alias_3x3x4', ABUF, 3, 3, 4, 700, 700),
+            ('asrc12_overlap_2x4x3', ABUF, 2, 4, 3, 8000, 8000),
+            ('asrc12_overlap_5x2x2', ABUF, 5, 2, 2, 40, 0)):
+        rng = case_rng(name)
+        case = Case(name)
+        lo = min(a_off, b_off)
+        hi = max(a_off + 16 * m * k, b_off + 16 * k * n)
+        case.load(buf, lo, uniform8(rng, ((hi - lo) * 16,)))
+        case.load(ACCUM, 9, uniform8(rng, (1024 * m * n,)).view('<i4'))
+        case.matmul(m, n, k, a_buf=buf, a_off=a_off, b_buf=buf, b_off=b_off, d_off=9,
+                    acc=True, pattern='uniform')
+        out.append(case.finish())
+
+    # Every data pattern for both placements; flags, offsets and preload kinds
+    # rotate on co-prime periods.
+    idx = 0
+    for b_buf, tag in ((ABUF, 'wsrc1'), (WBUF, 'wsrc12')):
+        for pattern in PATTERNS:
+            for seed in range(2):
+                name = f'{tag}_grid_{pattern}_s{seed}'
+                rng = case_rng(name + '/shape')
+                stratum = STRATA[idx % len(STRATA)]
+                while True:
+                    m, n, k = sample_shape(rng, stratum, max_bytes=40 * 1024)
+                    if b_buf == WBUF:
+                        k = 1
+                    if 16 * k * n <= ROWS[b_buf] and (b_buf == ABUF or 16 * (m + n) <= ROWS[WBUF]):
+                        break
+                mode = ('zero', 'random', 'end', 'random', 'random')[idx % 5]
+                preload = PRELOADS[idx % len(PRELOADS)] if seed else None
+                out.append(single_wbuf_src1(name, m, n, k, pattern, b_buf=b_buf, mode=mode,
+                                            preload=preload))
+                idx += 1
+
+    # One program that walks all four operand placements back to back on the
+    # same operand bytes (loaded into both buffers), accumulating on one
+    # destination: the systolic state left by one placement meets the next.
+    for idx in range(6):
+        name = f'wsrc_seq_mixed_{idx}'
+        rng = case_rng(name)
+        case = Case(name)
+        m, n = (int(v) for v in rng.randint(1, 5, 2))
+        k_big = int(rng.randint(2, 9))
+        d_off = int(rng.randint(0, ROWS[ACCUM] - 64 * m * n + 1))
+        a_rows, b_rows = 16 * m * k_big, 16 * k_big * n
+        a_raw = uniform8(rng, (a_rows * 16,))
+        b_raw = uniform8(rng, (b_rows * 16,))
+        base = {(ABUF, 'a'): 0, (ABUF, 'b'): a_rows, (WBUF, 'a'): 64, (WBUF, 'b'): 64 + a_rows}
+        for buf in (ABUF, WBUF):
+            case.load(buf, base[buf, 'a'], a_raw)
+            case.load(buf, base[buf, 'b'], b_raw)
+        order = [(ABUF, WBUF), (WBUF, ABUF), (WBUF, WBUF), (ABUF, ABUF), (WBUF, ABUF), (WBUF, WBUF)]
+        order = [order[i] for i in rng.permutation(len(order))]
+        for step, (a_buf, b_buf) in enumerate(order):
+            if (a_buf, b_buf) == (WBUF, WBUF):
+                k = 1
+            elif step % 2:
+                k = k_big
+            else:
+                k = int(rng.randint(1, k_big + 1))
+            case.matmul(m, n, k, a_buf=a_buf, a_off=base[a_buf, 'a'], b_buf=b_buf,
+                        b_off=base[b_buf, 'b'], d_off=d_off, acc=step > 0, pattern='uniform')
+        out.append(case.finish())
+
+    # K-split accumulate chain with src1 in WBUF and src2 in ABUF.
+    for idx in range(4):
+        name = f'wsrc1_seq_ksplit_{idx}'
+        rng = case_rng(name)
+        case = Case(name)
+        m, n = (int(v) for v in rng.randint(1, 5, 2))
+        strips = [int(v) for v in rng.randint(1, 7, int(rng.randint(2, 5)))]
+        pattern = ('uniform', 'ext_random', 'aligned_neg', 'index_coded')[idx]
+        a_full, b_full = make_operands(pattern, rng, m, n, sum(strips))
+        d_off = int(rng.randint(0, ROWS[ACCUM] - 64 * m * n + 1))
+        a_off = b_off = k_done = 0
+        for s, k in enumerate(strips):
+            cols = slice(16 * k_done, 16 * (k_done + k))
+            case.load(WBUF, a_off, a_full[:, cols])
+            case.load(ABUF, b_off, b_full[cols, :])
+            case.matmul(m, n, k, a_buf=WBUF, a_off=a_off, b_buf=ABUF, b_off=b_off, d_off=d_off,
+                        acc=s > 0, pattern=pattern)
+            k_done += k
+            a_off += 16 * m * k
+            b_off += 16 * k * n
+        want = oracle(a_full, b_full)[0]
+        have = case.machine.read(ACCUM, d_off, 4 * want.size, name).view('<i4').reshape(want.shape)
+        if not np.array_equal(have, want):
+            raise AssertionError(f'{name}: K-split chain is not the full product')
+        out.append(case.finish())
+    return out
+
+
 def cases():
     """All cases, in file order.
 
-    How the count (302 cases / 496 MATMULs) was chosen: the grid is the full
+    How the count (392 cases / 623 MATMULs) was chosen: the grid is the full
     cross of 15 data patterns x 6 shape strata x 2 seeds (180; seed 1 is the
     accumulate half), so every pattern meets every stratum in both flag
     values. On top of that come the 18 hand-placed corners that hold the
     dimension and offset extremes, 54 multi-MATMUL programs and 50 draws with
-    every choice (stratum, pattern, buffers, offsets, preload) random. The
-    floors asserted in coverage() hold with margin, and the whole set costs
-    about 4.1 M simulated cycles (roughly 35 s of Verilator on one idle core)
-    and 18 MB, inside the 2 minute / 30 MB budget.
+    every choice (stratum, pattern, buffers, offsets, preload) random. Those
+    302 cases keep src1 in ABUF; operand_placement_cases() adds the two
+    placements with src1 in WBUF and operands that share rows (90 cases,
+    127 MATMULs). The floors asserted in coverage() hold with margin, and the
+    whole set costs about 5.1 M simulated cycles (roughly 45 s of Verilator on
+    one idle core) and 22 MB, inside the 2 minute / 30 MB budget.
     """
     out = corner_cases() + grid_cases() + sequence_cases() + random_cases(50)
+    # Appended last: every case above keeps its position and its bytes.
+    out += operand_placement_cases()
     names = [case.name for case in out]
     if len(set(names)) != len(names):
         raise AssertionError('duplicate case names')
@@ -714,6 +905,8 @@ def coverage(vectors):
         'all_dims_differ': sum(len({s['m'], s['n'], s['k']}) == 3 for s in steps),
         'accumulate': sum(s['flags'] for s in steps),
         'src2_abuf': sum(s['src2_buf'] == ABUF for s in steps),
+        'src1_wbuf_src2_abuf': sum((s['src1_buf'], s['src2_buf']) == (WBUF, ABUF) for s in steps),
+        'src1_wbuf_src2_wbuf': sum((s['src1_buf'], s['src2_buf']) == (WBUF, WBUF) for s in steps),
         'm_exact_nonzero': sum(s['m_exact'] != 0 for s in steps),
         'offset_nonzero': {key: sum(s[key] != 0 for s in steps)
                            for key in ('src1_off', 'src2_off', 'dst_off')},
@@ -737,6 +930,15 @@ def coverage(vectors):
     assert cov['cases'] >= 200 and cov['distinct_shapes'] >= 150
     assert cov['m_ne_n'] * 2 > cov['matmuls']
     assert cov['accumulate'] >= 100 and cov['src2_abuf'] >= 20 and cov['m_exact_nonzero'] >= 10
+    assert cov['src1_wbuf_src2_abuf'] >= 40 and cov['src1_wbuf_src2_wbuf'] >= 40, cov
+    for pair in ((WBUF, ABUF), (WBUF, WBUF)):
+        mine = [s for s in steps if (s['src1_buf'], s['src2_buf']) == pair]
+        assert {s['flags'] for s in mine} == {0, 1}, pair
+        assert {s['pattern'] for s in mine} >= set(PATTERNS), pair
+        assert max(s['m'] for s in mine) == 64 and max(s['n'] for s in mine) == 64, pair
+        assert any(s['end_src1'] for s in mine) and any(s['end_src2'] for s in mine), pair
+    assert all(s['k'] == 1 for s in steps if (s['src1_buf'], s['src2_buf']) == (WBUF, WBUF))
+    assert max(s['k'] for s in steps if s['src1_buf'] == WBUF) == 512
     assert min(cov['patterns'].values()) >= 12, cov['patterns']
     assert min(cov['offset_nonzero'].values()) >= 50 and min(cov['end_aligned'].values()) >= 10
     assert cov['multi_matmul_cases'] >= 40 and cov['max_matmuls_in_case'] >= 12

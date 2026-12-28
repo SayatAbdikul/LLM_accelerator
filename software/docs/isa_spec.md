@@ -149,9 +149,31 @@ transfer range before performing it.
 
 For a transposed LOAD (`transpose=1`), DRAM contains a contiguous INT8 matrix
 `(R, C)` and SRAM receives `(C, R)`, where `C = 16 << cols_log2`. The transfer
-size must match the geometry. Transpose is ignored for STORE in RTL and should
-always be encoded zero for STORE. Bits `[2:1]` are currently ignored by Python
-and RTL decoders; canonical encoders leave them zero.
+size must match the geometry (next section). Transpose is ignored for STORE in
+RTL and should always be encoded zero for STORE; `cols_log2` is ignored when
+`transpose=0`. Bits `[2:1]` are currently ignored by Python and RTL decoders;
+canonical encoders leave them zero.
+
+#### Transposed LOAD geometry
+
+The transfer holds `R = 16 * xfer_len / C` matrix rows. RTL transposes one
+stripe of 16 matrix rows at a time (`16 << cols_log2` transfer units, which is
+`C` units) through a 16×64-byte stripe buffer, so it executes fewer geometries
+than the golden model:
+
+| Transposed LOAD | Python golden model | RTL |
+|---|---|---|
+| `xfer_len = 0` | No-op | No-op |
+| `cols_log2 <= 2` (`C` = 16, 32, 64) and `xfer_len` a non-zero multiple of `16 << cols_log2` (`R` a multiple of 16) | Executes | Executes, same result |
+| `xfer_len` a multiple of `1 << cols_log2` but not of `16 << cols_log2` (`R` not a multiple of 16) | Executes | `FAULT_UNSUPPORTED_OP` |
+| `cols_log2 >= 3` (`C` ≥ 128), any non-zero `xfer_len` | Executes when `xfer_len` is a multiple of `1 << cols_log2` | `FAULT_UNSUPPORTED_OP` |
+| `xfer_len` not a multiple of `1 << cols_log2` (not whole matrix rows) | `ValueError` | `FAULT_UNSUPPORTED_OP` |
+
+RTL applies the range checks first (`FAULT_DRAM_OOB`, then `FAULT_SRAM_OOB`,
+both over the plain `xfer_len`-unit ranges), then the zero-length no-op, then
+the geometry check. A rejected transposed LOAD faults when it is dispatched:
+it issues no DRAM read and writes no SRAM row. The compiler emits transposed
+LOADs only for K-cache materialization, as whole stripes with `C = d_head` ≤ 64.
 
 ### B-type
 
@@ -303,6 +325,39 @@ CONFIG_TILE supplies padded `M×N×K` geometry. Inputs are INT8, the product and
 accumulation path are INT32, and output resides in ACCUM. The default chained
 array has 16×16 processing elements.
 
+#### MATMUL operand buffers
+
+`src1` (the `M×K` operand) and `src2` (the `K×N` operand) are INT8 rows in
+ABUF or WBUF, and `dst` is ACCUM. The golden model accepts more placements
+than the RTL datapath can execute. RTL checks the three buffer IDs when the
+MATMUL is issued and reports `FAULT_UNSUPPORTED_OP` for a placement it does not
+execute; such a MATMUL is not dispatched and reads and writes nothing.
+
+| src1 | src2 | dst | Python golden model | RTL |
+|---|---|---|---|---|
+| ABUF | WBUF | ACCUM | Executes | Executes (the only form the compiler emits) |
+| ABUF | ABUF | ACCUM | Executes | Executes |
+| WBUF | ABUF | ACCUM | Executes | Executes |
+| WBUF | WBUF | ACCUM | Executes | Executes with one K tile (CONFIG_TILE `K = 1`); `FAULT_UNSUPPORTED_OP` with more |
+| ABUF or WBUF | ABUF or WBUF | ABUF or WBUF | Executes (the INT32 result bytes land in the INT8 buffer) | `FAULT_UNSUPPORTED_OP` |
+| ACCUM as `src1` or `src2` | | any | `ValueError` | `FAULT_UNSUPPORTED_OP` |
+
+Why RTL rejects them: WBUF has a single read port for the systolic engine.
+`src2` in WBUF streams through it for a whole K tile while the next K tile of
+`src1` is prefetched, so with both operands in WBUF and more than one K tile
+the two reads meet and `src1` receives `src2` rows. The result is drained one
+output tile at a time, so a destination whose rows overlap an operand would
+overwrite rows that later output tiles still read (the golden model reads
+both operands completely before it writes). RTL does not compare row ranges,
+and ACCUM is the only destination with a consumer and a verification gate, so
+every destination outside ACCUM is rejected, including placements that
+overlap no operand row and for which the datapath would produce the golden
+model's bytes. ACCUM holds INT32 results, not INT8 operands.
+
+Operand spans in the same buffer may overlap or coincide. `FAULT_NO_CONFIG`
+(no CONFIG_TILE yet) takes precedence over this check, and buffer ID `0b11`
+in any of the three fields is `FAULT_BAD_BUF` as for every other instruction.
+
 ### Retained helpers
 
 The retained helper opcodes exist for compatibility and selected internal
@@ -355,8 +410,12 @@ RTL halts in a fault state and exposes a four-bit code:
 | 5 | FAULT_BAD_BUF | Buffer ID `0b11` |
 | 6 | FAULT_UNSUPPORTED_OP | Legal software operation/parameter not implemented in RTL |
 
-Examples of unsupported RTL forms are generation-2 `flags=0` and non-immediate
-SET_SCALE. `SOFTMAX_FP32` is classified as illegal, not unsupported.
+Examples of unsupported RTL forms are generation-2 `flags=0`, non-immediate
+SET_SCALE, a MATMUL buffer placement outside the executable rows of
+[MATMUL operand buffers](#matmul-operand-buffers), and a transposed LOAD
+outside the executable rows of
+[Transposed LOAD geometry](#transposed-load-geometry). `SOFTMAX_FP32` is
+classified as illegal, not unsupported.
 
 Python raises typed/value errors instead of reproducing the exact RTL fault
 state, but the legality boundary is kept aligned for supported hardware
@@ -380,6 +439,10 @@ The current conformance surfaces are:
 - `software/tests/test_assembler.py`;
 - `rtl/verilator/test_decode.cpp`;
 - `rtl/verilator/test_control.cpp`;
+- `rtl/verilator/test_sva_scenarios.cpp` (the fault or clean halt of every
+  MATMUL buffer placement and of transposed-LOAD lengths below, at and above
+  a stripe) and `rtl/verilator/gen_matmul_vectors.py` (results of every
+  executable MATMUL placement);
 - generation-2 fixtures under `rtl/verilator/fixtures/gen2/`;
 - `software/tests/test_compare_rtl_golden.py`;
 - `software/tests/test_batched_decode.py`.

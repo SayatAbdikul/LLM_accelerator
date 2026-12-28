@@ -483,8 +483,25 @@ module taccel_sva
 
   // Port W and a shared-Port-B read of WBUF both use WBUF's physical port B;
   // sram_subsystem assumes they are mutually exclusive (W silently wins).
+  // The one way to break it was a MATMUL with src1 and src2 both in WBUF and
+  // more than one K tile (the next src1 K tile is prefetched on Port B while
+  // src2 streams on Port W); control_unit now rejects that MATMUL before
+  // dispatch (FAULT_UNSUPPORTED_OP), so this must hold for every program.
   a_wbuf_portb_exclusive: assert property (@(posedge clk) disable iff (!sva_en_q)
       !(sys_sram_w_en && sram_b_en && (sram_b_buf == BUF_WBUF)))
+    else `TACCEL_SVA_SRAM_MSG;
+
+  // MATMUL buffer rule as seen at the SRAM ports, independent of the check in
+  // control_unit that enforces it: the systolic engine writes its result only
+  // to ACCUM, and it never reads src1 (shared Port B) from ACCUM. (src2 has
+  // no such check: a Port S read of ACCUM is also the accumulate
+  // read-modify-write of the destination.)
+  a_sys_writes_only_accum: assert property (@(posedge clk) disable iff (!sva_en_q)
+      (sys_sram_a_en && sys_sram_a_we) |-> (sys_sram_a_buf == BUF_ACCUM))
+    else `TACCEL_SVA_SRAM_MSG;
+
+  a_sys_src1_not_accum: assert property (@(posedge clk) disable iff (!sva_en_q)
+      (sys_sram_b_en && !helper_sram_b_en && !sfu_sram_b_en) |-> (sram_b_buf != BUF_ACCUM))
     else `TACCEL_SVA_SRAM_MSG;
 
   // =========================================================================

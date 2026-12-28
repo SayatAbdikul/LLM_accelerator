@@ -678,6 +678,7 @@ struct Totals {
   uint64_t cases = 0, failed = 0, matmuls = 0, loads = 0;
   uint64_t result_elements = 0, guard_words = 0, cycles = 0;
   uint64_t accumulate = 0, src2_abuf = 0, multi_matmul_cases = 0, m_exact = 0;
+  uint64_t src1_wbuf_src2_abuf = 0, src1_wbuf_src2_wbuf = 0;
   uint32_t min_m = ~0u, max_m = 0, min_n = ~0u, max_n = 0, min_k = ~0u, max_k = 0;
 };
 
@@ -773,9 +774,15 @@ std::vector<Case> parse(const std::vector<uint8_t>& d) {
         if (s.m < 1 || s.m > 1024 || s.n < 1 || s.n > 1024 || s.k < 1 || s.k > 1024 ||
             s.m_exact > 0xFFF || s.flags > 1)
           bad_file(c.name + ": MATMUL field out of range");
-        // The gated combinations: src1 ABUF, src2 WBUF or ABUF, dst ACCUM.
-        if (s.src1_buf != 0 || s.src2_buf > 1 || s.dst_buf != 2)
-          bad_file(c.name + ": MATMUL buffer combination is not gated");
+        // The gated combinations are the ones the RTL executes: src1 and src2
+        // each in ABUF or WBUF, dst ACCUM, and both operands in WBUF only with
+        // a single K tile. The RTL rejects every other combination when the
+        // MATMUL is issued (UNSUPPORTED_OP, fault code 6; test_sva_scenarios
+        // checks that), so it cannot be a vector case.
+        if (s.src1_buf > 1 || s.src2_buf > 1 || s.dst_buf != 2 ||
+            (s.src1_buf == 1 && s.src2_buf == 1 && s.k != 1))
+          bad_file(c.name + ": MATMUL buffer combination is not gated (the RTL rejects it "
+                            "with UNSUPPORTED_OP, fault code 6)");
         const uint64_t a_rows = 16ull * s.m * s.k;
         const uint64_t b_rows = 16ull * s.k * s.n;
         const uint64_t d_rows = 64ull * s.m * s.n;
@@ -865,9 +872,10 @@ struct CaseRun {
           if (buf == 2 && mm && word >= span_lo && word < span_lo + span_n) {
             const size_t e = word - span_lo;
             std::fprintf(stderr,
-                         "  %s step %d MATMUL m=%u n=%u k=%u flags=%u src2=%s offs=%u/%u/%u: "
+                         "  %s step %d MATMUL m=%u n=%u k=%u flags=%u src1=%s src2=%s offs=%u/%u/%u: "
                          "C[%zu][%zu] got=%d exp=%d\n",
-                         when, step_idx, mm->m, mm->n, mm->k, mm->flags, kBufName[mm->src2_buf],
+                         when, step_idx, mm->m, mm->n, mm->k, mm->flags, kBufName[mm->src1_buf],
+                         kBufName[mm->src2_buf],
                          mm->src1_off, mm->src2_off, mm->dst_off,
                          e / (16u * mm->n), e % (16u * mm->n), int32_t(p[w]), int32_t(exp));
           } else {
@@ -1013,6 +1021,8 @@ int run(const std::string& path, bool partial, bool keep_going) {
       t.min_k = std::min(t.min_k, s.k); t.max_k = std::max(t.max_k, s.k);
       t.accumulate += s.flags;
       t.src2_abuf += (s.src2_buf == 0);
+      t.src1_wbuf_src2_abuf += (s.src1_buf == 1 && s.src2_buf == 0);
+      t.src1_wbuf_src2_wbuf += (s.src1_buf == 1 && s.src2_buf == 1);
       t.m_exact += (s.m_exact != 0);
     }
     if (ok) continue;
@@ -1039,6 +1049,9 @@ int run(const std::string& path, bool partial, bool keep_going) {
               t.min_m, t.max_m, t.min_n, t.max_n, t.min_k, t.max_k,
               (unsigned long long)t.accumulate, (unsigned long long)t.src2_abuf,
               (unsigned long long)t.m_exact, (unsigned long long)t.multi_matmul_cases);
+  std::printf("  src1=WBUF: %llu with src2=ABUF, %llu with src2=WBUF (one K tile)\n",
+              (unsigned long long)t.src1_wbuf_src2_abuf,
+              (unsigned long long)t.src1_wbuf_src2_wbuf);
 
   bool ok = (t.failed == 0) && !aborted && t.cases == cases.size() && t.cases > 0 &&
             t.matmuls > 0 && t.result_elements > 0;
@@ -1047,13 +1060,14 @@ int run(const std::string& path, bool partial, bool keep_going) {
                  "(%zu of %zu cases run)\n", kMaxFailedCases, size_t(t.cases), cases.size());
   if (!partial) {
     // The gate must cover the legal range: smallest and largest tile count of
-    // every dimension, both flag values, both src2 read paths, and programs
-    // with several MATMULs.
+    // every dimension, both flag values, both src2 read paths, src1 in WBUF
+    // with either src2 buffer, and programs with several MATMULs.
     const bool full = t.cases >= kMinGateCases &&
                       t.min_m == 1 && t.max_m == 64 && t.min_n == 1 && t.max_n == 64 &&
                       t.min_k == 1 && t.max_k == 512 &&
                       t.accumulate > 0 && t.accumulate < t.matmuls &&
-                      t.src2_abuf > 0 && t.src2_abuf < t.matmuls && t.multi_matmul_cases > 0;
+                      t.src2_abuf > 0 && t.src2_abuf < t.matmuls && t.multi_matmul_cases > 0 &&
+                      t.src1_wbuf_src2_abuf > 0 && t.src1_wbuf_src2_wbuf > 0;
     if (!full && !aborted) {
       std::fprintf(stderr, "FAIL: matmul_vectors \xe2\x80\x94 incomplete MATMUL coverage "
                    "(use --partial for a reproducer file)\n");

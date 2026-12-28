@@ -368,6 +368,60 @@ MUTATIONS: list[Mutation] = [
          gates=("test_sfu_synth", "test_sfu_vectors"), origin="new",
          note="observable only with CONFIG_TILE m_exact != 0 (one extra destination row is written); "
               "the hand-written SFU benches never set m_exact, the generated test_sfu_vectors cases do"),
+    _mut("ctl_halt_busy",
+         "HALT retires without waiting for the engines, so done rises while a STORE, MATMUL or SFU op "
+         "is still running and a fault that op raises afterwards is never reported",
+         SRC + "control_unit.sv",
+         "OP_HALT: begin\n                if (dma_busy || sys_busy || helper_busy || sfu_busy) begin",
+         "OP_HALT: begin\n                if (1'b0) begin",
+         gates=("test_dma",), origin="new",
+         note="the OP_HALT arm of S_ISSUE; test_dma's halt_waits_for_inflight_* cases issue HALT with "
+              "no SYNC behind an engine that is still busy, and halt_waits_for_inflight_store is the "
+              "first to fail (done asserted before the transfer finished)"),
+    _mut("ctl_matmul_bufs",
+         "MATMUL buffer check is gone: both operands in WBUF with more than one K tile (wrong "
+         "product), an operand in ACCUM and a destination outside ACCUM are dispatched again, no fault",
+         SRC + "control_unit.sv",
+         "(insn.opcode == OP_MATMUL) && tile_valid &&",
+         "1'b0 && (insn.opcode == OP_MATMUL) && tile_valid &&",
+         gates=("test_sva_scenarios",), origin="new",
+         note="the dispatch-time FAULT_UNSUPPORTED_OP check; test_sva_scenarios expects fault code 6 "
+              "from wbuf_double and from every rejected row of its MATMUL operand-buffer matrix"),
+    _mut("ctl_matmul_wbuf_k1",
+         "MATMUL with both operands in WBUF is rejected for a single K tile as well, although that "
+         "form executes correctly",
+         SRC + "control_unit.sv",
+         "(tile_k != 10'h0)));",
+         "1'b1));",
+         gates=("test_sva_scenarios", "test_systolic_vectors"), origin="new",
+         note="the check must not be wider than the defect: mm:WWC:1:* must halt in test_sva_scenarios, "
+              "and the wsrc12_* cases of test_systolic_vectors compare the product of that form"),
+    _mut("sys_src1_abuf",
+         "systolic controller reads src1 from ABUF whatever src1_buf says",
+         SRC + "systolic/systolic_controller.sv",
+         "src1_buf_q <= src1_buf;",
+         "src1_buf_q <= 2'b00;",
+         gates=("test_systolic_vectors",), origin="new",
+         note="observable only by a MATMUL with src1 in WBUF: no hand-written bench compares the "
+              "product of one, the wsrc1_* / wsrc12_* cases of test_systolic_vectors do"),
+    _mut("dma_loadt_geom",
+         "transposed LOAD geometry check is gone: a length that is not a whole number of stripes "
+         "hangs or drops its last rows, and C > 64 overruns the stripe buffer, no fault",
+         SRC + "dma_engine.sv",
+         "end else if (is_transpose_q && t_geom_unsupported_w) begin",
+         "end else if (1'b0) begin",
+         gates=("test_sva_scenarios",), origin="new",
+         note="the D_DISPATCH_CHECK branch that raises FAULT_UNSUPPORTED_OP; test_sva_scenarios "
+              "expects fault code 6 (and no DRAM read) from loadt_short and the rejected loadt_* rows"),
+    _mut("dma_loadt_cols",
+         "transposed LOAD accepts C > 64 (cols_log2 > 2) when the length is whole stripes, and the "
+         "16 x 64 stripe buffer aliases",
+         SRC + "dma_engine.sv",
+         "(cols_log2_q > T_MAX_COLS_LOG2) |",
+         "1'b0 |",
+         gates=("test_sva_scenarios",), origin="new",
+         note="only the column-limit term of the geometry check; observable with cols_log2 = 3 or 4 "
+              "and a whole-stripe length (loadt_c128_at, loadt_c128_2, loadt_c256_at)"),
 ]
 
 

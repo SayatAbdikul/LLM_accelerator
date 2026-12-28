@@ -191,9 +191,15 @@ results without naming the preset.
 - `control_unit.sv` issues in order. DMA may overlap the systolic engine;
   helper and SFU operations are serialized by the current scheduler. HALT is a
   full barrier: `done` rises only when every engine is idle, and a fault from
-  an engine still in flight is reported instead of `done`.
+  an engine still in flight is reported instead of `done`. A MATMUL outside
+  the supported buffer placements (both operands in WBUF with more than one
+  K tile, an operand in ACCUM, a destination outside ACCUM) is not dispatched
+  and faults with `FAULT_UNSUPPORTED_OP`.
 - `dma_engine.sv` performs burst LOAD/STORE operations and the INT8
-  transpose-LOAD used for K-cache materialization.
+  transpose-LOAD used for K-cache materialization. A transposed LOAD must be
+  a whole number of 16-row stripes with at most 64 columns; any other
+  geometry faults with `FAULT_UNSUPPORTED_OP` before a DRAM read is issued.
+  The exact rules are in `software/docs/isa_spec.md`.
 - `systolic/` implements the chained 16×16 INT8 array and INT32 tiled
   accumulation.
 - `blocking_helper_engine.sv` implements the retained generation-1 helper

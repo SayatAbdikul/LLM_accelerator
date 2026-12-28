@@ -166,6 +166,23 @@ module dma_engine
   assign t_write_last_w  = (t_col_idx_q == (t_csize_q - 16'h1));
   assign t_stripe_last_w = (t_stripe_idx_q == (t_rows_tiles_q - 16'h1));
 
+  // Geometry the stripe loop cannot execute (checked in D_DISPATCH_CHECK, on
+  // the latched dispatch operands): C beyond the stripe buffer, or a length
+  // that is not a whole number of stripes (one stripe = 16 input rows of C
+  // bytes = 16 << cols_log2 beats). With a partial stripe the stripe count
+  // xfer_len >> (4 + cols_log2) drops the remainder, and for a transfer
+  // shorter than one stripe it is 0, so the stripe counter never met its
+  // terminal value and the engine kept reading DRAM far outside the
+  // transfer. The golden model accepts any length that is a multiple of
+  // 1 << cols_log2 and any C (see software/docs/isa_spec.md, M-type LOAD).
+  localparam logic [3:0] T_MAX_COLS_LOG2 = 4'($clog2(T_MAX_COLS) - 4);
+  logic [15:0] t_stripe_beats_w;       // one stripe in beats (cols_log2 <= max)
+  logic        t_geom_unsupported_w;
+  assign t_stripe_beats_w     = 16'h10 << cols_log2_q;
+  assign t_geom_unsupported_w =
+      (cols_log2_q > T_MAX_COLS_LOG2) |
+      ((beats_remaining_q & (t_stripe_beats_w - 16'h1)) != 16'h0);
+
   // Transposed output beat for the current column: byte i = tbuf[i][col].
   always_comb begin
     for (int i = 0; i < 16; i++)
@@ -341,6 +358,10 @@ module dma_engine
           end else if (beats_remaining_q == 16'h0) begin
             // Legal no-op dispatch (xfer_len=0, in-range sram_off).
             state <= D_IDLE;
+          end else if (is_transpose_q && t_geom_unsupported_w) begin
+            // Rejected before any AXI read or SRAM write.
+            fault_code_r <= 4'(FAULT_UNSUPPORTED_OP);
+            state        <= D_FAULT;
           end else if (is_transpose_q) begin
             // Lever D: derive stripe geometry (shifts only). C = 16<<cols_log2
             // is both the stripe beat count and the output-column count;

@@ -176,8 +176,12 @@ module sram_subsystem
   // WBUF Port B is driven by the dedicated W port (weight streaming) when
   // active, else the shared Port B (when it targets WBUF). The two are
   // mutually exclusive — W is asserted only during systolic streaming, and
-  // shared-B-to-WBUF only by SFU/helper, which are serialized against the
-  // systolic array by the forbidden-overlap invariant. W takes priority.
+  // shared-B-to-WBUF by SFU/helper, which are serialized against the
+  // systolic array by the forbidden-overlap invariant, or by the systolic
+  // array itself for a MATMUL whose src1 is in WBUF. That read overlaps the
+  // W stream only when src2 is in WBUF too and K spans more than one tile,
+  // and control_unit rejects such a MATMUL (FAULT_UNSUPPORTED_OP) instead of
+  // dispatching it. W takes priority.
   assign wbuf_b_en  = (w_en && !w_fault) || (b_en && (b_buf == BUF_WBUF) && !b_fault);
   assign wbuf_b_row = w_en ? w_row : b_row;
 
