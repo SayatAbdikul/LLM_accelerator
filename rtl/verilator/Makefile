@@ -77,7 +77,8 @@ CONTROL_DEPS  := $(CONTROL_SV) $(SVH_SRCS) $(CORE_F) Makefile
         test_accum_snapshot_readback test_fp32_add test_fp32_div test_fp32_div_p3 test_fp32_div_p4 test_fp32_div_p5 test_fp32_div_p6 test_fp32_sqrt test_fp32_sqrt_p3 test_fp32_sqrt_p4 test_fp32_sqrt_p6 test_fp32_exp_p18 test_fp32_gelu_p33 \
         test_sfu_synth test_helpers_synth \
         test_sfu_helper_synth test_fetch_buffer test_fetch_no_buffer \
-        run_program_synth_nofetch test_dma_buffer test_ln_quality synth-check clean
+        run_program_synth_nofetch test_dma_buffer test_ln_quality synth-check clean \
+        verify verify-rtl
 # R7 (2026-05-23): test_fp32_*_pipe targets removed. The 12 fp32_*_pipe.sv
 # wrappers and their 12 _pipe.cpp standalone gates were dead code from the
 # abandoned "pipelined-first" direction. The combinational cores (fp32_add.sv,
@@ -127,7 +128,7 @@ $(BUILD_DIR)/run_program_synth/Vtaccel_top: $(CONTROL_DEPS) run_program.cpp $(TB
 	  -GSYSTOLIC_ARCH_MODE=$(SYSTOLIC_ARCH_MODE) \
 	  -GSFU_SYNTH_MODE=1 \
 	  -GHELPER_SYNTH_MODE=1 \
-	  -GFETCH_BUFFER_ENABLE=1 \
+	  -GFETCH_BUFFER_ENABLE="1'b1" \
 	  -GDRAM_SIZE=$(DRAM_SIZE_124M) \
 	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
 	  --top-module taccel_top \
@@ -145,7 +146,7 @@ $(BUILD_DIR)/run_program_synth_nofetch/Vtaccel_top: $(CONTROL_DEPS) run_program.
 	mkdir -p $(BUILD_DIR)/run_program_synth_nofetch
 	$(VERILATOR) $(VFLAGS) \
 	  -GSYSTOLIC_ARCH_MODE=$(SYSTOLIC_ARCH_MODE) \
-	  -GSFU_SYNTH_MODE=1 -GHELPER_SYNTH_MODE=1 -GFETCH_BUFFER_ENABLE=0 \
+	  -GSFU_SYNTH_MODE=1 -GHELPER_SYNTH_MODE=1 -GFETCH_BUFFER_ENABLE="1'b0" \
 	  -GDRAM_SIZE=$(DRAM_SIZE_124M) \
 	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
 	  --top-module taccel_top \
@@ -176,9 +177,9 @@ $(BUILD_DIR)/run_program_noovl/Vtaccel_top: $(CONTROL_DEPS) run_program.cpp $(TB
 	  -GSYSTOLIC_ARCH_MODE=$(SYSTOLIC_ARCH_MODE) \
 	  -GSFU_SYNTH_MODE=1 \
 	  -GHELPER_SYNTH_MODE=1 \
-	  -GFETCH_BUFFER_ENABLE=1 \
+	  -GFETCH_BUFFER_ENABLE="1'b1" \
 	  -GDRAM_SIZE=$(DRAM_SIZE_124M) \
-	  -GSYS_DMA_OVERLAP=0 \
+	  -GSYS_DMA_OVERLAP="1'b0" \
 	  -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
 	  --top-module taccel_top \
 	  --Mdir $(BUILD_DIR)/run_program_noovl \
@@ -248,7 +249,7 @@ test_dma: $(BUILD_DIR)/test_dma/Vtaccel_top
 $(BUILD_DIR)/test_dma_buffer/Vtaccel_top: $(CONTROL_DEPS) test_dma.cpp $(TB_HEADERS)
 	mkdir -p $(BUILD_DIR)/test_dma_buffer
 	$(VERILATOR) $(VFLAGS) -GSYSTOLIC_ARCH_MODE=$(SYSTOLIC_ARCH_MODE) \
-	  -GFETCH_BUFFER_ENABLE=1 -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
+	  -GFETCH_BUFFER_ENABLE="1'b1" -I$(INCLUDE_DIR) -I$(SYSTOLIC_DIR) \
 	  --top-module taccel_top --Mdir $(BUILD_DIR)/test_dma_buffer \
 	  $(CONTROL_SV) test_dma.cpp -CFLAGS "-I$(CURDIR)/include $(CXXFLAGS)"
 	$(MAKE) -C $(BUILD_DIR)/test_dma_buffer -f Vtaccel_top.mk
@@ -740,12 +741,24 @@ $$(BUILD_DIR)/test_systolic_qkt_$(1)/Vtaccel_top: $$(CONTROL_DEPS) test_systolic
 
 test_systolic_qkt_$(1): $$(BUILD_DIR)/test_systolic_qkt_$(1)/Vtaccel_top
 	@echo "--- Running QK^T $(1) regressions ---"
-	$$(BUILD_DIR)/test_systolic_qkt_$(1)/Vtaccel_top
+	@$$(BUILD_DIR)/test_systolic_qkt_$(1)/Vtaccel_top; rc=$$$$?; \
+	if [ $$$$rc -eq 77 ]; then \
+	  if [ "$$(REQUIRE_QKT_REPLAY)" = "1" ]; then \
+	    echo "FAIL: QK^T $(1) ran 0 cases and REQUIRE_QKT_REPLAY=1 (set RTL_QKT_REPLAY_DIR)"; exit 1; \
+	  fi; \
+	  echo "SKIPPED (not a pass): QK^T $(1) ran 0 cases; set RTL_QKT_REPLAY_DIR to run them"; exit 0; \
+	fi; exit $$$$rc
 endef
 
 $(eval $(call QKT_SPLIT_RULES,basic))
 $(eval $(call QKT_SPLIT_RULES,replay))
 $(eval $(call QKT_SPLIT_RULES,padded))
+
+# A split binary exits 77 when every one of its cases was skipped because
+# RTL_QKT_REPLAY_DIR (an external captured dataset) is unset. That is
+# reported as SKIPPED, never as a pass; REQUIRE_QKT_REPLAY=1 turns it into a
+# failure for environments that are supposed to have the dataset.
+REQUIRE_QKT_REPLAY ?= 0
 
 # Aggregate target — runs all current split binaries.
 test_systolic_qkt: test_systolic_qkt_basic test_systolic_qkt_replay \
@@ -800,7 +813,7 @@ synth-check: $(SV2V_OUT)
 $(BUILD_DIR)/test_fetch_buffer/Vfetch_unit: $(PKG) $(SRC_DIR)/fetch_unit.sv test_fetch.cpp Makefile
 	mkdir -p $(BUILD_DIR)/test_fetch_buffer
 	$(VERILATOR) $(VFLAGS) -I$(INCLUDE_DIR) --top-module fetch_unit \
-	  -GFETCH_BUFFER_ENABLE=1 --Mdir $(BUILD_DIR)/test_fetch_buffer \
+	  -GFETCH_BUFFER_ENABLE="1'b1" --Mdir $(BUILD_DIR)/test_fetch_buffer \
 	  $(PKG) $(SRC_DIR)/fetch_unit.sv test_fetch.cpp \
 	  -CFLAGS "$(CXXFLAGS) -DTEST_FETCH_BUFFER_ENABLE=1"
 
@@ -810,12 +823,49 @@ test_fetch_buffer: $(BUILD_DIR)/test_fetch_buffer/Vfetch_unit
 $(BUILD_DIR)/test_fetch_no_buffer/Vfetch_unit: $(PKG) $(SRC_DIR)/fetch_unit.sv test_fetch.cpp Makefile
 	mkdir -p $(BUILD_DIR)/test_fetch_no_buffer
 	$(VERILATOR) $(VFLAGS) -I$(INCLUDE_DIR) --top-module fetch_unit \
-	  -GFETCH_BUFFER_ENABLE=0 --Mdir $(BUILD_DIR)/test_fetch_no_buffer \
+	  -GFETCH_BUFFER_ENABLE="1'b0" --Mdir $(BUILD_DIR)/test_fetch_no_buffer \
 	  $(PKG) $(SRC_DIR)/fetch_unit.sv test_fetch.cpp \
 	  -CFLAGS "$(CXXFLAGS) -DTEST_FETCH_BUFFER_ENABLE=0"
 
 test_fetch_no_buffer: $(BUILD_DIR)/test_fetch_no_buffer/Vfetch_unit
 	$(BUILD_DIR)/test_fetch_no_buffer/Vfetch_unit
+
+# -----------------------------------------------------------------------
+# verify-rtl / verify: the single entry points.
+#
+# `all` is kept as the historical fast subset (six benches, SFU and helpers in
+# DPI/reference mode only). It does NOT build the synthesizable (mode-1) SFU or
+# helper datapaths, the buffered DMA/fetch configurations, the chained systolic
+# benches or any fp32 primitive bench. `verify-rtl` runs every native bench in
+# this Makefile; `verify` adds the mode-1 program runner and the required
+# software + RTL-vs-golden co-simulation profile. Add every new bench target to
+# VERIFY_RTL_TARGETS so that it cannot be silently left out of the gate.
+# -----------------------------------------------------------------------
+VERIFY_RTL_TARGETS := all \
+    test_sfu_synth test_helpers_synth test_sfu_helper_synth test_ln_quality \
+    test_dma_buffer test_fetch_buffer test_fetch_no_buffer test_addr_raw_hazard \
+    test_systolic_array_chained test_systolic_chained \
+    test_accum_snapshot_readback test_systolic_query test_systolic_qkt \
+    test_fp32_add \
+    test_fp32_div test_fp32_div_p3 test_fp32_div_p4 test_fp32_div_p5 test_fp32_div_p6 \
+    test_fp32_sqrt test_fp32_sqrt_p3 test_fp32_sqrt_p4 test_fp32_sqrt_p6 \
+    test_fp32_exp_p18 test_fp32_gelu_p33
+
+verify-rtl: $(VERIFY_RTL_TARGETS)
+	@echo "=== verify-rtl: every native bench passed ==="
+
+# PYTHON may be a path relative to this directory (the default) or a bare
+# command name; the recipes below run from the repository root.
+REPO_ROOT_DIR := ../..
+PYTHON_ABS    := $(if $(findstring /,$(PYTHON)),$(abspath $(PYTHON)),$(PYTHON))
+TINY_FIXTURE  := software/tests/fixtures/generated/nanogpt_shakespeare_char_d128_l2.pt
+
+verify: verify-rtl run_program_synth
+	cd $(REPO_ROOT_DIR) && { test -f $(TINY_FIXTURE) || \
+	  PYTHONPATH=software $(PYTHON_ABS) software/tools/train_tiny_fixture.py; }
+	cd $(REPO_ROOT_DIR) && PYTHONPATH=software $(PYTHON_ABS) software/tools/train_tiny_fixture.py --validate-only
+	cd $(REPO_ROOT_DIR) && PYTHONPATH=software $(PYTHON_ABS) -m pytest -q software/tests --verification-profile required
+	@echo "=== verify: native benches + required software/co-sim profile passed ==="
 
 # -----------------------------------------------------------------------
 clean:

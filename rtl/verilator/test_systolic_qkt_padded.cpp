@@ -150,5 +150,12 @@ int main(int argc, char** argv) {
   test_qkt_value_padded_requant_replay();
 
   std::printf("\n%d / %d tests passed\n", tests_pass, tests_run);
+  if (tests_run == 0) {
+    // Every case needs the external replay dataset. Zero cases run is not a
+    // pass: exit 77 (the conventional "skipped" status) so the Makefile and
+    // CI can tell it apart from success.
+    std::printf("SKIPPED (not a pass): no case ran; set RTL_QKT_REPLAY_DIR\n");
+    return 77;
+  }
   return (tests_pass == tests_run) ? 0 : 1;
 }
