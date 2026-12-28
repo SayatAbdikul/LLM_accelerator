@@ -278,6 +278,26 @@ MUTATIONS: list[Mutation] = [
               "waits on sfu_busy itself, so 'op; SYNC; HALT' cannot see it. Observable only through an "
               "instruction that does not wait (SET_SCALE after 0x1F) or on the retire stream: "
               "test_control sync_waits_for_sfu"),
+    _mut("sync_sys",
+         "SYNC wait ignores sys_busy, so SYNC(systolic) retires while the MATMUL is still running",
+         SRC + "control_unit.sv",
+         "assign sync_clear_q   = ((sync_mask_q & {sfu_busy, sys_busy, dma_busy}) == 3'b000);",
+         "assign sync_clear_q   = ((sync_mask_q & {sfu_busy, 1'b0, dma_busy}) == 3'b000);",
+         gates=("test_dma",), origin="new",
+         note="sibling of sync_sfu. Caught on its first run (2026-12-28) by test_dma "
+              "port_no_collision_after_sync_load_vs_src2_read: the LOAD behind 'MATMUL; SYNC(010)' "
+              "does not wait for the systolic by itself; with the early SYNC that case reports "
+              "'control did not halt cleanly'"),
+    _mut("sync_dma",
+         "SYNC wait ignores dma_busy, so SYNC(DMA) retires while the LOAD or STORE is still running",
+         SRC + "control_unit.sv",
+         "assign sync_clear_q   = ((sync_mask_q & {sfu_busy, sys_busy, dma_busy}) == 3'b000);",
+         "assign sync_clear_q   = ((sync_mask_q & {sfu_busy, sys_busy, 1'b0}) == 3'b000);",
+         gates=("test_dma",), origin="new",
+         note="sibling of sync_sfu. Caught on its first run (2026-12-28) by test_dma "
+              "halt_idle_timing_store_sync, through its check that the DMA is idle before the HALT "
+              "behind 'STORE; SYNC(001)' is issued. No other gate was tried, and no bench checks "
+              "SYNC(DMA) on the retire stream as test_control sync_waits_for_sfu does for the SFU"),
     _mut("gelu_shared",
          "GELU has a wrong 0.044715 coefficient in BOTH the combinational parent and its pipelined copy",
          gates=("test_fp32_gelu_p33", "test_sfu_synth"),
