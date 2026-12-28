@@ -10,8 +10,13 @@
 //   ISSUE       — decode + execute one instruction (1 cycle)
 //   SYNC_WAIT   — barrier: stall until selected units drain
 //   DISP_WAIT   -- waiting for a blocking helper op to complete
-//   HALT        — terminal: done=1
+//   HALT        — terminal: done=1 (entered only with every engine idle)
 //   FAULT       — terminal: fault=1
+//
+// HALT is an implicit full barrier: OP_HALT stays in ISSUE until the DMA,
+// systolic, SFU and helper engines are all idle, so `done` means that every
+// side effect of the program is complete, and a fault raised by an engine that
+// was still in flight when HALT was decoded is reported (fault=1, done=0).
 //
 // Stage D: DMA LOAD/STORE, systolic MATMUL, blocking helper ops, and the first
 // asynchronous SFU ops (SOFTMAX / LAYERNORM / GELU) are supported.
@@ -309,11 +314,23 @@ module control_unit
                 state  <= S_FETCH;
               end
 
+              // HALT retires only once every engine is idle, i.e. it behaves
+              // as if preceded by SYNC(111). Entering S_HALT with a transfer
+              // or a MATMUL still in flight asserted `done` early, and because
+              // S_HALT is terminal a fault raised by that engine afterwards
+              // (e.g. a Port A / Port S collision) was never reported. While
+              // waiting here the `ext_fault` check at the top of S_ISSUE stays
+              // live. With all engines already idle the timing is unchanged:
+              // this is the same retry idiom as the dispatch arms below.
               OP_HALT: begin
-                obs_retire_pulse  <= 1'b1;
-                obs_retire_pc     <= pc_reg;
-                obs_retire_opcode <= insn.opcode;
-                state <= S_HALT;
+                if (dma_busy || sys_busy || helper_busy || sfu_busy) begin
+                  state <= S_ISSUE;
+                end else begin
+                  obs_retire_pulse  <= 1'b1;
+                  obs_retire_pc     <= pc_reg;
+                  obs_retire_opcode <= insn.opcode;
+                  state <= S_HALT;
+                end
               end
 
               OP_SYNC: begin
@@ -548,7 +565,10 @@ module control_unit
         end
 
         // ------------------------------------------------------------------
-        S_HALT, S_FAULT: ;  // terminal — held by done/fault outputs
+        // Terminal — held by done/fault outputs. S_HALT need not watch
+        // ext_fault: it is entered only with every engine idle (see OP_HALT)
+        // and nothing is fetched or dispatched afterwards.
+        S_HALT, S_FAULT: ;
 
         default: state <= S_IDLE;
       endcase

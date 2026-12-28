@@ -20,7 +20,10 @@
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <memory>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "test_runner.h"
@@ -1164,6 +1167,11 @@ static void test_fetch_counter_ignores_busy_start() {
 //   [6] LOAD|STORE (the collider)   [7] SYNC(DMA|SYS)
 //   [8] LOAD WBUF[SIDE_ROW] (the "later instruction")   [9] SYNC(DMA)   [10] HALT
 // (the after_sync control inserts SYNC(SYS) at [6]; everything else moves down one)
+// The fault_at_halt variant ends the program right after the collider:
+//   [6] LOAD|STORE   [7] HALT
+// HALT is an implicit full barrier (see "HALT / done contract" below), so the
+// same checks apply: the fault rises on the clock edge of the first overlap,
+// `done` is never asserted, and the HALT does not retire.
 //
 // WHY THE OVERLAP IS GUARANTEED (it does not depend on the fetch mode or on
 // the exact phase of either engine). Let T0 be the cycle in which the MATMUL
@@ -1213,12 +1221,13 @@ constexpr int LOAD_BEATS  = 64;
 constexpr int STORE_BEATS = 128;
 constexpr int RUN_LIMIT   = 4000;  // cycles; the longest clean run takes < 600
 constexpr int POST_FAULT_CYCLES = 1000;  // > the 263 cycles either engine still needs
+constexpr int HALT_DECODED_MARGIN = 6;   // cycles from the HALT's fetch AR to the collision
 constexpr unsigned MATMUL_PC          = 5;
 constexpr unsigned OPCODE_MATMUL      = 0x0A;
 constexpr unsigned FAULT_SRAM_OOB     = 3;
 constexpr unsigned OBS_FAULT_SRC_SRAM = 5;
 
-enum class Variant { Collide, OtherBuffer, AfterSync };
+enum class Variant { Collide, CollideAtHalt, OtherBuffer, AfterSync };
 
 struct Shape {
     const char* tag;
@@ -1250,10 +1259,12 @@ static int mat_b(int k, int j) { return ((k * 3 + j * 9 + 1) % 13) - 6; }
 static void run_case(const Shape& shape, Variant variant) {
     char name[96];
     std::snprintf(name, sizeof name, "%s_%s",
-                  variant == Variant::Collide       ? "port_collision_fault"
-                  : variant == Variant::OtherBuffer ? "port_no_collision_other_buffer"
-                                                    : "port_no_collision_after_sync",
+                  variant == Variant::Collide         ? "port_collision_fault"
+                  : variant == Variant::CollideAtHalt ? "port_collision_fault_at_halt"
+                  : variant == Variant::OtherBuffer   ? "port_no_collision_other_buffer"
+                                                      : "port_no_collision_after_sync",
                   shape.tag);
+    const bool collide = variant == Variant::Collide || variant == Variant::CollideAtHalt;
 
     SimHarness s;
     Vtaccel_top* dut = s.dut.get();
@@ -1326,10 +1337,13 @@ static void run_case(const Shape& shape, Variant variant) {
     if (variant == Variant::AfterSync) prog.push_back(insn::SYNC(0b010));
     prog.push_back(shape.dma_is_store ? insn::STORE(dma_buf, DMA_ROW, beats, 0, 0)
                                       : insn::LOAD(dma_buf, DMA_ROW, beats, 0, 0));
+    // Instructions that retire before the barrier (the SYNC, or the HALT).
     const uint64_t insns_before_sync = prog.size();
-    prog.push_back(insn::SYNC(0b011));
-    prog.push_back(insn::LOAD(BUF_WBUF_ID, SIDE_ROW, 1, 1, 0));
-    prog.push_back(insn::SYNC(0b001));
+    if (variant != Variant::CollideAtHalt) {
+        prog.push_back(insn::SYNC(0b011));
+        prog.push_back(insn::LOAD(BUF_WBUF_ID, SIDE_ROW, 1, 1, 0));
+        prog.push_back(insn::SYNC(0b001));
+    }
     prog.push_back(insn::HALT());
     s.load(prog);
 
@@ -1393,11 +1407,21 @@ static void run_case(const Shape& shape, Variant variant) {
         return rows;
     };
 
+    // fault_at_halt only: the cycle in which the fetch of the HALT was accepted
+    // on AXI. PC 7 shares its 16-byte beat with the STORE at PC 6, and a STORE
+    // invalidates the fetch buffer, so in both fetch modes that is the SECOND
+    // read of the beat.
+    const uint64_t halt_beat = ((prog.size() - 1) * 8) & ~uint64_t(15);
+    size_t reads_seen = 0;
+    int halt_beat_reads = 0, halt_ar_cycle = -1;
+
     s.start();
     int end_cycle = -1;
     Row post_sys_row{}, post_dma_row{};  // contents right after the collision edge
     for (o.cycle = 0; o.cycle < RUN_LIMIT; ++o.cycle) {
         tick_with_negedge_observer(dut, s.dram, observe);
+        for (const auto& reads = s.dram.read_addr_log(); reads_seen < reads.size(); ++reads_seen)
+            if (reads[reads_seen] == halt_beat && ++halt_beat_reads == 2) halt_ar_cycle = o.cycle;
         const uint64_t same_now = root->taccel_top__DOT__obs_dma_sys_coaccess_same_buf_q;
         const uint64_t diff_now = root->taccel_top__DOT__obs_dma_sys_coaccess_diff_buf_q;
         if (same_now != o.same_buf && o.first < 0) {
@@ -1415,6 +1439,12 @@ static void run_case(const Shape& shape, Variant variant) {
         }
     }
     if (end_cycle < 0) TEST_FAIL(name, "timeout: neither done nor fault");
+    // Before HALT became a barrier `done` rose here, ahead of the collision
+    // (by ~55 cycles for the ACCUM drain), and the fault latched inside
+    // taccel_top never reached the outputs.
+    if (variant == Variant::CollideAtHalt && dut->done)
+        TEST_FAIL(name, "done instead of the collision fault: the HALT did not wait for the DMA "
+                        "and the systolic engine, or dropped the fault they raised");
 
     const uint64_t lost       = root->taccel_top__DOT__obs_sys_porta_lost_q;
     const uint64_t lost_wr    = root->taccel_top__DOT__obs_sys_porta_lost_wr_q;
@@ -1426,7 +1456,7 @@ static void run_case(const Shape& shape, Variant variant) {
     const uint64_t sys_abuf   = root->taccel_top__DOT__obs_sys_a_abuf_cycles_q;
     const uint64_t dma_abuf   = root->taccel_top__DOT__obs_dma_a_abuf_cycles_q;
 
-    if (variant != Variant::Collide) {
+    if (!collide) {
         // ---- control: same two instructions, no same-cycle same-buffer use ----
         if (!dut->done || dut->fault || dut->fault_code != 0)
             TEST_FAIL(name, "control did not halt cleanly");
@@ -1462,6 +1492,13 @@ static void run_case(const Shape& shape, Variant variant) {
         TEST_FAIL(name, "no same-cycle same-buffer Port A / Port S overlap occurred");
     if (!o.intended)
         TEST_FAIL(name, "overlap is not on the intended buffer / systolic phase / DMA rows");
+
+    // ---- fault_at_halt: the HALT had been decoded before the collision ----
+    // (AR, AXI latency 2, capture, ISSUE: an idle HALT retires 4 edges after
+    // its AR; here it must have been waiting in ISSUE for some cycles.)
+    if (variant == Variant::CollideAtHalt &&
+        (halt_ar_cycle < 0 || o.first < halt_ar_cycle + HALT_DECODED_MARGIN))
+        TEST_FAIL(name, "fixture: the HALT had not been issued when the collision happened");
 
     // ---- (b)+(c) fault state and code, raised by exactly that cycle ----
     if (!dut->fault)
@@ -1533,6 +1570,9 @@ static void run_case(const Shape& shape, Variant variant) {
         if (accum_final[row] != accum_at_fault[row]) ++accum_changed_after_fault;
     }
     const int t0 = o.sys_busy_first - 1;  // sys_busy rises the cycle after the issue
+    if (variant == Variant::CollideAtHalt)
+        std::printf("INFO: %s: HALT fetched at T0+%d, i.e. %d cycles before the collision\n", name,
+                    halt_ar_cycle - (o.sys_busy_first - 1), o.first - halt_ar_cycle);
     std::printf("INFO: %s: MATMUL issued at T0=%d; first overlap and fault edge at T0+%d "
                 "(systolic %s row %u, DMA beat %d %s row %u). After fault=1: systolic busy for %llu "
                 "more cycles, ACCUM rows rewritten=%d, DMA beats %d -> %d of %d, AXI W beats=%llu. "
@@ -1565,93 +1605,545 @@ static void test_port_a_port_s_collision() {
     }
 }
 
-// ----------------------------------------------------------------------------
-// Known-issue reproducer, NOT part of the default run (it would be red on the
-// current RTL). Run it explicitly:
-//     build/test_dma/Vtaccel_top --finding-collision-after-halt
-// Exit status 1 = the issue reproduces, 0 = the design reports the fault.
+// ============================================================================
+// HALT / done contract (control_unit.sv, OP_HALT arm of S_ISSUE)
+// ============================================================================
 //
-// Same collision as port_collision_fault_store_vs_accum_drain, but the program
-// HALTs straight after the STORE instead of waiting in a SYNC. control_unit.sv
-// S_HALT is terminal and does not look at ext_fault, so the collision that
-// happens ~55 cycles after `done` rose is latched inside taccel_top
-// (sys_sram_fault_latched, obs_fault_*) but never reaches `fault`/`fault_code`:
-// the chip reports a clean completion while systolic drain writes were dropped.
-// ----------------------------------------------------------------------------
-static int finding_collision_after_halt() {
-    using namespace port_collision;
+//   * HALT is an implicit full barrier. It retires, and `done` rises, only when
+//     the DMA, the systolic engine, the SFU and the helper are all idle, so
+//     `done` means that every side effect of the program is complete (what
+//     "halted" means in the golden model).
+//   * A fault raised by an engine that was still in flight when the HALT was
+//     decoded is reported: fault=1 with its code and context; `done` never
+//     rises and the HALT does not retire.
+//   * With every engine already idle a HALT costs no extra cycle: it retires in
+//     the cycle a NOP in its place would, and the cycle counts of the RTL
+//     before the HALT barrier existed (pinned below per fetch mode) still hold.
+//
+// Before the barrier, HALT entered the terminal state at once: `done` rose with
+// transfers and MATMULs still running, and a fault they raised afterwards was
+// latched inside taccel_top but never reached `fault` / `fault_code`
+// (port_collision_fault_at_halt_store_vs_accum_drain is that reproducer).
+//
+// Every in-flight case proves that it is not vacuous: the HALT is alone in its
+// 16-byte fetch beat (even PC), so its fetch is one AXI AR, and that AR must be
+// accepted at least IN_FLIGHT_MARGIN cycles before the engine finishes (an idle
+// HALT is issued 4 cycles after its AR with the slave model's latency of 2).
+//
+// `Vtaccel_top --halt-case <name>` runs ONE case of this group and nothing
+// else. TEST_FAIL exits at the first red case, so a negative control needs it
+// to show each case going red on its own.
+namespace halt_contract {
+
+using port_collision::Row;
+using port_collision::fill_row;
+using port_collision::get_row;
+
+constexpr int RUN_LIMIT         = 4000;  // cycles; the longest case takes < 500
+constexpr int IN_FLIGHT_MARGIN  = 16;
+constexpr int POST_DONE_CYCLES  = 64;
+constexpr unsigned OPCODE_STORE      = 0x08;
+constexpr unsigned FAULT_DRAM_OOB    = 2;
+constexpr unsigned OBS_FAULT_SRC_DMA = 2;
+
+// Cycle N is the N-th clock edge after the start pulse (0-based). "At cycle N"
+// below means: as sampled right after that edge.
+struct Trace {
+    int end_cycle           = -1;  // first cycle with done or fault
+    int halt_ar_cycle       = -1;  // the fetch AR of the HALT's beat was accepted
+    int complete_cycle      = -1;  // first cycle at which the side effects were complete
+    int last_sys_busy_cycle = -1;  // last cycle at which sys_busy was 1
+    int last_b_cycle        = -1;  // edge that sampled the last AXI B handshake
+    int retire_cycle        = -1;  // edge that retired the instruction at the watched PC
+    int w_beats = 0, b_resps = 0, sys_busy_cycles = 0;
+};
+
+// Starts the loaded program and runs to the first done/fault. `watch_pc` is the
+// PC of the HALT (or of the NOP standing in for it); `complete()` is polled
+// after every clock edge.
+template <typename Complete>
+static Trace run_to_end(SimHarness& s, unsigned watch_pc, Complete&& complete) {
+    Trace t;
+    Vtaccel_top* dut = s.dut.get();
+    const auto* root = dut->rootp;
+    const uint64_t watch_beat = (uint64_t(watch_pc) * 8) & ~uint64_t(15);
+    size_t reads_seen = 0;
+    int cycle = 0;
+    auto observe = [&] {  // negedge: the handshakes the coming clock edge samples
+        if (dut->m_axi_w_valid && dut->m_axi_w_ready) ++t.w_beats;
+        if (dut->m_axi_b_valid && dut->m_axi_b_ready) {
+            ++t.b_resps;
+            t.last_b_cycle = cycle;
+        }
+    };
+    s.start();
+    for (; cycle < RUN_LIMIT; ++cycle) {
+        tick_with_negedge_observer(dut, s.dram, observe);
+        const auto& reads = s.dram.read_addr_log();
+        for (; reads_seen < reads.size(); ++reads_seen)
+            if (reads[reads_seen] == watch_beat && t.halt_ar_cycle < 0) t.halt_ar_cycle = cycle;
+        if (root->taccel_top__DOT__sys_busy) {
+            ++t.sys_busy_cycles;
+            t.last_sys_busy_cycle = cycle;
+        }
+        if (t.retire_cycle < 0 && root->taccel_top__DOT__obs_retire_pulse_w &&
+            root->taccel_top__DOT__obs_retire_pc_w == watch_pc)
+            t.retire_cycle = cycle;
+        if (t.complete_cycle < 0 && complete()) t.complete_cycle = cycle;
+        if (dut->done || dut->fault) {
+            t.end_cycle = cycle;
+            break;
+        }
+    }
+    return t;
+}
+
+// `done` is terminal and nothing moves after it: no AXI request, no systolic
+// activity, no change to the memory the program wrote.
+template <typename Complete>
+static void expect_quiet_after_done(const char* name, SimHarness& s, Complete&& complete) {
+    Vtaccel_top* dut = s.dut.get();
+    for (int i = 0; i < POST_DONE_CYCLES; ++i) {
+        bool axi_request = false;
+        tick_with_negedge_observer(dut, s.dram, [&] {
+            axi_request = dut->m_axi_ar_valid || dut->m_axi_aw_valid || dut->m_axi_w_valid;
+        });
+        if (!dut->done || dut->fault || dut->fault_code != 0)
+            TEST_FAIL(name, "done is not sticky, or a fault appeared after done");
+        if (axi_request) TEST_FAIL(name, "an AXI request was issued after done");
+        if (dut->rootp->taccel_top__DOT__sys_busy)
+            TEST_FAIL(name, "the systolic engine was busy after done");
+        if (!complete()) TEST_FAIL(name, "memory changed after done");
+    }
+}
+
+static void expect_in_flight(const char* name, const Trace& t, int engine_end_cycle) {
+    if (t.halt_ar_cycle < 0) TEST_FAIL(name, "fixture: the fetch of the HALT was not observed");
+    if (engine_end_cycle < t.halt_ar_cycle + IN_FLIGHT_MARGIN)
+        TEST_FAIL(name, "fixture: the engine was not in flight when the HALT was issued");
+}
+
+// ---- fixtures: one asynchronous operation each, with an exact expected result ----
+
+// DMA, 40 beats that start 8 beats below a 4 KiB boundary: two AXI bursts
+// (8 + 32), so "the transfer completed" is more than "a burst completed".
+struct DmaFixture {
+    static constexpr int BEATS = 40;
+    static constexpr int ROW   = 96;
+    const bool     is_store;
+    const int      buf  = is_store ? BUF_WBUF_ID : BUF_ABUF_ID;
+    const uint64_t dram = is_store ? 0x700F80 : 0x720F80;
+    std::vector<Row> payload = std::vector<Row>(BEATS);
+
+    explicit DmaFixture(bool store) : is_store(store) {}
+
+    void setup(const char* name, SimHarness& s) {
+        for (int beat = 0; beat < BEATS; ++beat) {
+            const uint64_t addr = dram + uint64_t(beat) * 16;
+            for (int i = 0; i < 16; ++i) payload[beat][i] = strict_source_byte(addr + i);
+            const Row fill = fill_row(buf, ROW + beat);
+            if (fill == payload[beat]) TEST_FAIL(name, "fixture: DMA background equals the payload");
+            if (is_store) {
+                sram_write_row(s.dut.get(), buf, ROW + beat, payload[beat].data());
+                s.dram.write_bytes(addr, fill.data(), 16);
+            } else {
+                s.dram.write_bytes(addr, payload[beat].data(), 16);
+                sram_write_row(s.dut.get(), buf, ROW + beat, fill.data());
+            }
+        }
+    }
+    uint64_t insn() const {
+        return is_store ? insn::STORE(buf, ROW, BEATS, 0, 0) : insn::LOAD(buf, ROW, BEATS, 0, 0);
+    }
+    unsigned bursts() const { return unsigned(expected_burst_log(dram, BEATS * 16, BEATS * 16).size()); }
+    bool complete(SimHarness& s) const {
+        for (int beat = 0; beat < BEATS; ++beat) {
+            if (is_store) {
+                for (int i = 0; i < 16; ++i)
+                    if (s.dram.read_byte(dram + uint64_t(beat) * 16 + i) != payload[beat][i]) return false;
+            } else if (get_row(s.dut.get(), buf, ROW + beat) != payload[beat]) {
+                return false;
+            }
+        }
+        return true;
+    }
+    // [0..1] SET_ADDR R0   [2] NOP   [3] LOAD|STORE   then `tail` from the even PC 4.
+    std::vector<uint64_t> program(std::vector<uint64_t> tail) const {
+        std::vector<uint64_t> prog = {insn::SET_ADDR_LO(0, uint32_t(dram)), insn::SET_ADDR_HI(0, 0),
+                                      insn::NOP(), insn()};
+        prog.insert(prog.end(), tail.begin(), tail.end());
+        return prog;
+    }
+};
+
+// Systolic: the 16x16 INT8 MATMUL of the port-collision tests, ABUF x WBUF -> ACCUM.
+struct MatmulFixture {
+    Row want_c[64];
+
+    void setup(const char* name, SimHarness& s) {
+        using namespace port_collision;
+        for (int r = 0; r < 16; ++r) {
+            Row a_row{}, b_row{};
+            for (int k = 0; k < 16; ++k) {
+                a_row[k] = uint8_t(mat_a(r, k));
+                b_row[k] = uint8_t(mat_b(r, k));
+            }
+            sram_write_row(s.dut.get(), BUF_ABUF_ID, SRC1_ROW + r, a_row.data());
+            sram_write_row(s.dut.get(), BUF_WBUF_ID, SRC2_ROW + r, b_row.data());
+            for (int j = 0; j < 16; ++j) {
+                int32_t acc = 0;
+                for (int k = 0; k < 16; ++k) acc += mat_a(r, k) * mat_b(k, j);
+                for (int byte = 0; byte < 4; ++byte)
+                    want_c[r * 4 + j / 4][(j % 4) * 4 + byte] = uint8_t(uint32_t(acc) >> (8 * byte));
+            }
+        }
+        for (int row = 0; row < 64; ++row) {
+            const Row fill = fill_row(BUF_ACCUM_ID, DST_ROW + row);
+            if (fill == want_c[row]) TEST_FAIL(name, "fixture: ACCUM background equals the product");
+            sram_write_row(s.dut.get(), BUF_ACCUM_ID, DST_ROW + row, fill.data());
+        }
+    }
+    bool complete(SimHarness& s) const {
+        for (int row = 0; row < 64; ++row)
+            if (get_row(s.dut.get(), BUF_ACCUM_ID, port_collision::DST_ROW + row) != want_c[row])
+                return false;
+        return true;
+    }
+    // [0] CONFIG_TILE 1x1x1   [1] MATMUL   then `tail` from the even PC 2.
+    static std::vector<uint64_t> program(std::vector<uint64_t> tail) {
+        using namespace port_collision;
+        std::vector<uint64_t> prog = {
+            insn::CONFIG_TILE(1, 1, 1),
+            insn::MATMUL(BUF_ABUF_ID, SRC1_ROW, BUF_WBUF_ID, SRC2_ROW, BUF_ACCUM_ID, DST_ROW, 0)};
+        prog.insert(prog.end(), tail.begin(), tail.end());
+        return prog;
+    }
+};
+
+// SFU: VADD_FP32 over one 16x16 FP16 tile (32 rows per operand), all in ABUF.
+// Operands are small positive integers, so every sum is exact in FP16 and the
+// expected tile needs no rounding model.
+struct SfuFixture {
+    static constexpr int S1_ROW = 0, S2_ROW = 64, DST_ROW = 128, ROWS = 32;
+    std::vector<uint8_t> want = std::vector<uint8_t>(ROWS * 16);
+
+    static uint16_t fp16_of_int(unsigned v) {  // exact for 0 < v < 2048
+        int e = 0;
+        while ((v >> (e + 1)) != 0) ++e;
+        return uint16_t(((e + 15) << 10) | ((v << (10 - e)) & 0x3FF));
+    }
+    void setup(const char* name, SimHarness& s) {
+        std::vector<uint8_t> a(ROWS * 16), b(ROWS * 16);
+        for (unsigned i = 0; i < unsigned(ROWS) * 8; ++i) {
+            const unsigned va = 1 + (i * 5) % 40, vb = 1 + (i * 11) % 37;
+            const uint16_t ha = fp16_of_int(va), hb = fp16_of_int(vb), hs = fp16_of_int(va + vb);
+            a[2 * i] = uint8_t(ha);    a[2 * i + 1] = uint8_t(ha >> 8);
+            b[2 * i] = uint8_t(hb);    b[2 * i + 1] = uint8_t(hb >> 8);
+            want[2 * i] = uint8_t(hs); want[2 * i + 1] = uint8_t(hs >> 8);
+        }
+        tbutil::sram_write_bytes(s.dut.get(), BUF_ABUF_ID, size_t(S1_ROW) * 16, a);
+        tbutil::sram_write_bytes(s.dut.get(), BUF_ABUF_ID, size_t(S2_ROW) * 16, b);
+        for (int row = 0; row < ROWS; ++row) {
+            const Row fill = fill_row(BUF_ABUF_ID, DST_ROW + row);
+            if (std::memcmp(fill.data(), want.data() + row * 16, 16) == 0)
+                TEST_FAIL(name, "fixture: SFU background equals the sum");
+            sram_write_row(s.dut.get(), BUF_ABUF_ID, DST_ROW + row, fill.data());
+        }
+    }
+    bool complete(SimHarness& s) const {
+        return tbutil::sram_read_bytes(s.dut.get(), BUF_ABUF_ID, size_t(DST_ROW) * 16, want.size()) == want;
+    }
+    // [0] CONFIG_TILE 1x1x1   [1] VADD_FP32 (flags=1: FP16 storage)   then `tail` from the even PC 2.
+    static std::vector<uint64_t> program(std::vector<uint64_t> tail) {
+        std::vector<uint64_t> prog = {
+            insn::CONFIG_TILE(1, 1, 1),
+            insn::R_TYPE(0x19, BUF_ABUF_ID, S1_ROW, BUF_ABUF_ID, S2_ROW, BUF_ABUF_ID, DST_ROW, 0, 1)};
+        prog.insert(prog.end(), tail.begin(), tail.end());
+        return prog;
+    }
+};
+
+// ---- HALT issued while an engine is in flight, no SYNC ----
+
+// DMA: `done` rises exactly one cycle after the transfer ended, i.e. after the
+// B response of the last STORE burst / the last R beat of the LOAD.
+static void case_dma_in_flight(const char* name, bool is_store) {
+    SimHarness s;
+    Vtaccel_top* dut = s.dut.get();
+    DmaFixture fx(is_store);
+    fx.setup(name, s);
+    const std::vector<uint64_t> prog = fx.program({insn::HALT()});
+    s.load(prog);
+    const Trace t = run_to_end(s, unsigned(prog.size() - 1), [&] { return fx.complete(s); });
+
+    if (t.end_cycle < 0) TEST_FAIL(name, "timeout: neither done nor fault");
+    if (!dut->done || dut->fault || dut->fault_code != 0) TEST_FAIL(name, "did not halt cleanly");
+    if (!fx.complete(s))
+        TEST_FAIL(name, "done asserted before the transfer finished: destination is incomplete");
+    const int engine_end = is_store ? t.last_b_cycle : t.complete_cycle;
+    expect_in_flight(name, t, engine_end);
+    if (is_store && (t.w_beats != DmaFixture::BEATS || unsigned(t.b_resps) != fx.bursts() ||
+                     t.complete_cycle > t.last_b_cycle))
+        TEST_FAIL(name, "STORE did not finish with all W beats and B responses before done");
+    if (t.end_cycle != engine_end + 1)
+        TEST_FAIL(name, "done did not rise exactly one cycle after the DMA went idle");
+    if (t.retire_cycle != t.end_cycle ||
+        dut->rootp->taccel_top__DOT__obs_retired_insn_count_q != prog.size() - 1)
+        TEST_FAIL(name, "the HALT did not retire on the clock edge that raised done");
+    std::printf("INFO: %s: HALT fetched at cycle %d, %d-beat %s (%u bursts) ended at cycle %d, "
+                "done at cycle %d\n", name, t.halt_ar_cycle, DmaFixture::BEATS,
+                is_store ? "STORE" : "LOAD", fx.bursts(), engine_end, t.end_cycle);
+    std::fflush(stdout);
+    expect_quiet_after_done(name, s, [&] { return fx.complete(s); });
+    TEST_PASS(name);
+}
+
+// Systolic: `done` rises exactly one cycle after sys_busy fell, with the whole
+// product in ACCUM.
+static void case_matmul_in_flight(const char* name) {
+    SimHarness s;
+    Vtaccel_top* dut = s.dut.get();
+    MatmulFixture fx;
+    fx.setup(name, s);
+    const std::vector<uint64_t> prog = MatmulFixture::program({insn::HALT()});
+    s.load(prog);
+    const Trace t = run_to_end(s, unsigned(prog.size() - 1), [&] { return fx.complete(s); });
+
+    if (t.end_cycle < 0) TEST_FAIL(name, "timeout: neither done nor fault");
+    if (!dut->done || dut->fault || dut->fault_code != 0) TEST_FAIL(name, "did not halt cleanly");
+    if (dut->rootp->taccel_top__DOT__sys_busy)
+        TEST_FAIL(name, "done asserted while the systolic engine was still busy");
+    if (!fx.complete(s)) TEST_FAIL(name, "done asserted before the product was complete in ACCUM");
+    if (t.sys_busy_cycles < 64) TEST_FAIL(name, "fixture: the MATMUL did not run");
+    expect_in_flight(name, t, t.last_sys_busy_cycle);
+    // sys_busy is last 1 at cycle N, 0 at N+1 (the HALT in ISSUE sees it), done at N+2.
+    if (t.end_cycle != t.last_sys_busy_cycle + 2 || t.complete_cycle > t.last_sys_busy_cycle + 1)
+        TEST_FAIL(name, "done did not rise exactly one cycle after the systolic engine went idle");
+    if (t.retire_cycle != t.end_cycle ||
+        dut->rootp->taccel_top__DOT__obs_retired_insn_count_q != prog.size() - 1)
+        TEST_FAIL(name, "the HALT did not retire on the clock edge that raised done");
+    std::printf("INFO: %s: HALT fetched at cycle %d, MATMUL busy for %d cycles until cycle %d, "
+                "done at cycle %d\n", name, t.halt_ar_cycle, t.sys_busy_cycles,
+                t.last_sys_busy_cycle, t.end_cycle);
+    std::fflush(stdout);
+    expect_quiet_after_done(name, s, [&] { return fx.complete(s); });
+    TEST_PASS(name);
+}
+
+// SFU: sfu_busy is not a public signal, so completion is taken from memory.
+static void case_sfu_in_flight(const char* name) {
+    SimHarness s;
+    Vtaccel_top* dut = s.dut.get();
+    SfuFixture fx;
+    fx.setup(name, s);
+    const std::vector<uint64_t> prog = SfuFixture::program({insn::HALT()});
+    s.load(prog);
+    const Trace t = run_to_end(s, unsigned(prog.size() - 1), [&] { return fx.complete(s); });
+
+    if (t.end_cycle < 0) TEST_FAIL(name, "timeout: neither done nor fault");
+    if (!dut->done || dut->fault || dut->fault_code != 0) TEST_FAIL(name, "did not halt cleanly");
+    if (!fx.complete(s)) TEST_FAIL(name, "done asserted before the SFU wrote its whole result");
+    expect_in_flight(name, t, t.complete_cycle);
+    if (t.retire_cycle != t.end_cycle ||
+        dut->rootp->taccel_top__DOT__obs_retired_insn_count_q != prog.size() - 1)
+        TEST_FAIL(name, "the HALT did not retire on the clock edge that raised done");
+    std::printf("INFO: %s: HALT fetched at cycle %d, VADD_FP32 result complete at cycle %d, "
+                "done at cycle %d\n", name, t.halt_ar_cycle, t.complete_cycle, t.end_cycle);
+    std::fflush(stdout);
+    expect_quiet_after_done(name, s, [&] { return fx.complete(s); });
+    TEST_PASS(name);
+}
+
+// A second fault source behind a HALT: the last B response of the in-flight
+// STORE is SLVERR. (The Port A / Port S collision is covered by the
+// port_collision_fault_at_halt_* cases.)
+static void case_dma_fault_in_flight(const char* name) {
     SimHarness s;
     Vtaccel_top* dut = s.dut.get();
     const auto* root = dut->rootp;
+    DmaFixture fx(true);
+    fx.setup(name, s);
+    const std::vector<uint64_t> prog = fx.program({insn::HALT()});
+    const unsigned store_pc = unsigned(prog.size() - 2);
+    s.load(prog);
+    s.dram.inject_bresp_at(fx.bursts() - 1, 2);
+    const Trace t = run_to_end(s, unsigned(prog.size() - 1), [] { return false; });
 
-    Row want_c[64];
-    for (int r = 0; r < 16; ++r) {
-        Row a_row{}, b_row{};
-        for (int k = 0; k < 16; ++k) {
-            a_row[k] = uint8_t(mat_a(r, k));
-            b_row[k] = uint8_t(mat_b(r, k));
-        }
-        sram_write_row(dut, BUF_ABUF_ID, SRC1_ROW + r, a_row.data());
-        sram_write_row(dut, BUF_WBUF_ID, SRC2_ROW + r, b_row.data());
-        for (int j = 0; j < 16; ++j) {
-            int32_t acc = 0;
-            for (int k = 0; k < 16; ++k) acc += mat_a(r, k) * mat_b(k, j);
-            for (int byte = 0; byte < 4; ++byte)
-                want_c[r * 4 + j / 4][(j % 4) * 4 + byte] = uint8_t(uint32_t(acc) >> (8 * byte));
-        }
-    }
-    for (int row = 0; row < 64; ++row)
-        sram_write_row(dut, BUF_ACCUM_ID, DST_ROW + row, fill_row(BUF_ACCUM_ID, DST_ROW + row).data());
-
-    s.load({
-        insn::SET_ADDR_LO(0, DMA_DRAM), insn::SET_ADDR_HI(0, 0),
-        insn::CONFIG_TILE(1, 1, 1),
-        insn::MATMUL(BUF_ABUF_ID, SRC1_ROW, BUF_WBUF_ID, SRC2_ROW, BUF_ACCUM_ID, DST_ROW, 0),
-        insn::STORE(BUF_ACCUM_ID, DMA_ROW, STORE_BEATS, 0, 0),
-        insn::HALT(),
-    });
-
-    // After HALT the run is over for taccel_top's counters, so the collision is
-    // taken from the internal fault latch (obs_fault_*) and from memory: every
-    // dropped drain write leaves the ACCUM background in place.
-    int cycle = 0, done_cycle = -1, fault_cycle = -1, latch_cycle = -1;
-    s.start();
-    for (cycle = 0; cycle < RUN_LIMIT + POST_FAULT_CYCLES; ++cycle) {
+    if (t.end_cycle < 0) TEST_FAIL(name, "timeout: neither done nor fault");
+    if (dut->done)
+        TEST_FAIL(name, "HALT asserted done while the STORE that then faulted was still running");
+    if (!dut->fault || dut->fault_code != FAULT_DRAM_OOB)
+        TEST_FAIL(name, "expected fault=1 with fault_code=2 (FAULT_DRAM_OOB)");
+    if (unsigned(t.b_resps) != fx.bursts()) TEST_FAIL(name, "fixture: the faulting B response was not the last");
+    expect_in_flight(name, t, t.last_b_cycle);
+    // B sampled at cycle N: the DMA is in D_FAULT at N, the control FSM at N+1.
+    if (t.end_cycle != t.last_b_cycle + 1)
+        TEST_FAIL(name, "fault did not rise one cycle after the DMA entered its fault state");
+    if (!root->taccel_top__DOT__obs_fault_valid_q ||
+        root->taccel_top__DOT__obs_fault_source_q != OBS_FAULT_SRC_DMA ||
+        root->taccel_top__DOT__obs_fault_code_q != FAULT_DRAM_OOB ||
+        root->taccel_top__DOT__obs_fault_pc_q != store_pc ||
+        root->taccel_top__DOT__obs_fault_opcode_q != OPCODE_STORE)
+        TEST_FAIL(name, "fault context is not {DMA, code 2, the STORE}");
+    for (int i = 0; i < POST_DONE_CYCLES; ++i) {
         tick(dut, s.dram);
-        if (dut->done && done_cycle < 0) done_cycle = cycle;
-        if (dut->fault && fault_cycle < 0) fault_cycle = cycle;
-        if (root->taccel_top__DOT__obs_fault_valid_q && latch_cycle < 0) latch_cycle = cycle;
-        if (done_cycle >= 0 && cycle >= done_cycle + POST_FAULT_CYCLES) break;
+        if (!dut->fault || dut->done || dut->fault_code != FAULT_DRAM_OOB)
+            TEST_FAIL(name, "fault state or fault code is not sticky");
     }
-    int wrong_rows = 0, dropped_rows = 0;
-    for (int row = 0; row < 64; ++row) {
-        const Row got = get_row(dut, BUF_ACCUM_ID, DST_ROW + row);
-        if (got != want_c[row]) ++wrong_rows;
-        if (got == fill_row(BUF_ACCUM_ID, DST_ROW + row)) ++dropped_rows;
-    }
-    const bool collided = root->taccel_top__DOT__obs_fault_valid_q &&
-                          root->taccel_top__DOT__obs_fault_source_q == OBS_FAULT_SRC_SRAM &&
-                          root->taccel_top__DOT__obs_fault_code_q == FAULT_SRAM_OOB;
+    if (t.retire_cycle >= 0 || root->taccel_top__DOT__obs_retired_insn_count_q != prog.size() - 1)
+        TEST_FAIL(name, "the HALT retired although the program faulted");
+    TEST_PASS(name);
+}
 
-    std::printf("collision_after_halt: done first seen at cycle %d; internal SRAM fault latch "
-                "(obs_fault_valid=%u source=%u code=%u) set at cycle %d; chip outputs %d cycles "
-                "later: done=%u fault=%u fault_code=%u (fault first seen at cycle %d); "
-                "ACCUM rows != A*B: %d/64, of which never written (drain write dropped): %d\n",
-                done_cycle, unsigned(root->taccel_top__DOT__obs_fault_valid_q),
-                unsigned(root->taccel_top__DOT__obs_fault_source_q),
-                unsigned(root->taccel_top__DOT__obs_fault_code_q), latch_cycle,
-                cycle - latch_cycle, unsigned(dut->done), unsigned(dut->fault),
-                unsigned(dut->fault_code), fault_cycle, wrong_rows, dropped_rows);
-    if (!collided || dropped_rows == 0) {
-        std::printf("collision_after_halt: INCONCLUSIVE, no collision occurred\n");
-        return 2;
+// ---- every engine idle at the HALT: timing is what it was before the barrier ----
+
+enum class IdleShape { Nops, StoreSync, MatmulSync, SfuSync, ZeroLengthLoad };
+
+// Clock edge of `done` (0-based, after the start pulse) and taccel_top's run
+// cycle counter (the "cycles" of run_program's summary), both measured on the
+// RTL as it was BEFORE the HALT barrier. Index: [fetch buffer off, on].
+struct IdlePin {
+    int      done_cycle[2];
+    uint64_t run_cycles[2];
+};
+
+static void case_idle(const char* name, IdleShape shape, const IdlePin& pin) {
+    DmaFixture    store(true);
+    MatmulFixture matmul;
+    SfuFixture    sfu;
+    int      retire_cycle[2] = {-1, -1};
+    int      done_cycle = -1;
+    uint64_t run_cycles = 0;
+    unsigned fetch_buffer = 0;
+
+    // Run 0: the program. Run 1: the same program with a NOP in the HALT's
+    // place (and the HALT one PC later).
+    for (int with_nop = 0; with_nop < 2; ++with_nop) {
+        SimHarness s;
+        Vtaccel_top* dut = s.dut.get();
+        const auto* root = dut->rootp;
+        std::vector<uint64_t> prog;
+        std::function<bool()> complete = [] { return true; };
+        switch (shape) {
+            case IdleShape::Nops:
+                prog = {insn::NOP(), insn::NOP(), insn::NOP(), insn::HALT()};
+                break;
+            case IdleShape::StoreSync:
+                store.setup(name, s);
+                prog = store.program({insn::SYNC(0b001), insn::HALT()});
+                complete = [&] { return store.complete(s); };
+                break;
+            case IdleShape::MatmulSync:
+                matmul.setup(name, s);
+                prog = MatmulFixture::program({insn::SYNC(0b010), insn::HALT()});
+                complete = [&] { return matmul.complete(s); };
+                break;
+            case IdleShape::SfuSync:
+                sfu.setup(name, s);
+                prog = SfuFixture::program({insn::SYNC(0b100), insn::HALT()});
+                complete = [&] { return sfu.complete(s); };
+                break;
+            case IdleShape::ZeroLengthLoad:
+                // The tightest idle HALT there is. A zero-length LOAD keeps the
+                // DMA busy for exactly one cycle (its dispatch check) and does
+                // not invalidate the fetch buffer, so with the buffer the HALT
+                // at odd PC 3 is in ISSUE in the very next cycle: the DMA went
+                // idle on the clock edge that brought the HALT there. A busy
+                // summary that lags by one cycle (e.g. a registered one) holds
+                // this HALT back.
+                prog = {insn::SET_ADDR_LO(0, 0x740000), insn::SET_ADDR_HI(0, 0),
+                        insn::LOAD(BUF_ABUF_ID, 0, 0, 0, 0), insn::HALT()};
+                break;
+        }
+        const unsigned halt_pc = unsigned(prog.size() - 1);
+        if (with_nop) {
+            prog.back() = insn::NOP();
+            prog.push_back(insn::HALT());
+        }
+        s.load(prog);
+        const Trace t = run_to_end(s, halt_pc, complete);
+        if (t.end_cycle < 0 || !dut->done || dut->fault || dut->fault_code != 0)
+            TEST_FAIL(name, "did not halt cleanly");
+        if (!complete()) TEST_FAIL(name, "fixture: the operation before the HALT did not complete");
+        retire_cycle[with_nop] = t.retire_cycle;
+        if (with_nop) continue;
+
+        done_cycle = t.end_cycle;
+        // The engine went idle at an earlier clock edge than the one that
+        // retired the HALT (for the in-flight cases it is the edge before).
+        if ((shape == IdleShape::StoreSync && t.last_b_cycle + 1 >= t.retire_cycle) ||
+            (shape == IdleShape::MatmulSync && t.last_sys_busy_cycle + 2 >= t.retire_cycle) ||
+            (shape == IdleShape::SfuSync && t.complete_cycle + 1 >= t.retire_cycle))
+            TEST_FAIL(name, "fixture: the engine was not idle when the HALT was issued");
+        expect_quiet_after_done(name, s, complete);  // also lets the run counters settle
+        run_cycles   = root->taccel_top__DOT__obs_cycle_count_q;
+        fetch_buffer = root->taccel_top__DOT__obs_fetch_buffer_enable_w;
+        if (root->taccel_top__DOT__obs_retired_insn_count_q != prog.size())
+            TEST_FAIL(name, "unexpected number of retired instructions");
     }
-    if (!dut->fault) {
-        std::printf("collision_after_halt: FINDING reproduced, collision after HALT is not reported\n");
-        return 1;
+
+    if (retire_cycle[0] < 0 || retire_cycle[1] < 0) TEST_FAIL(name, "retirement was not observed");
+    if (retire_cycle[0] != done_cycle)
+        TEST_FAIL(name, "done did not rise on the clock edge that retired the HALT");
+    if (retire_cycle[0] != retire_cycle[1])
+        TEST_FAIL(name, "a HALT with idle engines did not retire in the cycle a NOP in its place does");
+    std::printf("INFO: %s: done at cycle %d, run cycles %llu (fetch_buffer=%u)\n", name, done_cycle,
+                static_cast<unsigned long long>(run_cycles), fetch_buffer);
+    std::fflush(stdout);
+    if (done_cycle != pin.done_cycle[fetch_buffer] || run_cycles != pin.run_cycles[fetch_buffer])
+        TEST_FAIL(name, "done timing with idle engines differs from the RTL before the HALT barrier");
+    TEST_PASS(name);
+}
+
+}  // namespace halt_contract
+
+// Runs every case of the HALT / done contract, or only the one named `only`.
+// Returns the number of cases run.
+static int test_halt_contract(const char* only) {
+    using namespace halt_contract;
+    using port_collision::Shape;
+    using port_collision::Variant;
+    // Only the STORE colliders: a one-burst LOAD keeps the shared AXI read
+    // channel, so the HALT behind it is not even fetched before the collision
+    // and the fault is taken in S_FETCH, which never was the problem.
+    static const Shape shapes[] = {
+        {"store_vs_src2_read",   true, false},
+        {"store_vs_accum_drain", true, true},
+    };
+    std::vector<std::pair<std::string, std::function<void(const char*)>>> cases = {
+        // Pins: {done cycle, run cycles} x {fetch buffer off, on}, pre-barrier RTL.
+        {"halt_idle_timing_nops",
+         [](const char* n) { case_idle(n, IdleShape::Nops, {{22, 14}, {24, 16}}); }},
+        {"halt_idle_timing_store_sync",
+         [](const char* n) { case_idle(n, IdleShape::StoreSync, {{114, 106}, {116, 108}}); }},
+        {"halt_idle_timing_matmul_sync",
+         [](const char* n) { case_idle(n, IdleShape::MatmulSync, {{147, 139}, {149, 141}}); }},
+        {"halt_idle_timing_sfu_sync",
+         [](const char* n) { case_idle(n, IdleShape::SfuSync, {{177, 169}, {179, 171}}); }},
+        {"halt_idle_timing_zero_length_load",
+         [](const char* n) { case_idle(n, IdleShape::ZeroLengthLoad, {{22, 14}, {24, 16}}); }},
+        {"halt_waits_for_inflight_store", [](const char* n) { case_dma_in_flight(n, true); }},
+        {"halt_waits_for_inflight_load", [](const char* n) { case_dma_in_flight(n, false); }},
+        {"halt_waits_for_inflight_matmul", [](const char* n) { case_matmul_in_flight(n); }},
+        {"halt_waits_for_inflight_sfu", [](const char* n) { case_sfu_in_flight(n); }},
+        {"halt_reports_inflight_dma_fault", [](const char* n) { case_dma_fault_in_flight(n); }},
+    };
+    for (const Shape& shape : shapes)
+        cases.emplace_back(std::string("port_collision_fault_at_halt_") + shape.tag,
+                           [&shape](const char*) {
+                               port_collision::run_case(shape, Variant::CollideAtHalt);
+                           });
+    int ran = 0;
+    for (const auto& c : cases) {
+        if (only != nullptr && c.first != only) continue;
+        c.second(c.first.c_str());
+        ++ran;
     }
-    std::printf("collision_after_halt: the collision after HALT is reported as a fault\n");
-    return 0;
+    if (ran == 0) {
+        std::fprintf(stderr, "no HALT-contract case named '%s'; cases:\n", only);
+        for (const auto& c : cases) std::fprintf(stderr, "  %s\n", c.first.c_str());
+    }
+    return ran;
 }
 
 // ============================================================================
@@ -1660,8 +2152,12 @@ static int finding_collision_after_halt() {
 int main(int argc, char** argv) {
     Verilated::commandArgs(argc, argv);
 
-    if (argc > 1 && std::strcmp(argv[1], "--finding-collision-after-halt") == 0)
-        return finding_collision_after_halt();
+    // `--halt-case <name>`: run one case of the HALT / done contract group only.
+    if (argc > 1 && std::strcmp(argv[1], "--halt-case") == 0) {
+        if (argc != 3 || test_halt_contract(argv[2]) == 0) return 2;
+        printf("\n%d / %d tests passed\n", tests_pass, tests_run);
+        return (tests_pass == tests_run) ? 0 : 1;
+    }
 
     test_load_single_beat();
     test_load_16bytes_to_sram_direct();
@@ -1690,6 +2186,7 @@ int main(int argc, char** argv) {
     test_stalled_store_with_systolic_same_buffer_read();
     test_fetch_counter_ignores_busy_start();
     test_port_a_port_s_collision();
+    test_halt_contract(nullptr);
 
     printf("\n%d / %d tests passed\n", tests_pass, tests_run);
     return (tests_pass == tests_run) ? 0 : 1;

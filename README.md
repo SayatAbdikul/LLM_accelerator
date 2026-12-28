@@ -189,7 +189,9 @@ results without naming the preset.
 - `fetch_unit.sv` fetches fixed 8-byte instructions over a 128-bit AXI read
   channel.
 - `control_unit.sv` issues in order. DMA may overlap the systolic engine;
-  helper and SFU operations are serialized by the current scheduler.
+  helper and SFU operations are serialized by the current scheduler. HALT is a
+  full barrier: `done` rises only when every engine is idle, and a fault from
+  an engine still in flight is reported instead of `done`.
 - `dma_engine.sv` performs burst LOAD/STORE operations and the INT8
   transpose-LOAD used for K-cache materialization.
 - `systolic/` implements the chained 16×16 INT8 array and INT32 tiled
@@ -200,8 +202,10 @@ results without naming the preset.
   exponential, GELU, divide, scale-write, dequant, and LayerNorm paths are
   pipelined; `fp32_exp_p18` and `fp32_gelu_p33` are integrated.
 - `memory/sram_subsystem.sv` provides ABUF 128 KiB, WBUF 256 KiB, and ACCUM
-  64 KiB. Port S is dedicated to systolic writes; same-buffer Port A/S
-  collisions fault.
+  64 KiB. Port S is the systolic engine's own read/write channel: it carries
+  the destination (ACCUM drain) accesses and the src2 reads when src2 is not
+  WBUF. A same-cycle Port A/S access to the same buffer faults with
+  `FAULT_SRAM_OOB`.
 
 Core parameters are `SYS_DIM=16`, `AXI_DATA_W=128`, four 56-bit address
 registers, and sixteen FP16 scale registers.

@@ -49,7 +49,7 @@ The opcode field is instruction bits `[63:59]`.
 | Hex | Name | Format | Python codec/golden | RTL | Purpose |
 |---:|---|---|---|---|---|
 | 00 | NOP | S | Yes | Yes | No operation |
-| 01 | HALT | S | Yes | Yes | Stop execution |
+| 01 | HALT | S | Yes | Yes | Stop execution once every engine is idle |
 | 02 | SYNC | S | Yes | Yes | Wait for selected asynchronous resources |
 | 03 | CONFIG_TILE | C | Yes | Yes, except `weight_int4` | Set tiled dimensions and optional exact SFU row count |
 | 04 | SET_SCALE | S | Yes | Immediate mode only | Write one scale register |
@@ -286,6 +286,15 @@ Resource bits:
 
 The helper engine is blocking and has no separate SYNC bit.
 
+HALT is an implicit full barrier: it behaves as if preceded by a SYNC of every
+resource. In RTL it retires, and `done` rises, only when the DMA, systolic,
+SFU, and helper engines are all idle, so `done` means that every side effect of
+the program is complete, as it is when the Python simulator halts. If an engine
+that was still running when HALT was issued faults, the run ends in the fault
+state instead (`fault=1`, `done=0`) and HALT does not retire. `done` and
+`fault` are mutually exclusive. With every engine already idle, HALT costs no
+extra cycle.
+
 ## Compute contracts
 
 ### MATMUL
@@ -341,7 +350,7 @@ RTL halts in a fault state and exposes a four-bit code:
 | 0 | FAULT_NONE | No fault |
 | 1 | FAULT_ILLEGAL_OP | Retired/reserved opcode or malformed encoding |
 | 2 | FAULT_DRAM_OOB | DRAM transfer outside modeled range |
-| 3 | FAULT_SRAM_OOB | SRAM access outside selected buffer |
+| 3 | FAULT_SRAM_OOB | SRAM access outside selected buffer; also a same-cycle, same-buffer Port A / Port S collision (DMA, SFU, or helper against the systolic engine) |
 | 4 | FAULT_NO_CONFIG | Required tile or attention context is absent/inconsistent |
 | 5 | FAULT_BAD_BUF | Buffer ID `0b11` |
 | 6 | FAULT_UNSUPPORTED_OP | Legal software operation/parameter not implemented in RTL |
