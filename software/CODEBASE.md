@@ -336,9 +336,21 @@ speedup claim for those diagnostic paths.
 
 The tiny trained-model gate uses the independent W8A16 reference, matching the
 compiler's active FP16-storage contract; the retained W8A8 fake-quant reference
-is not interchangeable with it. Fixture metadata checks retain strict file
-SHA-256 validation. Newly generated fixtures also record a serialization-
-independent payload hash, generator hash and framework version. The GPT-2
+is not interchangeable with it. Fixture metadata (`*.pt.json`, tracked next
+to the ignored `*.pt` checkpoint) is the fixture's pin. Since `c9b22a7`
+(2026-12-28) the generated fixtures pin `provenance.payload_sha256`, a hash of
+the state-dict tensors and the config, and a repository-relative path; the
+`torch.save` file hash, the framework version, the generator hash and
+absolute paths are no longer stored, because they differ between machines
+or go stale and made generation rewrite a tracked file. Metadata that
+records `checkpoint_sha256` (an artifact that cannot be reproduced
+elsewhere: the trained d128 fixture and the GPT-2 conversion) is still
+checked against the exact file. `train_tiny_fixture.py` never replaces an
+existing pin implicitly: a generation that differs from the tracked metadata
+writes nothing and fails, and `--repin` is the deliberate override. The
+payload pins have been reproduced on one host only, and training is not
+bit-reproducible: the trained d128 payload depends on the torch thread
+count. The GPT-2
 converter accepts local `.safetensors` with an explicit `--config` and records
 source/configuration/converter provenance without requiring a download.
 The legacy non-weight-only perplexity comparison still uses the W8A8 research
@@ -458,8 +470,21 @@ PYTHONPATH=software .venv/bin/python software/tools/train_tiny_fixture.py
 PYTHONPATH=software .venv/bin/python -m pytest -q software/tests --verification-profile required
 ```
 
+`make -C rtl/verilator verify-cosim` runs these steps (it generates the
+fixture only when it is missing and always validates it), and
+`make -C rtl/verilator verify` adds every native RTL bench.
+
 `conftest.py` explicitly selects core modules, excludes optional 124M cases,
-and turns a skipped mandatory test into a failure. On 2026-10-13, the current
+and turns a skipped mandatory test into a failure. Since 2026-12-28 the
+required modules also include `test_multi_token_prefill`,
+`test_mutation_probe`, `test_tiny_fixture_tooling` and
+`test_speculative_decode`; tests that launch the hardware runner carry an
+`rtl` marker that is enforced from observed launches; and the RTL-versus-
+golden tests run on non-zero and locally trained weights in addition to the
+zero-weight default fixture. Current counts are in
+[the project status](../docs/project_status.md#measured-results).
+
+Historical: on 2026-10-13, the then-current
 required profile passed **537 tests**, with zero failures or skips and 244
 optional cases deselected from a 781-test collection. The supervised run took
 93.831 s and peaked at 689.094 MiB sampled test-process-group RSS. Its log and
@@ -476,11 +501,14 @@ log/resource record and JUnit outcomes are retained in
 `build/optimization-numerical-20261013/affected-final.xml`. These results are
 reported separately, not added to the 781-test software collection.
 
-The native regressions separately passed 12/12 checks in each SFU mode and
-513/513 LayerNorm vectors per mode. The strengthened GELU gate passed
-8,526,144 bit-exact comparisons, 18,522,288 exact 33-stage valid checks and
-11,527 independent NaN-input checks, with zero failures. These are overlapping
-primitive checks, not additional Python tests. See
+Historical, 2026-10-13: the native regressions separately passed 12/12
+checks in each SFU mode and 513/513 LayerNorm vectors per mode. The
+strengthened GELU gate was recorded with 8,526,144 bit-exact comparisons,
+18,522,288 exact 33-stage valid checks and 11,527 independent NaN-input
+checks, with zero failures. These are overlapping primitive checks, not
+additional Python tests. They are not the current totals of these benches,
+and the 18,522,288 figure did not reproduce in December; see
+[the project status](../docs/project_status.md#measured-results). See
 [the RTL guide](../rtl/TESTBENCHES.md#fp32-primitives) for coverage and retained
 native logs. All 12 standalone FP32 primitive suites also passed in a serial
 85.363 s supervised run, peaking at 19.438 MiB sampled process-group RSS;

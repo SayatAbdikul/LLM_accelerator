@@ -1,6 +1,24 @@
 # W8A16 numerical quality results
 
-Updated: 2026-10-13
+Updated: 2026-10-13. Annotated 2026-12-28; the measurements were not repeated.
+
+> **Note, 2026-12-28.** This report is the October 13 record, and its numbers
+> are those of that date. Read it with three later findings in mind, all
+> recorded in [the project status](project_status.md#december-verification-hardening-2026-12-28):
+>
+> - Every RTL result below was obtained on builds without
+>   `SFU_SYNTH_NO_DPI`, which is not the configuration the synthesis flows
+>   build. In the as-synthesized configuration DEQUANT produced zeros until
+>   commit `584e33c`, which also changed the DEQUANT capture to round to
+>   nearest-even. The hardware replay of this report needs the converted
+>   GPT-2 checkpoint and has not been repeated on the current RTL or on the
+>   as-synthesized runner.
+> - The GELU primitive counts under "Repaired RTL GELU" are historical.
+>   Two of them, 2,285,857 and 18,522,288, did not reproduce in December on
+>   the then-unchanged bench (2,285,811 and 18,523,722). The bench has been
+>   extended since and now fails if its totals differ from the values in its
+>   source.
+> - The 537-test required profile is the October count.
 
 The GPT-2 124M compiled W8A16 path passes the explicitly selected 5% maximum
 perplexity increase over original FP32 on the pinned 257-token evaluation
@@ -148,14 +166,15 @@ mode-1 runners build and the whole-core mode-1 hierarchy resolves. Yosys's
 28,051 pre-process diagnostic problems are not an asserted structural proof;
 this is elaboration, not mapped area, timing or physical signoff. The combined
 native/build/elaboration campaign takes 381.853 s with 3,019.094 MiB sampled
-child-group peak RSS.
+child-group peak RSS. (October 13 counts; see the 2026-12-28 note at the top.)
 
 The final strengthened primitive rerun additionally passes 18,522,288 exact
 33-stage valid-timing checks, including bubbles and missing/extra-output
 guards, and 11,527 independent NaN-input checks. All 8,526,144 comparisons
 again pass. It takes 47.321 s with 104.453 MiB sampled group peak RSS; the
 bounded drain cannot hang after a missing valid pulse. Evidence is in
-`supervision-gelu-timing-final-v1/`.
+`supervision-gelu-timing-final-v1/`. (October 13 counts; the 18,522,288
+figure did not reproduce in December, see the note at the top.)
 
 The complete 12-target standalone FP32 suite also passes: addition, divider
 pipelines at depths 2/3/4/5/6, square-root pipelines at depths 2/3/4/6,
@@ -242,8 +261,8 @@ full-corpus quality and physical signoff are separate decisions.
 
 ## Final regression coverage
 
-The current 781-node software collection contains 537 required tests and
-244 optional cases. All 537 required tests pass with zero failures or skips;
+As of 2026-10-13, the 781-node software collection contains 537 required
+tests and 244 optional cases. All 537 required tests pass with zero failures or skips;
 the optional cases are deselected, not called passes. The supervised run takes
 93.831 s with 689.094 MiB sampled group peak RSS.
 

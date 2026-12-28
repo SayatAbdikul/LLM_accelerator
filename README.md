@@ -16,6 +16,9 @@ golden simulator, host runtime, fixtures, and RTL co-simulation tools.
 > Start with [the current project status](docs/project_status.md) and
 > [documentation index](docs/README.md). Dated plans and measurement reports
 > are retained as historical evidence and are labeled accordingly.
+> The verification entry points, the defects they found and the open items
+> were added on 2026-12-28 and are in
+> [the project status](docs/project_status.md#december-verification-hardening-2026-12-28).
 
 ## Current status
 
@@ -23,9 +26,9 @@ golden simulator, host runtime, fixtures, and RTL co-simulation tools.
 |---|---|
 | Primary workload | GPT-2 124M / nanoGPT-format causal decoder; the older DeiT frontend remains available but is not the active optimization target. |
 | Numeric path | W8A16: INT8 weights, FP16 activation storage, INT32 accumulators, FP32 SFU internals. The KV cache is stored as INT8. |
-| RTL | The full mode-1 shared-core hierarchy resolves through `sv2v + yosys`; pre-process checks are diagnostic, not structural sign-off. FPGA and ASIC wrapper elaboration targets are also provided. These are not mapped synthesis or physical sign-off. |
+| RTL | The full mode-1 shared-core hierarchy resolved through `sv2v + yosys` when last run in October; pre-process checks are diagnostic, not structural sign-off. FPGA and ASIC wrapper elaboration targets are also provided. These are not mapped synthesis or physical sign-off, and none has been re-run since the SFU change of 2026-12-28 (`584e33c`). Elaboration does not show function: until that commit the SFU as synthesis builds it dequantized zeros while every simulation passed. |
 | ISA | Fixed 64-bit, big-endian instructions. Six generation-1 SFU opcodes are retired. The RTL implements the causal generation-2 path; `SOFTMAX_FP32` (`0x1C`) remains software/golden-only and is illegal in RTL. |
-| Verification | All 537 mandatory tests pass with no skips; 244 optional cases are deselected. Pinned references, native protocol/primitive tests, and opt-in large-model tests distinguish conformance from numerical quality. |
+| Verification | `make -C rtl/verilator verify` runs every native bench and the required software and RTL-versus-golden profile. Since 2026-12-28 the mandatory co-simulation runs the design as synthesis builds it, on non-zero and locally trained weights as well as the zero-weight default fixture, with a simulation-only assertion checker bound in. Measured counts, the RTL defects this found, and what is still open or was not run (CI has never run; the elaboration gates were not re-run) are in [the project status](docs/project_status.md#december-verification-hardening-2026-12-28). |
 | Numerical quality | The selected QuaRot W8A16 preset passes the 5% FP32-relative limit on 256 software targets (+2.494%). The agreed three-step RTL continuation produces exact logits/whole KV. This is not corpus-wide or full-window RTL quality proof. |
 | Performance | Corrected mode-1 baselines and opt-in compiler/fetch A/B reports replace ambiguous historical runner provenance. No current full-chip post-layout fmax, power, or achieved tokens/second is established. |
 | Physical target | SKY130 is the measured ASIC research path. The FPGA directory is an elaboration-ready wrapper skeleton; no board or vendor flow is selected. |
@@ -74,6 +77,45 @@ RTL builds additionally require Verilator. Synthesis gates require `sv2v` and
 Yosys. The ASIC timing scripts require a SKY130 installation plus OpenSTA or
 OpenROAD, depending on the selected flow.
 
+Tool versions. The benches have been built and run with Verilator 5.037 and
+5.055; which gate ran on which version is in
+[the project status](docs/project_status.md#verilator-versions). The CI
+workflow (`.github/workflows/verify.yml`) pins Verilator 5.055 and Yosys from
+oss-cad-suite 2026-11-23, `sv2v` v0.0.13 and Python 3.12. As of 2026-12-28
+that workflow has never run, because the branch that adds it has not been
+pushed. `sv2v` is not installed on the development host, so the elaboration
+gates below have not been run there.
+
+### Run everything
+
+```sh
+make -C rtl/verilator verify
+```
+
+This is the single entry point. It runs `verify-rtl` and then `verify-cosim`:
+
+- `verify-rtl` builds and runs every native Verilator bench in the Makefile:
+  the six benches of `all`, the mode-1 and as-synthesized builds, the buffered
+  DMA and fetch configurations, the chained systolic and QKT benches, every
+  FP32 primitive bench, the generated MATMUL and SFU vector gates, and the
+  assertion scenario bench.
+- `verify-cosim` builds the mode-1 program runner, generates the tiny fixture
+  if it is missing, validates it, and runs the required pytest profile, which
+  contains the RTL-versus-golden co-simulation.
+
+`PYTHON` defaults to `../../.venv/bin/python`, the environment created above.
+To use another interpreter pass an absolute path or a bare command name
+(`PYTHON=/abs/path/to/python`); a relative path is resolved from
+`rtl/verilator`. Add `-j8 -k -Otarget` to run benches in parallel; the C++
+compile of each bench stays serial. The QKT replay and padded benches need an
+external dataset; without it they print `SKIPPED (not a pass)` and `verify`
+still succeeds, unless `REQUIRE_QKT_REPLAY=1` is set. Details and the
+remaining targets (`coverage`, `verify-xinit`, the bug-injection probe) are in
+[the RTL testbench guide](rtl/TESTBENCHES.md).
+
+`verify` does not run the `sv2v`/Yosys elaboration gates, the optional pytest
+cases, or anything that needs the converted GPT-2 checkpoint.
+
 ### Run the software tests
 
 The required profile needs the deterministic tiny fixture and a freshly built
@@ -86,9 +128,14 @@ PYTHONPATH=software .venv/bin/python software/tools/train_tiny_fixture.py --vali
 make -C rtl/verilator run_program_synth
 ```
 
-The conditional generation command writes the ignored tiny checkpoint and
-its metadata only when the checkpoint is absent. A metadata mismatch fails
-validation; investigate it instead of replacing an existing payload.
+The conditional generation command writes the ignored tiny checkpoint only
+when it is absent. The tracked `*.pt.json` metadata is the fixture's pin: it
+holds `provenance.payload_sha256`, a hash of the tensors and config that does
+not depend on the torch version or the machine's paths, so generating the
+fixture leaves tracked files unchanged. A mismatch fails validation, and the
+generator refuses to overwrite an existing pin; investigate it instead of
+replacing the pin. `--repin` exists for a deliberate replacement and changes
+the pin for everyone.
 
 ```sh
 PYTHONPATH=software .venv/bin/python -m pytest -q software/tests
@@ -120,10 +167,13 @@ make -C rtl/verilator test_fp32_div_p6 test_fp32_sqrt_p6
 make -C rtl/verilator test_fp32_exp_p18 test_fp32_gelu_p33
 ```
 
-`all` runs the main decode/control/DMA/helper/SFU/systolic benches. The
-synthesizable-datapath, split QKT, chained-array, and FP32 primitive gates are
-separate targets. QKT replay and padded cases skip when their external replay
-directory is unavailable. See [the RTL testbench guide](rtl/TESTBENCHES.md).
+`all` runs the main decode/control/DMA/helper/SFU/systolic benches with both
+engines in reference (DPI) mode. It is a fast subset, not the gate: the
+mode-1 and as-synthesized datapaths, split QKT, chained-array, FP32
+primitive, generated-vector and assertion-scenario gates are separate
+targets, and `verify-rtl` runs all of them. QKT replay and padded cases are
+reported as `SKIPPED (not a pass)` when their external replay directory is
+unavailable. See [the RTL testbench guide](rtl/TESTBENCHES.md).
 
 ### Run the RTL-versus-golden gates
 
@@ -135,10 +185,13 @@ PYTHONPATH=software .venv/bin/python -m pytest -q \
 ```
 
 The tiny decoder fixture is the conformance target with frozen per-op FP16
-ULP bands. Scheduling A/B changes require identical logical RTL outputs and KV
-bytes. Historical GPT-2 124M captures reached FP16 non-finite values; the optional
-quality gate requires finite logits and cannot pass merely because non-finite
-hashes match. Shape-only cycle measurements are not an accuracy claim.
+ULP bands. Its default weights are all zero in attention and the MLP, so the
+required profile also runs the same comparison on seeded non-zero weights and
+on a model trained in the test session. Scheduling A/B changes require
+identical logical RTL outputs and KV bytes. Historical GPT-2 124M captures
+reached FP16 non-finite values; the optional quality gate requires finite
+logits and cannot pass merely because non-finite hashes match. Shape-only
+cycle measurements are not an accuracy claim.
 
 ### Run RTL elaboration gates
 
@@ -150,7 +203,11 @@ make -C rtl/fpga yosys-fpga
 
 The first command elaborates the complete shared core. The ASIC and FPGA
 commands elaborate their wrappers and target-specific memory bindings. They
-are not substitutes for placement, routing, DRC, or board bring-up.
+are not substitutes for placement, routing, DRC, or board bring-up, and they
+do not simulate anything. They need `sv2v`, which is not installed on the
+development host, so as of 2026-12-28 they run only in the CI workflow, and
+that workflow has not run yet. They have not been re-run on the SFU as
+changed by `584e33c`.
 
 ### Run the golden-model demo
 
@@ -279,6 +336,11 @@ fixed-total GB/s memory controller.
 - Python supports packed INT4 metadata and golden-model execution, but RTL
   does not consume `CONFIG_TILE.weight_int4`. Hardware-target compilation
   rejects W4 and noncausal `SOFTMAX_FP32`; research-golden stays explicit.
+- The verification work of 2026-12-28 leaves open items: the as-synthesized
+  SFU fix has had no synthesis run and no timing analysis, CI has never run,
+  and several findings need a decision (masked-softmax accuracy off its
+  fixture, the MATMUL destination rule, a GELU constant). The list is in
+  [docs/project_status.md](docs/project_status.md#open-items-and-decisions).
 - The broad Python suite still includes optional large fixtures and long
   perplexity tests. Stale Stage-5, embedding, provenance, and trained-reference
   regressions were repaired without weakening numerical tolerances. Current status is recorded in

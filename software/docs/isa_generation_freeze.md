@@ -2,7 +2,8 @@
 
 **Decision locked:** 2026-05-15
 **Contract status:** effective and implemented for the causal W8A16 target
-**Last documentation reconciliation:** 2026-09-03
+**Last documentation reconciliation:** 2026-09-03; tiny-model conformance
+wording, implementation status and revision log amended 2026-12-28
 
 This record freezes the maintained hardware-target ISA generation and records later compatible
 amendments. The exact current field layout and support matrix live in
@@ -73,7 +74,9 @@ These six opcodes are permanently retired:
 - `0x15 MASKED_SOFTMAX`;
 - `0x16 MASKED_SOFTMAX_ATTNV`.
 
-RTL has rejected them since 2026-05-23. As of `3486c01`, Python instruction
+RTL has rejected them since 2026-05-23, and since `a3252ca` (2026-12-28)
+with the specified `FAULT_ILLEGAL_OP`; until then it reported
+`FAULT_BAD_BUF`. As of `3486c01`, Python instruction
 classes, assembler syntax, compiler emission, golden execution, and legacy
 tests are also removed. Their enum names remain only to preserve numeric
 allocation and diagnose old binaries.
@@ -188,7 +191,24 @@ tests are:
 
 - `software/tests/test_compare_rtl_golden.py`;
 - `software/tests/test_batched_decode.py`;
+- `software/tests/test_multi_token_prefill.py` (in the required profile since
+  2026-12-28);
 - generation-2 vectors under `rtl/verilator/fixtures/gen2/`.
+
+The default tiny fixture is kept as it is. Its generator default
+(`weight_scale=0.0`) makes every attention and MLP weight zero, so on that
+fixture the gate compares zeros at every QK^T, MLP and GELU node: it
+establishes sequencing, capture and KV threading, not attention or MLP
+arithmetic. Since 2026-12-28 (`c9b22a7`) the mandatory co-simulation
+therefore also runs the same decoder architecture with seeded random
+non-zero weights (scales 0.02 and 0.2) and with weights trained locally
+inside the test session. Those legs use the same per-op bands and require
+bit-equal logits, and they first check that the compared golden activations
+are not zeros. Locally trained weights are not bit-reproducible between
+machines, so they are not a frozen fixture and no hash of them is pinned.
+The generated SFU and MATMUL vector gates (`test_sfu_vectors`,
+`test_systolic_vectors`) are RTL-versus-golden gates as well; they are
+generated at run time and are not frozen fixtures.
 
 ### GPT-2 124M conformance
 
@@ -220,15 +240,26 @@ MAX_ABS reduction.
 The original RTL reconciliation work is complete:
 
 - all eight normative generation-2 opcodes decode and execute in W8A16 mode;
-- mode-1 SFU/helper paths are synthesizable without DPI imports;
-- full shared-core `sv2v + yosys` elaboration is green;
+- mode-1 SFU/helper paths elaborate without DPI imports. Correction of
+  2026-12-28: that says the design parses, not that it computes. The
+  synthesis flows define `SFU_SYNTH_NO_DPI`, and until `584e33c` no
+  simulation did. In that configuration DEQUANT (`0x17`, `0x1E`) dequantized
+  zeros and the scale registers were read as raw FP16 bits, so every earlier
+  mode-1 pass was obtained on a variant that synthesis does not build. Since
+  `584e33c` the mode-1 program runners and `test_sfu_helper_synth` are
+  simulated with the define;
+- full shared-core `sv2v + yosys` elaboration was green when last run, which
+  was before `584e33c`. It has not been re-run on the changed SFU;
 - the long exponential, GELU, scale divide, dequant, and LayerNorm chains have
   been pipelined;
-- tiny RTL-versus-golden conformance and batched decode gates are active.
+- tiny RTL-versus-golden conformance and batched decode gates are active, and
+  since 2026-12-28 they also run on non-zero weights (see
+  [Tiny-model conformance](#tiny-model-conformance)).
 
 Remaining work is not a generation-freeze blocker:
 
-- full-chip physical timing and SRAM/IO integration;
+- full-chip physical timing and SRAM/IO integration, including the DEQUANT
+  capture path that `584e33c` added, which has had no timing analysis;
 - the `0x1C` software/RTL scope decision;
 - the INT4 hardware-scope decision;
 - optional large-model and board/tape-out closure.
@@ -247,6 +278,11 @@ Remaining work is not a generation-freeze blocker:
 | 2026-07-10 | `m_exact` and transposed-LOAD amendments landed |
 | 2026-07-21..25 | Long SFU/helper paths pipelined without changing numerical outputs |
 | 2026-09-03 | Retired generation-1 Python execution and obsolete verification paths removed; golden pin updated with zero generation-2 payload drift |
+| 2026-12-28 | RTL: HALT waits for every engine. It retires, and `done` rises, only when the DMA, systolic, SFU and helper engines are idle; a fault from an engine still running is reported instead of `done` (`0199214`). Encodings and the golden model are unchanged; the golden model executes sequentially and already had this meaning |
+| 2026-12-28 | RTL: MATMUL operand-buffer placements and transposed-LOAD geometries that the datapath cannot execute fault with `FAULT_UNSUPPORTED_OP` instead of running wrongly (`ffb3e1a`; tables in `isa_spec.md`). The golden model is unchanged: it still executes the rejected forms, except an ACCUM operand and a transfer that is not whole matrix rows, which it refuses with `ValueError`. The compiler emits none of them |
+| 2026-12-28 | RTL: the six retired generation-1 SFU opcodes fault with `FAULT_ILLEGAL_OP` as specified; they had reported `FAULT_BAD_BUF` (`a3252ca`) |
+| 2026-12-28 | RTL: as-synthesized SFU corrected (`584e33c`). With `SFU_SYNTH_NO_DPI` DEQUANT did not capture ACCUM and the scale registers were read as raw FP16 bits. Same commit: a -0.0, infinite or NaN scale register is decoded exactly, and INT32 to FP32 at the DEQUANT capture rounds to nearest-even. The golden model, its pin and every band are unchanged; no frozen fixture changed |
+| 2026-12-28 | Verification of the four entries above: the Verilator and co-simulation gates recorded in `docs/project_status.md`. The synthesis gates of change-procedure step 7 were not run for any of them |
 
 ## Change procedure
 
