@@ -1,5 +1,5 @@
 {
-  "checkpoint_path": "/Users/sayat/Documents/GitHub/LLM_accelerator/software/tests/fixtures/generated/nanogpt_shakespeare_char_d128_l2_trained.pt",
+  "checkpoint_path": "software/tests/fixtures/generated/nanogpt_shakespeare_char_d128_l2_trained.pt",
   "checkpoint_sha256": "fba6d21411bcc775150b582b5f231d4e4007cd72aee60ddb2a406c4e5e7a9f93",
   "dataset": "embedded_shakespeare_char_excerpt",
   "final_train_loss": 0.03663109615445137,

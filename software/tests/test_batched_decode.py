@@ -10,7 +10,6 @@ model produce byte-identical logits for the batched decode program.
 import importlib.util
 import json
 import subprocess
-import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -171,30 +170,59 @@ def test_batched_decode_runs_clean_in_golden(tmp_path, batch):
     assert len({row.tobytes() for row in per_stream}) > 1, "per-stream rows are all identical"
 
 
+def _golden_batched_decode(payload, batch, tokens, pos):
+    """Decode-only golden run on a fresh image: (tiny bundle, flat FP16 logits)."""
+    tiny = build_stage3_tiny_decoder_bundle(payload, smoke_decode_steps=BATCHED_SMOKE, batch=batch)
+    runner = HostRunner(tiny.build.bundle, logits_dtype=np.float16)
+    return tiny, runner.run_decode_step_batch(tokens, pos)
+
+
+@pytest.mark.rtl
+@pytest.mark.parametrize("weight_scale", [
+    pytest.param(0.0, id="zero_weights"), pytest.param(0.2, id="nonzero_weights")])
 @pytest.mark.parametrize("batch", [16, 32])
-def test_batched_decode_rtl_matches_golden_bytes(tmp_path, batch):
+def test_batched_decode_rtl_matches_golden_bytes(tmp_path, batch, weight_scale):
     """Bit-exact contract: mode-1 synth RTL == Python golden on the batched
     decode program (byte-identical logits), for every batched stream's row.
 
-    This tiny fixture is a conformance workload, not evidence of GPT-2 quality.
-    Full-model nonfinite outputs cannot pass a numerical-quality gate.
+    `zero_weights` is the default fixture: all-zero transformer weights, so the
+    attention and MLP arithmetic carries zeros. `nonzero_weights` runs the same
+    program shape on seeded `0.2 * randn` weights, where every stream's logits
+    depend on those weights (checked below against the zero-weight result).
+
+    These tiny fixtures are conformance workloads, not evidence of GPT-2
+    quality. Full-model nonfinite outputs cannot pass a numerical-quality gate.
     """
     if not RTL_SYNTH_BINARY.exists():
         pytest.skip(f"synth RTL binary not built: {RTL_SYNTH_BINARY}")
     from tools.benchmark_support import check_runner_freshness, validate_runner_summary
     check_runner_freshness(Path(__file__).resolve().parents[2], RTL_SYNTH_BINARY)
-    payload = _build_payload(tmp_path)
-    tiny = build_stage3_tiny_decoder_bundle(payload, smoke_decode_steps=BATCHED_SMOKE, batch=batch)
-    bundle = tiny.build.bundle
+    zero_payload = _build_payload(tmp_path)
+    payload = (zero_payload if weight_scale == 0.0
+               else _load_tool()._make_checkpoint_payload(weight_scale=weight_scale))
     pos = 1
-    tokens16 = [(3 + s) % 64 for s in range(batch)]
+    # One distinct in-vocabulary token per stream (33-token vocabulary).
+    vocab = int(payload["model_args"]["vocab_size"])
+    tokens16 = [(3 + s) % vocab for s in range(batch)]
+    assert len(set(tokens16)) == batch
 
     # Python golden. Decode-ONLY, to mirror the RTL side below, which runs
     # the extracted decode program on a fresh image. Running a prefill here (and
     # not on the RTL) would compare two different machine states.
-    runner = HostRunner(bundle, logits_dtype=np.float16)
-    golden_fp16 = runner.run_decode_step_batch(tokens16, pos)
-    assert np.isfinite(golden_fp16.reshape(batch, -1)[:, :tiny.config.vocab_size]).all()
+    tiny, golden_fp16 = _golden_batched_decode(payload, batch, tokens16, pos)
+    bundle = tiny.build.bundle
+    rows = golden_fp16.reshape(batch, -1)[:, :vocab]
+    assert tiny.config.vocab_size == vocab
+    assert np.isfinite(rows).all()
+    assert len({row.tobytes() for row in rows}) == batch, "streams do not have distinct logits"
+    if weight_scale != 0.0:
+        # Non-vacuity: with real weights every stream's logits differ from what
+        # the zero-weight fixture gives for the same tokens, i.e. the attention
+        # and MLP results reach the bytes compared below.
+        _, zero_fp16 = _golden_batched_decode(zero_payload, batch, tokens16, pos)
+        zero_rows = zero_fp16.reshape(batch, -1)[:, :vocab]
+        unchanged = [s for s in range(batch) if np.array_equal(rows[s], zero_rows[s])]
+        assert unchanged == [], f"streams {unchanged} are unaffected by the weights"
     golden = golden_fp16.view(np.uint8)
 
     # Extract the standalone decode program and run it on the synth RTL,
@@ -212,7 +240,8 @@ def test_batched_decode_rtl_matches_golden_bytes(tmp_path, batch):
         input_offset=0, pos_embed_patch_dram_offset=0, pos_embed_cls_dram_offset=0,
         cls_token_dram_offset=0, trace_manifest={}, compiler_manifest={},
     )
-    td = Path(tempfile.mkdtemp())
+    td = tmp_path / "rtl"
+    td.mkdir()
     (td / "p.bin").write_bytes(pb.to_bytes())
     logits_off, logits_size = int(bundle.decode_logits_offset), int(bundle.logits_size)
     argv = [str(RTL_SYNTH_BINARY), "--program", str(td / "p.bin"),

@@ -95,6 +95,20 @@ def source_identity(repo: Path) -> dict:
         return {"commit": None, "dirty": None, "unavailable": "not a Git checkout"}
 
 
+def check_paired_metadata(fixture: Path, metadata: dict, file_sha256: str, *, role: str) -> None:
+    """Reject a checkpoint that its paired metadata does not pin.
+
+    Generated fixtures are pinned by a portable payload hash, local records by
+    the exact file hash. The manifest's own file hash is always measured from
+    the file, never copied from metadata.
+    """
+    from tools.train_tiny_fixture import verify_checkpoint_pin
+    try:
+        verify_checkpoint_pin(fixture, metadata, file_sha256=file_sha256)
+    except ValueError as exc:
+        raise ValueError(f"{role} checkpoint does not match its paired metadata: {exc}") from exc
+
+
 def benchmark_manifest(repo: Path, fixture: Path, rtl: Path, *, batch: int,
                        positions, beat_interval: int, fmax_mhz, compiler_options,
                        ptq_preset: str | None = None) -> dict:
@@ -102,8 +116,7 @@ def benchmark_manifest(repo: Path, fixture: Path, rtl: Path, *, batch: int,
     metadata_path = fixture.with_suffix(fixture.suffix + ".json")
     if metadata_path.exists():
         metadata = json.loads(metadata_path.read_text())
-        if metadata.get("checkpoint_sha256") != fixture_info["sha256"]:
-            raise ValueError("benchmark checkpoint does not match its paired metadata SHA-256")
+        check_paired_metadata(fixture, metadata, fixture_info["sha256"], role="benchmark")
         fixture_info["metadata_sha256"] = sha256_file(metadata_path)
         fixture_info["provenance"] = metadata.get("provenance")
     else:

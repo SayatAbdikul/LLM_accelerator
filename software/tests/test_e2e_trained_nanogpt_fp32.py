@@ -86,8 +86,12 @@ def test_trained_d128_golden_matches_fp32_rank_gate():
     tool = _fixture_tool()
     if not tool.DEFAULT_TRAINED_D128_FIXTURE.exists():
         pytest.skip(
-            "real trained d128 nanoGPT fixture is not generated; run "
-            "PYTHONPATH=software python software/tools/train_tiny_fixture.py --trained-d128"
+            "real trained d128 nanoGPT fixture is not generated. Training is not "
+            "bit-reproducible across machines and the tracked metadata records the "
+            "author's run, so generating it locally needs "
+            "PYTHONPATH=software python software/tools/train_tiny_fixture.py "
+            "--trained-d128 --repin (this rewrites the tracked *_trained.pt.json: "
+            "do not commit that change)"
         )
     metadata = tool.validate_trained_fixture_metadata(
         tool.DEFAULT_TRAINED_D128_FIXTURE,

@@ -192,7 +192,31 @@ def test_specdec_is_inert_at_the_default(tmp_path, batch):
     # under the AV MATMUL). Logits are BYTE-EXACT (RTL-vs-RTL sha1 unchanged) and
     # prefill_store_rows stays 1 — spec-dec remains functionally inert; only the
     # b16 instruction schedule moved. batch=1 is UNAFFECTED (per-head decode path).
-    golden = {1: "172b4aa61a3de54e", 16: "fa75a8991ee385b3"}
+    # batch=16 re-pinned 2026-12-28 (fa75a8991ee385b3 -> bfefa56c25e54b39) for
+    # commit 94cc802 ("Complete bounded W8A16 numerical-quality gate"). Bisected:
+    # ffd71e8 still gives fa75..., 94cc802 gives bfef..., and reverting the ONE
+    # line codegen.py `sm_scale = ...get(sm_input, 1.0 / 127.0)` (was
+    # DEFAULT_ACT_SCALE = 6/127) on 94cc802 restores fa75... exactly. That line
+    # has no spec-dec / prefill_tokens dependence; it is the softmax-scale
+    # fallback of the staged AV dequant composite, corrected to match the
+    # probability quantizer's own 1/127 fallback (docs/numerical_quality_results.md,
+    # "Corrected reference and scale setup").
+    # This is NOT a schedule change: prefill + decode instruction bytes, region
+    # layout and symbol tables are identical (RTL decode step 264179 cycles before
+    # and after). Exactly 8192 data bytes moved = the 128 per-stream
+    # `*__attn_v_pc_scale` FP16 vectors (64 B each), old/new ratio exactly 6.
+    # batch=1 is UNAFFECTED because its 8 softmax keys are all calibrated; the
+    # b16 per-stream nodes (`*_s<n>_softmax`) miss calibration 128/128 and take
+    # the fallback. prefill_store_rows stays 1 — spec-dec remains inert.
+    # CAVEAT — the logits are byte-exact old-vs-new on THIS fixture (golden:
+    # prefill + 8 batched decode steps; RTL-vs-RTL sha1 unchanged) only because
+    # `write_fixture` builds a zero-weight model (weight_scale=0.0: attention
+    # output is exactly 0, so the changed scale multiplies zeros). The vector is
+    # live. With non-zero weights the DEFAULT b16 logits change BY DESIGN and
+    # move toward FP32: at weight_scale=0.02, rms error vs the FP32 reference
+    # 1.176 -> 0.037 (b1 with calibrated scales: 0.027). So this pin proves
+    # "spec-dec did not move the default image", not numerical neutrality.
+    golden = {1: "172b4aa61a3de54e", 16: "bfefa56c25e54b39"}
     assert b.prefill_store_rows == 1, "default bundle must not store multiple prefill rows"
     assert sha == golden[batch], (
         f"default batch={batch} bundle changed (sha {sha} != {golden[batch]}): a "

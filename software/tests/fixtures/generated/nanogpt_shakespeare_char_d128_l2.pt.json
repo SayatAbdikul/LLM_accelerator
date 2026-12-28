@@ -1,6 +1,5 @@
 {
-  "checkpoint_path": "/Users/sayat/Documents/GitHub/LLM_accelerator/software/tests/fixtures/generated/nanogpt_shakespeare_char_d128_l2.pt",
-  "checkpoint_sha256": "d275d2b8e28205675f925e9ab1dd12d0525ec5ecf0ac806f37ed1c37446764af",
+  "checkpoint_path": "software/tests/fixtures/generated/nanogpt_shakespeare_char_d128_l2.pt",
   "dataset": "embedded_shakespeare_char_excerpt",
   "hyperparameters": {
     "bias": true,
@@ -9,6 +8,9 @@
     "d_model": 128,
     "n_head": 4,
     "n_layer": 2
+  },
+  "provenance": {
+    "payload_sha256": "71daeaa64b440bdaaf56c839fd19930c5d70fe13bb80ade98fc0a8c54c31bf58"
   },
   "ranges": {
     "calibration_bytes": {
@@ -29,7 +31,7 @@
     "calibration": 131,
     "evaluation": 15
   },
-  "schema_version": 1,
+  "schema_version": 2,
   "seed": 1337,
   "sequence_length_policy": "contiguous character windows, max block_size tokens",
   "source_snapshot": "local-stage3-deterministic-export-v4-qkt-scale-stable-rank",

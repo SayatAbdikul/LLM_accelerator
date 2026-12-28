@@ -1,6 +1,8 @@
 """Negative controls for conformance and benchmark promotion gates."""
 from __future__ import annotations
 
+import collections
+import functools
 import json
 import importlib.util
 from pathlib import Path
@@ -8,6 +10,7 @@ import shutil
 import os
 import subprocess
 import sys
+import textwrap
 
 import numpy as np
 import pytest
@@ -251,6 +254,86 @@ def test_manifest_checks_paired_checkpoint_and_labels_read_only_pacing(tmp_path)
                            beat_interval=1, fmax_mhz=None, compiler_options={})
 
 
+def test_manifests_accept_the_portable_pin_and_measure_the_file_hash_themselves(tmp_path):
+    torch = pytest.importorskip("torch")
+    from tools import optimization_matrix as matrix
+    from tools import train_tiny_fixture as fixture_tool
+
+    fixture, runner = tmp_path / "tiny.pt", tmp_path / "runner"
+    runner.write_bytes(b"runner")
+    metadata = fixture_tool.write_fixture(fixture, fixture.with_suffix(".pt.json"))
+    assert "checkpoint_sha256" not in metadata  # the file hash is not in the metadata
+
+    def identities():
+        manifest = benchmark_manifest(REPO_ROOT, fixture, runner, batch=1, positions=[0],
+                                      beat_interval=1, fmax_mhz=None, compiler_options={})
+        return manifest["fixture"], matrix.fixture_identity(fixture)
+
+    for identity in identities():
+        assert identity["sha256"] == sha256_file(fixture)
+        assert identity["provenance"] == metadata["provenance"]
+    # Different bytes, same content: still the pinned fixture, new file hash.
+    first_hash = sha256_file(fixture)
+    payload = torch.load(fixture, map_location="cpu")
+    payload["state_dict"] = dict(reversed(list(payload["state_dict"].items())))
+    torch.save(payload, fixture)
+    assert sha256_file(fixture) != first_hash
+    assert all(identity["sha256"] == sha256_file(fixture) for identity in identities())
+    # Different content: rejected by both consumers.
+    payload["state_dict"]["transformer.ln_f.bias"][0] = 1.0
+    torch.save(payload, fixture)
+    with pytest.raises(ValueError, match="matrix checkpoint.*paired metadata.*payload SHA-256 mismatch"):
+        matrix.fixture_identity(fixture)
+    with pytest.raises(ValueError, match="benchmark checkpoint.*paired metadata.*payload SHA-256 mismatch"):
+        identities()
+
+
+TRACKED_FIXTURE_METADATA = REPO_ROOT / "software/tests/fixtures/generated"
+
+
+@pytest.mark.parametrize("name", [
+    "nanogpt_shakespeare_char_d128_l2.pt.json", "nanogpt_shakespeare_char_d384_l6.pt.json",
+    "nanogpt_shakespeare_char_d128_l2_trained.pt.json", "gpt2_converted_nanogpt.pt.json"])
+def test_tracked_fixture_metadata_holds_no_machine_specific_path(name):
+    metadata = json.loads((TRACKED_FIXTURE_METADATA / name).read_text())
+
+    def strings(value):
+        if isinstance(value, dict):
+            for item in value.values():
+                yield from strings(item)
+        elif isinstance(value, str):
+            yield value
+
+    absolute = [text for text in strings(metadata)
+                if text.startswith(("/", "~")) or text[1:3] in (":\\", ":/")]
+    assert absolute == []
+    path = metadata.get("checkpoint_path", metadata.get("checkpoint"))
+    assert path == f"software/tests/fixtures/generated/{name.removesuffix('.json')}"
+
+
+@pytest.mark.parametrize("build,metadata_path", [
+    ("stage3_fixture", "DEFAULT_METADATA"), ("stage4_fixture", "DEFAULT_STAGE4_METADATA")])
+def test_tracked_deterministic_fixture_metadata_is_exactly_the_generator_output(build, metadata_path):
+    """Regenerating a deterministic fixture reproduces its tracked metadata
+    byte for byte, so the quickstart cannot leave a tracked file modified, and
+    the pin holds nothing that depends on the machine."""
+    pytest.importorskip("torch")
+    from tools import train_tiny_fixture as fixture_tool
+
+    tracked = getattr(fixture_tool, metadata_path)
+    _, generated = getattr(fixture_tool, build)()  # in memory; writes nothing
+    pinned = json.loads(tracked.read_text())
+    assert set(pinned["provenance"]) == {"payload_sha256"}
+    assert not {"checkpoint_sha256", "torch_version", "generator_sha256"} & set(pinned)
+    assert generated["provenance"] == pinned["provenance"], (
+        f"{tracked.name}: this machine generates a different payload than the tracked pin "
+        f"({fixture_tool._runtime_description()}). If the generator was not edited, it is not "
+        "bit-reproducible here; report both hashes rather than re-pinning.")
+    assert tracked.read_text().replace("\r\n", "\n") == fixture_tool.render_metadata(generated), (
+        f"{tracked.name} is not what the generator writes; regenerate it deliberately with "
+        "software/tools/train_tiny_fixture.py --repin")
+
+
 def test_full_reference_pin_detects_helper_and_fixture_corruption(tmp_path):
     # A copied reference tree permits a real corruption check without touching
     # the working golden model or reusing its expected hash as actual evidence.
@@ -337,6 +420,150 @@ def test_required_profile_turns_missing_input_skip_into_failure(tmp_path):
                          capture_output=True, text=True, env=env, timeout=60)
     assert run.returncode == 1, run.stdout + run.stderr
     assert "Mandatory verification gate skipped" in run.stdout
+
+
+TESTS_DIR = REPO_ROOT / "software/tests"
+
+# RTL-executing tests of the required profile, per module, as measured when
+# the non-zero-weight and trained legs were added. A lower bound: adding legs
+# is free; removing one, its `rtl` marker, or its module from REQUIRED_MODULES
+# fails here instead of silently shrinking the hardware coverage.
+REQUIRED_RTL_TESTS = {
+    "test_compare_rtl_golden": 7,   # 2 prefill + multistep + logits + 2 non-zero + trained
+    "test_batched_decode": 4,       # b16/b32 x zero/non-zero weights
+    "test_multi_token_prefill": 2,  # 16-row chunk x zero/non-zero weights
+}
+
+
+def _tests_conftest():
+    spec = importlib.util.spec_from_file_location("taccel_tests_conftest", TESTS_DIR / "conftest.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@functools.lru_cache(maxsize=None)
+def _required_profile_node_ids(marker: str | None = None) -> tuple[str, ...]:
+    """Node ids the required profile selects, optionally only those `-m marker`
+    keeps. Collected by a separate pytest process through the real conftest."""
+    command = [sys.executable, "-m", "pytest", str(TESTS_DIR), "--verification-profile", "required",
+               "--collect-only", "-q", "-p", "no:cacheprovider"]
+    if marker is not None:
+        command += ["-m", marker]
+    env = dict(os.environ, PYTHONPATH=str(REPO_ROOT / "software"), PYTHONDONTWRITEBYTECODE="1")
+    run = subprocess.run(command, capture_output=True, text=True, env=env, cwd=REPO_ROOT, timeout=300)
+    assert run.returncode == 0, run.stdout[-3000:] + run.stderr[-3000:]
+    node_ids = tuple(line.strip() for line in run.stdout.splitlines() if ".py::" in line)
+    assert node_ids, run.stdout[-3000:]
+    return node_ids
+
+
+def _module_of(node_id: str) -> str:
+    return Path(node_id.split("::", 1)[0]).stem
+
+
+def _required_module_gaps(required_modules, node_ids) -> list[str]:
+    collected = collections.Counter(_module_of(node_id) for node_id in node_ids)
+    gaps = []
+    for name in sorted(required_modules):
+        if not (TESTS_DIR / f"{name}.py").is_file():
+            gaps.append(f"{name}: no such test module")
+        elif not collected[name]:
+            gaps.append(f"{name}: collects no test in the required profile")
+    return gaps
+
+
+def _rtl_shortfalls(rtl_node_ids, minimums) -> list[str]:
+    collected = collections.Counter(_module_of(node_id) for node_id in rtl_node_ids)
+    return [f"{module}: {collected[module]} RTL-executing tests in the required profile, "
+            f"at least {minimum} required"
+            for module, minimum in sorted(minimums.items()) if collected[module] < minimum]
+
+
+def test_every_required_module_exists_and_collects_tests():
+    """A REQUIRED_MODULES entry that names no file, or a module whose tests
+    are all filtered out, would otherwise shrink the mandatory profile
+    without any test failing."""
+    required = set(_tests_conftest().REQUIRED_MODULES)
+    node_ids = _required_profile_node_ids()
+    assert _required_module_gaps(required, node_ids) == []
+    assert {_module_of(node_id) for node_id in node_ids} == required
+    assert not [node_id for node_id in node_ids if "124m" in node_id.lower()]
+
+    # Negative controls: a misspelt entry, and a module left without tests.
+    assert _required_module_gaps(required | {"test_no_such_module"}, node_ids) == [
+        "test_no_such_module: no such test module"]
+    without_one = [node_id for node_id in node_ids if _module_of(node_id) != "test_batched_decode"]
+    assert _required_module_gaps(required, without_one) == [
+        "test_batched_decode: collects no test in the required profile"]
+
+
+def test_required_profile_keeps_its_rtl_executing_tests():
+    """The mandatory profile must keep executing the hardware runner at least
+    as often as measured. `rtl` is enforced from observed launches (conftest),
+    so counting the marker counts tests that really run RTL."""
+    assert set(REQUIRED_RTL_TESTS) <= set(_tests_conftest().REQUIRED_MODULES)
+    rtl_node_ids = _required_profile_node_ids("rtl")
+    assert set(rtl_node_ids) <= set(_required_profile_node_ids())
+    assert _rtl_shortfalls(rtl_node_ids, REQUIRED_RTL_TESTS) == []
+    assert len(rtl_node_ids) >= sum(REQUIRED_RTL_TESTS.values()) == 13
+    # Real data is part of the bound, not only the zero-weight legs.
+    for leg in ("test_rtl_cosim_nonzero_weights[0.02]", "test_rtl_cosim_nonzero_weights[0.2]",
+                "test_rtl_cosim_trained_d128", "nonzero_weights"):
+        assert any(leg in node_id for node_id in rtl_node_ids), (leg, rtl_node_ids)
+    # The opt-in GPT-2 124M leg executes RTL but is never part of this profile.
+    assert not [node_id for node_id in rtl_node_ids if "124m" in node_id.lower()]
+
+    # Negative controls: one test more than exists, and a module that lost its legs.
+    collected = collections.Counter(_module_of(node_id) for node_id in rtl_node_ids)
+    for module, count in collected.items():
+        assert _rtl_shortfalls(rtl_node_ids, {module: count + 1}) == [
+            f"{module}: {count} RTL-executing tests in the required profile, "
+            f"at least {count + 1} required"]
+    without_one = [node_id for node_id in rtl_node_ids if _module_of(node_id) != "test_batched_decode"]
+    assert _rtl_shortfalls(without_one, REQUIRED_RTL_TESTS) == [
+        "test_batched_decode: 0 RTL-executing tests in the required profile, at least 4 required"]
+
+
+def test_rtl_marker_is_enforced_from_observed_runner_launches(tmp_path):
+    # An isolated pytest run with the real conftest hooks and a stand-in
+    # executable carrying the runner's name; no hardware is needed.
+    shutil.copyfile(TESTS_DIR / "conftest.py", tmp_path / "conftest.py")
+    runner = tmp_path / "bin" / "Vtaccel_top"
+    runner.parent.mkdir()
+    runner.write_text("#!/bin/sh\nexit 0\n")
+    runner.chmod(0o755)
+    (tmp_path / "test_marker_honesty.py").write_text(textwrap.dedent(f"""
+        import subprocess
+        import sys
+
+        import pytest
+
+        RUNNER = {str(runner)!r}
+
+        @pytest.mark.rtl
+        def test_marked_and_launches():
+            subprocess.run([RUNNER], check=True)
+
+        @pytest.mark.rtl
+        def test_marked_without_launch():
+            subprocess.run([sys.executable, "-c", "pass"], check=True)
+
+        def test_unmarked_launch():
+            subprocess.check_output([RUNNER])
+
+        def test_unmarked_other_process():
+            subprocess.run([sys.executable, "-c", "pass"], check=True)
+        """))
+    env = dict(os.environ, PYTHONPATH=str(REPO_ROOT / "software"), PYTHONDONTWRITEBYTECODE="1")
+    run = subprocess.run([sys.executable, "-m", "pytest", "-q", str(tmp_path), "-p", "no:cacheprovider",
+                          "--confcutdir", str(tmp_path)],
+                         capture_output=True, text=True, env=env, timeout=60)
+    assert run.returncode == 1, run.stdout + run.stderr
+    assert "2 failed, 2 passed" in run.stdout, run.stdout
+    assert ("test_marked_without_launch is marked rtl but passed without executing the hardware runner"
+            in run.stdout), run.stdout
+    assert "test_unmarked_launch executed the hardware runner" in run.stdout, run.stdout
 
 
 def test_shape_benchmark_writes_logits_layout_and_compiler_metrics(tmp_path):

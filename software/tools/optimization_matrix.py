@@ -34,7 +34,7 @@ sys.path.insert(0, str(REPO / "software"))
 
 from taccel.compiler.options import CompilerOptions
 from tools.benchmark_support import (
-    canonical_hash, check_runner_freshness, compiler_options_from_names,
+    canonical_hash, check_paired_metadata, check_runner_freshness, compiler_options_from_names,
     bundle_ptq_transform_manifest, decoder_logits_metrics, sha256_file, source_identity,
     runtime_toolchain_identity, validate_runner_summary,
 )
@@ -96,8 +96,7 @@ def fixture_identity(path):
     metadata_path = path.with_suffix(path.suffix + ".json")
     if metadata_path.exists():
         metadata = json.loads(metadata_path.read_text())
-        if metadata.get("checkpoint_sha256") != result["sha256"]:
-            raise ValueError("matrix checkpoint does not match its paired metadata SHA-256")
+        check_paired_metadata(path, metadata, result["sha256"], role="matrix")
         result.update(metadata_sha256=sha256_file(metadata_path), provenance=metadata.get("provenance"))
     return result
 
@@ -380,7 +379,10 @@ def main(argv=None):
         torch.save(payload, fixture_path)
     else:
         fixture_path = args.fixture.resolve()
-        fixture_identity(fixture_path)  # validate paired metadata before deserialization
+        # Validate paired metadata before the unrestricted load below. A portable
+        # payload pin is checked through a weights-only load; a file-hash pin
+        # without deserializing at all.
+        fixture_identity(fixture_path)
         payload = torch.load(fixture_path, map_location="cpu", weights_only=False)
     scales = build_calibration_scales(payload)
     manifest = {"schema_version": 1, "source": identity, **runtime_toolchain_identity(),

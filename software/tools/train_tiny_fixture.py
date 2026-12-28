@@ -3,6 +3,13 @@
 
 The generated checkpoint is intentionally local-only: software/.gitignore
 ignores *.pt files, so tests skip unless this tool has created the fixture.
+
+The paired ``*.pt.json`` metadata is the fixture's pin, and four of those files
+are tracked. It therefore holds portable content only: a repo-relative path
+and ``provenance.payload_sha256`` (the state-dict tensors and config). The
+torch.save file hash, the torch version and absolute paths differ between
+machines and are computed from the file where a manifest needs them. An
+existing metadata file is never rewritten implicitly; see ``--repin``.
 """
 from __future__ import annotations
 
@@ -10,6 +17,7 @@ import argparse
 import hashlib
 import json
 import math
+import platform
 from pathlib import Path
 from typing import Dict, Tuple
 
@@ -80,11 +88,112 @@ def payload_sha256(payload: dict) -> str:
     return h.hexdigest()
 
 
-def _fixture_provenance(payload: dict) -> dict:
+def portable_checkpoint_path(checkpoint_path: Path) -> str:
+    """Repo-relative POSIX path inside the checkout, else the bare file name."""
+    resolved = Path(checkpoint_path).resolve()
+    try:
+        return resolved.relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        return resolved.name
+
+
+def _payload_pin(metadata: dict) -> str | None:
+    provenance = metadata.get("provenance")
+    return provenance.get("payload_sha256") if isinstance(provenance, dict) else None
+
+
+def _runtime_description() -> str:
     import torch
-    return {"payload_sha256": payload_sha256(payload),
-            "generator_sha256": sha256_file(Path(__file__)),
-            "torch_version": str(torch.__version__)}
+    return f"torch {torch.__version__}, {platform.system()} {platform.machine()}"
+
+
+def verify_checkpoint_pin(checkpoint_path: Path, metadata: dict, *,
+                          file_sha256: str | None = None) -> str:
+    """Check a checkpoint against its paired metadata; return the pin kind used.
+
+    ``checkpoint_sha256`` is the exact torch.save file: the local record of an
+    artifact that is not reproducible elsewhere (trained weights, a GPT-2
+    conversion). It is compared without deserializing the checkpoint.
+    ``provenance.payload_sha256`` is the portable pin of the generated
+    fixtures. Metadata with neither is rejected, so the check fails closed.
+    """
+    expected = metadata.get("checkpoint_sha256")
+    if expected is not None:
+        actual = file_sha256 if file_sha256 is not None else sha256_file(checkpoint_path)
+        if actual != expected:
+            raise ValueError(
+                f"checkpoint file SHA-256 mismatch: metadata={expected}, actual={actual}. "
+                "This metadata records one exact torch.save file; a checkpoint produced or "
+                "re-serialized on another machine cannot match it.")
+        return "checkpoint_sha256"
+    expected = _payload_pin(metadata)
+    if expected is None:
+        raise ValueError("metadata pins neither provenance.payload_sha256 nor checkpoint_sha256")
+    import torch
+    try:
+        payload = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+    except Exception as exc:  # torch raises several unrelated types for a damaged file
+        raise ValueError(f"checkpoint {checkpoint_path} cannot be loaded to check its "
+                         f"payload pin: {type(exc).__name__}: {exc}") from exc
+    actual = payload_sha256(payload)
+    if actual != expected:
+        raise ValueError(
+            f"checkpoint payload SHA-256 mismatch for {checkpoint_path}: "
+            f"pinned={expected}, actual={actual} ({_runtime_description()}).\n"
+            "The pin hashes the tensors and config, so torch.save differences cannot cause "
+            "this. Regenerate the ignored checkpoint with this tool. If a fresh generation "
+            "still differs (the tool then refuses to write), the generator is not "
+            "bit-reproducible on this torch build: even the zero-scale weights are "
+            "randn*0.0, whose +0.0/-0.0 pattern follows torch's CPU random stream. Report "
+            "both hashes with the torch version and platform instead of re-pinning locally.")
+    return "payload_sha256"
+
+
+_UNPINNED_RECORD = ("it has no portable payload pin (the record of an artifact that is not "
+                    "reproducible on another machine, or a pre-schema-2 file)")
+
+
+def _refuse_overwrite(metadata_path: Path, reason: str):
+    raise ValueError(
+        f"refusing to overwrite existing fixture metadata {metadata_path}: {reason}. "
+        "Nothing was written. Use --output/--metadata to generate elsewhere, or --repin to "
+        "replace this metadata deliberately (for a tracked file that changes the pin for "
+        "everyone).")
+
+
+def _metadata_needs_write(metadata_path: Path, metadata: dict, *, repin: bool) -> bool:
+    """Decide whether to write `metadata`; never replace an existing pin implicitly.
+
+    False means the file already holds exactly this content and is left alone.
+    A different existing file is an error unless `repin` is set: overwriting it
+    would let a non-reproducing generation redefine the pin (and would leave a
+    tracked file modified) instead of failing.
+    """
+    if not metadata_path.exists():
+        return True
+    existing = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if existing == metadata:
+        return False
+    if repin:
+        return True
+    pinned, fresh = _payload_pin(existing), _payload_pin(metadata)
+    if pinned is None:
+        reason = _UNPINNED_RECORD
+    elif pinned != fresh:
+        reason = (f"it pins payload_sha256={pinned} but this generation produced {fresh} "
+                  f"({_runtime_description()}); the generator did not reproduce the pinned "
+                  "fixture here")
+    else:
+        reason = "it pins the same payload but its other fields differ from the generator's"
+    _refuse_overwrite(metadata_path, reason)
+
+
+def render_metadata(metadata: dict) -> str:
+    return json.dumps(metadata, indent=2, sort_keys=True) + "\n"
+
+
+def _write_metadata(metadata_path: Path, metadata: dict) -> None:
+    metadata_path.write_bytes(render_metadata(metadata).encode("utf-8"))  # LF on every platform
 
 
 def split_ranges(text: str, *, calibration_limit: int = 256) -> Dict[str, Tuple[int, int]]:
@@ -102,7 +211,7 @@ def split_ranges(text: str, *, calibration_limit: int = 256) -> Dict[str, Tuple[
 
 def build_metadata(
     checkpoint_path: Path,
-    checkpoint_sha256: str,
+    payload_hash: str,
     *,
     source_snapshot: str = SOURCE_SNAPSHOT,
     n_layer: int = 2,
@@ -118,10 +227,14 @@ def build_metadata(
     alphabet = "".join(sorted(set(text)))
     ranges = split_ranges(text, calibration_limit=2048 if real_trained_ready else 256)
     d_head = d_model // n_head
+    # Portable content only (schema 2). Schema 1 also stored the absolute path,
+    # the torch.save file hash, the torch version and a hash of this file: the
+    # first three differ per machine and the last goes stale on every edit of
+    # the generator. `source_snapshot` names the generator revision instead.
     metadata = {
-        "schema_version": 1,
-        "checkpoint_path": str(checkpoint_path),
-        "checkpoint_sha256": checkpoint_sha256,
+        "schema_version": 2,
+        "checkpoint_path": portable_checkpoint_path(checkpoint_path),
+        "provenance": {"payload_sha256": payload_hash},
         "source_snapshot": source_snapshot,
         "dataset": "embedded_shakespeare_char_excerpt",
         "tokenizer": {
@@ -184,6 +297,7 @@ def _make_checkpoint_payload(
     block_size: int = 128,
     source_snapshot: str = SOURCE_SNAPSHOT,
     weight_scale: float = 0.0,
+    seed: int = 1337,
 ):
     """Build a deterministic nanoGPT-compatible checkpoint payload."""
     import torch
@@ -203,7 +317,7 @@ def _make_checkpoint_payload(
     d_model = cfg["n_embd"]
     d_head = d_model // cfg["n_head"]
     mlp_dim = 4 * d_model
-    generator = torch.Generator().manual_seed(1337)
+    generator = torch.Generator().manual_seed(int(seed))
 
     state = {
         "transformer.wte.weight": _stable_token_embedding(torch, cfg["vocab_size"], d_model),
@@ -242,7 +356,7 @@ def _make_checkpoint_payload(
 
     return {
         "source_snapshot": source_snapshot,
-        "seed": 1337,
+        "seed": int(seed),
         "model_args": cfg,
         "stoi": stoi,
         "itos": itos,
@@ -673,24 +787,32 @@ def validate_trained_payload(payload: Dict[str, object], *, require_quality: boo
         _validate_trained_quality(payload)
 
 
-def write_fixture(checkpoint_path: Path = DEFAULT_FIXTURE,
-                  metadata_path: Path = DEFAULT_METADATA) -> Dict[str, object]:
+def _save_fixture(payload: dict, checkpoint_path: Path, metadata_path: Path,
+                  metadata: dict, *, repin: bool) -> Dict[str, object]:
+    """Write the checkpoint and, only where needed, its metadata.
+
+    The metadata decision comes first so that a refused generation leaves both
+    files untouched.
+    """
     import torch
 
+    write_metadata = _metadata_needs_write(metadata_path, metadata, repin=repin)
     checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
-    payload = _make_checkpoint_payload()
     torch.save(payload, checkpoint_path)
-    metadata = build_metadata(checkpoint_path, sha256_file(checkpoint_path))
-    metadata["provenance"] = _fixture_provenance(payload)
-    metadata_path.write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    if write_metadata:
+        metadata_path.parent.mkdir(parents=True, exist_ok=True)
+        _write_metadata(metadata_path, metadata)
     return metadata
 
 
-def write_stage4_fixture(checkpoint_path: Path = DEFAULT_STAGE4_FIXTURE,
-                         metadata_path: Path = DEFAULT_STAGE4_METADATA) -> Dict[str, object]:
-    import torch
+def stage3_fixture(checkpoint_path: Path = DEFAULT_FIXTURE) -> Tuple[dict, Dict[str, object]]:
+    """The deterministic d128 payload and the metadata paired with it (no I/O)."""
+    payload = _make_checkpoint_payload()
+    return payload, build_metadata(checkpoint_path, payload_sha256(payload))
 
-    checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+
+def stage4_fixture(checkpoint_path: Path = DEFAULT_STAGE4_FIXTURE) -> Tuple[dict, Dict[str, object]]:
+    """The deterministic d384 payload and the metadata paired with it (no I/O)."""
     payload = _make_checkpoint_payload(
         n_layer=6,
         n_head=6,
@@ -698,10 +820,9 @@ def write_stage4_fixture(checkpoint_path: Path = DEFAULT_STAGE4_FIXTURE,
         block_size=256,
         source_snapshot=STAGE4_SOURCE_SNAPSHOT,
     )
-    torch.save(payload, checkpoint_path)
     metadata = build_metadata(
         checkpoint_path,
-        sha256_file(checkpoint_path),
+        payload_sha256(payload),
         source_snapshot=STAGE4_SOURCE_SNAPSHOT,
         n_layer=6,
         n_head=6,
@@ -709,9 +830,21 @@ def write_stage4_fixture(checkpoint_path: Path = DEFAULT_STAGE4_FIXTURE,
         block_size=256,
         stage4_ready=True,
     )
-    metadata["provenance"] = _fixture_provenance(payload)
-    metadata_path.write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    return metadata
+    return payload, metadata
+
+
+def write_fixture(checkpoint_path: Path = DEFAULT_FIXTURE,
+                  metadata_path: Path = DEFAULT_METADATA, *,
+                  repin: bool = False) -> Dict[str, object]:
+    payload, metadata = stage3_fixture(checkpoint_path)
+    return _save_fixture(payload, checkpoint_path, metadata_path, metadata, repin=repin)
+
+
+def write_stage4_fixture(checkpoint_path: Path = DEFAULT_STAGE4_FIXTURE,
+                         metadata_path: Path = DEFAULT_STAGE4_METADATA, *,
+                         repin: bool = False) -> Dict[str, object]:
+    payload, metadata = stage4_fixture(checkpoint_path)
+    return _save_fixture(payload, checkpoint_path, metadata_path, metadata, repin=repin)
 
 
 def write_trained_d128_fixture(
@@ -722,10 +855,14 @@ def write_trained_d128_fixture(
     batch_size: int = 32,
     train_seq_len: int = 64,
     learning_rate: float = TRAINED_D128_DEFAULT_LR,
+    repin: bool = False,
 ) -> Dict[str, object]:
-    import torch
-
-    checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
+    # Training is not bit-reproducible across machines, so a record without a
+    # portable pin (the tracked author's record) can never be matched by a new
+    # run. Refuse before spending the training time.
+    if not repin and metadata_path.exists():
+        if _payload_pin(json.loads(metadata_path.read_text(encoding="utf-8"))) is None:
+            _refuse_overwrite(metadata_path, _UNPINNED_RECORD)
     payload = _train_d128_payload(
         steps=steps,
         batch_size=batch_size,
@@ -733,11 +870,10 @@ def write_trained_d128_fixture(
         learning_rate=learning_rate,
     )
     validate_trained_payload(payload)
-    torch.save(payload, checkpoint_path)
     training = dict(payload["training"])
     metadata = build_metadata(
         checkpoint_path,
-        sha256_file(checkpoint_path),
+        payload_sha256(payload),
         source_snapshot=TRAINED_D128_SOURCE_SNAPSHOT,
         n_layer=2,
         n_head=4,
@@ -748,9 +884,7 @@ def write_trained_d128_fixture(
         training=training,
         validation_loss=float(training["validation_loss"]),
     )
-    metadata["provenance"] = _fixture_provenance(payload)
-    metadata_path.write_text(json.dumps(metadata, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    return metadata
+    return _save_fixture(payload, checkpoint_path, metadata_path, metadata, repin=repin)
 
 
 def validate_fixture_metadata(checkpoint_path: Path = DEFAULT_FIXTURE,
@@ -760,10 +894,7 @@ def validate_fixture_metadata(checkpoint_path: Path = DEFAULT_FIXTURE,
     if not metadata_path.exists():
         raise FileNotFoundError(metadata_path)
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-    actual = sha256_file(checkpoint_path)
-    expected = metadata.get("checkpoint_sha256")
-    if actual != expected:
-        raise ValueError(f"checkpoint SHA-256 mismatch: metadata={expected}, actual={actual}")
+    verify_checkpoint_pin(checkpoint_path, metadata)
     required = [
         "source_snapshot",
         "seed",
@@ -772,7 +903,6 @@ def validate_fixture_metadata(checkpoint_path: Path = DEFAULT_FIXTURE,
         "ranges",
         "sample_count",
         "sequence_length_policy",
-        "checkpoint_sha256",
     ]
     missing = [key for key in required if key not in metadata]
     if missing:
@@ -807,8 +937,13 @@ def validate_trained_fixture_metadata(
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=DEFAULT_FIXTURE)
-    parser.add_argument("--metadata", type=Path, default=None)
+    parser.add_argument("--output", type=Path, default=None,
+                        help="checkpoint path (default: the repository path of the selected fixture)")
+    parser.add_argument("--metadata", type=Path, default=None,
+                        help="metadata path (default: <output>.json)")
+    parser.add_argument("--repin", action="store_true",
+                        help="replace an existing metadata file that differs from this generation; "
+                             "without it such a file is an error and nothing is written")
     parser.add_argument("--validate-only", action="store_true")
     parser.add_argument("--stage4-d384", action="store_true")
     parser.add_argument("--trained-d128", action="store_true")
@@ -820,11 +955,13 @@ def main(argv=None) -> int:
     if args.stage4_d384 and args.trained_d128:
         raise ValueError("--stage4-d384 and --trained-d128 are mutually exclusive")
 
-    output_path = args.output
-    if args.stage4_d384 and output_path == DEFAULT_FIXTURE and args.metadata is None:
-        output_path = DEFAULT_STAGE4_FIXTURE
-    if args.trained_d128 and output_path == DEFAULT_FIXTURE and args.metadata is None:
-        output_path = DEFAULT_TRAINED_D128_FIXTURE
+    # The default checkpoint follows the selected fixture whether or not
+    # --metadata is given, so a trained or d384 payload can never land on the
+    # d128 fixture's path by omission.
+    output_path = args.output or (
+        DEFAULT_STAGE4_FIXTURE if args.stage4_d384
+        else DEFAULT_TRAINED_D128_FIXTURE if args.trained_d128
+        else DEFAULT_FIXTURE)
     metadata_path = args.metadata or output_path.with_suffix(output_path.suffix + ".json")
     if args.validate_only:
         if args.trained_d128:
@@ -842,14 +979,16 @@ def main(argv=None) -> int:
             batch_size=args.batch_size,
             train_seq_len=args.train_seq_len,
             learning_rate=args.learning_rate,
+            repin=args.repin,
         )
     elif args.stage4_d384:
-        metadata = write_stage4_fixture(output_path, metadata_path)
+        metadata = write_stage4_fixture(output_path, metadata_path, repin=args.repin)
     else:
-        metadata = write_fixture(output_path, metadata_path)
+        metadata = write_fixture(output_path, metadata_path, repin=args.repin)
     print(f"wrote fixture: {output_path}")
-    print(f"wrote metadata: {metadata_path}")
-    print(f"sha256: {metadata['checkpoint_sha256']}")
+    print(f"metadata: {metadata_path}")
+    print(f"payload_sha256: {metadata['provenance']['payload_sha256']}")
+    print(f"file sha256 (this machine only, not recorded): {sha256_file(output_path)}")
     return 0
 
 

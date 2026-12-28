@@ -237,6 +237,7 @@ def _load_rtl_cosim():
     return module
 
 
+@pytest.mark.rtl
 @pytest.mark.parametrize("token_id", [0, 5])
 def test_rtl_cosim_gen2_byte_match(token_id):
     """Substantive freeze §4.5 property (NOT the literal §5 bar — see scope):
@@ -300,6 +301,7 @@ def test_rtl_cosim_gen2_byte_match(token_id):
 # --------------------------------------------------------------------------
 # Leg 4 — multi-step (prefill + decode) RTL-vs-golden byte-match (P6m)
 # --------------------------------------------------------------------------
+@pytest.mark.rtl
 def test_rtl_cosim_gen2_multistep_tiny():
     """Prefill + N teacher-forced decode steps on the tiny fixture; KV state
     threaded between separate RTL runs via --dram-dump-*.
@@ -380,6 +382,7 @@ def test_rtl_cosim_gen2_multistep_tiny():
 # --------------------------------------------------------------------------
 # Leg 5 — #109 logits-level conformance metric, validated on the tiny fixture
 # --------------------------------------------------------------------------
+@pytest.mark.rtl
 def test_rtl_cosim_gen2_logits_metric_tiny():
     """#109 metric self-validation. The tiny fixture has NO fp16 overflow, so
     RTL↔golden logits must be perfectly in agreement: this test pins the
@@ -444,6 +447,250 @@ def test_rtl_cosim_gen2_logits_metric_tiny():
 
 
 # --------------------------------------------------------------------------
+# Leg 7 — real data: non-zero and trained weights through the same gate
+# --------------------------------------------------------------------------
+# Legs 3-5 run the default fixture, whose transformer weights are all zero
+# (train_tiny_fixture weight_scale=0.0). Every QK^T score, MLP input and GELU
+# output is zero there, so those legs establish sequencing, capture and KV
+# threading, not arithmetic. The legs below put seeded non-zero weights, and
+# weights trained in this session, through the identical comparison, and check
+# first that the golden activations being compared are not zeros.
+REAL_TOKEN_WINDOW = slice(100, 106)  # 6 text tokens: 1 prefill + 4 decode RTL runs
+TRAINED_STEPS = 120                  # measured: loss 8.25 -> 0.46 in ~12-24 s on one thread
+
+
+def _real_token_ids(payload):
+    token_ids = [int(payload["stoi"][ch]) for ch in payload["text"][REAL_TOKEN_WINDOW]]
+    assert len(token_ids) == REAL_TOKEN_WINDOW.stop - REAL_TOKEN_WINDOW.start, token_ids
+    return token_ids
+
+
+def _record_golden(cosim, monkeypatch):
+    """Record what capture_golden_sequence hands the comparison, so the
+    non-vacuity guard inspects exactly the tensors the RTL was compared with."""
+    recorded = {}
+    capture = cosim.capture_golden_sequence
+
+    def recording_capture(**kwargs):
+        recorded["prefill"], recorded["decode"], recorded["sequence"] = capture(**kwargs)
+        return recorded["prefill"], recorded["decode"], recorded["sequence"]
+
+    monkeypatch.setattr(cosim, "capture_golden_sequence", recording_capture)
+    return recorded
+
+
+def _vacuous_golden_nodes(golden_prefill, golden_decode, *, min_nonzero=0.9):
+    """Describe every compared activation that carries (almost) no data.
+
+    Per transformer block: the MLP input (fc1), the GELU output and every
+    head's QK^T scores, in the prefill and in each decode step. A decode QK^T
+    row is padded to the decode window; only the keys valid at that position
+    (0..position) are scores, so only those columns are measured. Each head's
+    attention distribution at the last position must also be non-uniform:
+    all-zero scores give exactly uniform softmax rows.
+    """
+    problems = []
+    blocks = sorted({name.split("_")[0] for name in golden_prefill if name.endswith("_fc1")})
+    if not blocks:
+        return ["no block*_fc1 node in the golden prefill trace"]
+    steps = [("prefill", golden_prefill, 1)]
+    steps += [(f"decode step {i}", tensors, i + 2) for i, tensors in enumerate(golden_decode)]
+    for where, tensors, valid_keys in steps:
+        for block in blocks:
+            scores = sorted(name for name in tensors
+                            if name.startswith(f"{block}_head") and name.endswith("_qkt"))
+            if not scores:
+                problems.append(f"{where}: no {block}_head*_qkt node in the golden trace")
+            for node, columns in [(f"{block}_fc1", None), (f"{block}_gelu", None),
+                                  *((name, valid_keys) for name in scores)]:
+                if node not in tensors:
+                    problems.append(f"{where}: {node} missing from the golden trace")
+                    continue
+                values = np.asarray(tensors[node])
+                if columns is not None:
+                    values = values[:, :columns]
+                nonzero = np.count_nonzero(values) / max(values.size, 1)
+                if nonzero < min_nonzero:
+                    problems.append(f"{where}: {node} is only {nonzero:.0%} non-zero "
+                                    f"over {values.size} compared values")
+    if golden_decode:
+        valid_keys = len(golden_decode) + 1
+        for name in sorted(golden_decode[-1]):
+            if name.endswith("_softmax"):
+                row = np.asarray(golden_decode[-1][name])[0, :valid_keys]
+                if np.ptp(row) == 0:
+                    problems.append(f"last decode step: {name} is uniform over its "
+                                    f"{valid_keys} keys (no score separates them)")
+    return problems
+
+
+def _assert_sequence_matches_golden(res, token_ids, sequence, label):
+    """The assertions of legs 3-5, for one run_cosim_sequence_logits result."""
+    def clean(summary, where):
+        assert summary.get("status") == "halted", f"{label}: RTL {where} did not halt: {summary}"
+        assert summary.get("fault") is False, f"{label}: RTL {where} fault: {summary}"
+        assert summary.get("forbidden_overlap_violation") is False, (
+            f"{label}: RTL {where} forbidden overlap: {summary}")
+        assert not summary.get("timeout"), f"{label}: RTL {where} timed out: {summary}"
+
+    clean(res["summary_prefill"], "prefill")
+    assert res["n_events_prefill"] >= 50, f"{label}: too few prefill events: {res['n_events_prefill']}"
+    assert res["n_rtl_captures_prefill"] == res["n_events_prefill"], (
+        f"{label}: prefill RTL captures {res['n_rtl_captures_prefill']} "
+        f"!= events {res['n_events_prefill']}")
+
+    # Freeze §4.5 bar: every captured node, every step, within the §7 bands.
+    assert res["divergence"] is None, (
+        f"RTL-vs-golden FIRST DIVERGENCE with {label} (token_ids={token_ids}):\n"
+        + json.dumps(res["divergence"], indent=2, default=str))
+
+    decode_events = sum(len(events) for events in sequence.decode_manifest_local.values())
+    assert decode_events >= 50, f"{label}: too few decode events: {decode_events}"
+    assert len(res["step_results"]) == len(token_ids) - 2, (
+        f"{label}: expected {len(token_ids) - 2} decode steps, got {len(res['step_results'])}")
+    for step in res["step_results"]:
+        clean(step["summary"], f"decode step {step['step']}")
+        assert step["n_rtl_captures"] == decode_events, (
+            f"{label}: decode step {step['step']} captures {step['n_rtl_captures']} "
+            f"!= events {decode_events}")
+
+    m = res["logits"]
+    assert m["n_steps"] == len(token_ids) - 1, m
+    assert m["n_nonfinite_golden"] == 0 and m["n_nonfinite_rtl"] == 0, (
+        f"{label}: non-finite logits: {m}")
+    assert m["argmax_agree_rate"] == 1.0, f"{label}: argmax disagreement: {m}"
+    assert m["min_cosine"] >= 1.0 - 1e-4, f"{label}: cosine below 1: {m}"
+    assert m["ppl_delta"] == 0.0, f"{label}: ppl_delta != 0 (logits not bit-equal): {m}"
+    assert m["max_abs_nll_delta"] == 0.0, f"{label}: per-token NLL delta != 0: {m}"
+
+
+def test_nonvacuity_guard_rejects_zero_weights_and_accepts_real_ones():
+    """Negative control for the guard itself (golden only, no RTL): the default
+    zero-weight fixture must be reported as vacuous on fc1, GELU, QK^T and the
+    softmax, and the non-zero payload used by the next leg must not be."""
+    cosim = _load_rtl_cosim()
+    pytest.importorskip("torch")
+    tool = _load_tool()
+
+    def problems(weight_scale):
+        payload = tool._make_checkpoint_payload(weight_scale=weight_scale)
+        prefill, decode, _ = cosim.capture_golden_sequence(
+            token_ids=_real_token_ids(payload)[:-1], payload=payload)
+        return _vacuous_golden_nodes(prefill, decode)
+
+    zero = problems(0.0)
+    for expected in ("prefill: block0_fc1 is only 0% non-zero",
+                     "prefill: block0_gelu is only 0% non-zero",
+                     "prefill: block0_head0_qkt is only 0% non-zero",
+                     "decode step 3: block1_fc1 is only 0% non-zero",
+                     "decode step 3: block1_head3_qkt is only 0% non-zero",
+                     "last decode step: block0_head0_softmax is uniform"):
+        assert any(problem.startswith(expected) for problem in zero), (expected, zero)
+    assert problems(0.2) == []
+    assert _vacuous_golden_nodes({}, []) == ["no block*_fc1 node in the golden prefill trace"]
+
+
+@pytest.mark.rtl
+@pytest.mark.parametrize("weight_scale", [0.02, 0.2])
+def test_rtl_cosim_nonzero_weights(weight_scale, monkeypatch):
+    """RTL-vs-golden on seeded non-zero weights and real text tokens: every
+    captured node of the prefill and of 4 teacher-forced decode steps within
+    the freeze §7 bands, and bit-equal logits.
+
+    Scope: the d128/l2 architecture with `weight_scale * randn` weights (seed
+    1337), not a trained model. 0.02 is the usual initialisation scale and
+    keeps attention nearly flat; 0.2 gives peaked attention and pre-activations
+    reaching the GELU tails. Measured on this RTL: all nodes bit-exact except
+    GELU, at most 1 ULP (0.02) and 3 ULP (0.2) against a band of 3. The 3-ULP
+    cases sit at x in [-5.42, -5.29], where the golden model's float32
+    `1 + tanh` leaves a -3-subnormal plateau and the RTL returns -0.
+    """
+    cosim = _load_rtl_cosim()
+    if not cosim.RTL_BINARY.exists():
+        pytest.skip(
+            f"hardware runner not built ({cosim.RTL_BINARY}); "
+            "build: make -C rtl/verilator run_program_synth"
+        )
+    pytest.importorskip("torch")
+    payload = _load_tool()._make_checkpoint_payload(weight_scale=weight_scale)
+    token_ids = _real_token_ids(payload)
+    golden = _record_golden(cosim, monkeypatch)
+
+    res = cosim.run_cosim_sequence_logits(token_ids=token_ids, payload=payload)
+
+    assert len(golden["decode"]) == len(token_ids) - 2, golden.keys()
+    vacuous = _vacuous_golden_nodes(golden["prefill"], golden["decode"])
+    assert vacuous == [], "the compared golden activations carry no data:\n" + "\n".join(vacuous)
+    _assert_sequence_matches_golden(res, token_ids, golden["sequence"],
+                                    f"weight_scale={weight_scale}")
+
+
+@pytest.fixture(scope="session")
+def trained_d128(tmp_path_factory):
+    """(payload, saved path, payload_sha256) of a d128/l2 model trained here.
+
+    Trained once per session, on one thread so that a given machine and torch
+    build reproduce the same weights. Training is not bit-reproducible across
+    machines, so no hash of these weights is pinned anywhere; the checkpoint is
+    written under pytest's temporary directory only, as the artifact to keep if
+    the comparison fails.
+    """
+    torch = pytest.importorskip("torch")
+    tool = _load_tool()
+    threads, rng_state = torch.get_num_threads(), torch.random.get_rng_state()
+    torch.set_num_threads(1)
+    try:
+        payload = tool._train_d128_payload(steps=TRAINED_STEPS)  # seeds the global RNG
+    finally:
+        torch.set_num_threads(threads)
+        torch.random.set_rng_state(rng_state)
+    tool.validate_trained_payload(payload)
+    saved = tmp_path_factory.mktemp("trained_d128") / f"trained_d128_steps{TRAINED_STEPS}.pt"
+    torch.save(payload, saved)
+    return payload, saved, tool.payload_sha256(payload)
+
+
+@pytest.mark.rtl
+def test_rtl_cosim_trained_d128(trained_d128, monkeypatch):
+    """RTL-vs-golden on trained weights: the same gate as the leg above, on a
+    d128/l2 model trained in this session on the embedded Shakespeare excerpt.
+
+    Scope: TRAINED_STEPS optimiser steps, not the 600 of the tracked author's
+    record (measured here: train loss 8.25 -> 0.46, golden perplexity 3.3 on
+    the scored tokens; the 600-step model was also checked once by hand and
+    agrees). The weights differ in the last bits between machines, so a failure
+    is reported with the payload hash and the saved checkpoint.
+    """
+    cosim = _load_rtl_cosim()
+    if not cosim.RTL_BINARY.exists():
+        pytest.skip(
+            f"hardware runner not built ({cosim.RTL_BINARY}); "
+            "build: make -C rtl/verilator run_program_synth"
+        )
+    payload, saved, digest = trained_d128
+    label = f"trained d128 ({TRAINED_STEPS} steps, payload_sha256={digest}, saved at {saved})"
+
+    # A trained model, not an initialisation: the loss fell at least fivefold.
+    training = payload["training"]
+    assert training["steps"] == TRAINED_STEPS, training
+    assert 0.0 < training["final_train_loss"] < 0.2 * training["initial_train_loss"], training
+
+    token_ids = _real_token_ids(payload)
+    golden = _record_golden(cosim, monkeypatch)
+
+    res = cosim.run_cosim_sequence_logits(token_ids=token_ids, payload=payload)
+
+    assert len(golden["decode"]) == len(token_ids) - 2, golden.keys()
+    vacuous = _vacuous_golden_nodes(golden["prefill"], golden["decode"])
+    assert vacuous == [], f"{label}: the compared golden activations carry no data:\n" + "\n".join(vacuous)
+    _assert_sequence_matches_golden(res, token_ids, golden["sequence"], label)
+    # The compiled model still predicts the text: far better than the uniform
+    # perplexity (= vocabulary size) of an untrained one.
+    vocab_size = int(payload["model_args"]["vocab_size"])
+    assert res["logits"]["ppl_golden"] < vocab_size / 2, (label, res["logits"])
+
+
+# --------------------------------------------------------------------------
 # Leg 6 — #109 GPT-2 124M logits-metric FIRST MEASUREMENT (opt-in, manual)
 # --------------------------------------------------------------------------
 GPT2_124M_FIXTURE = (
@@ -452,6 +699,7 @@ GPT2_124M_FIXTURE = (
 )
 
 
+@pytest.mark.rtl
 def test_rtl_cosim_gpt2_124m_logits_metric():
     """#109 first measurement on the REAL GPT-2 124M weight_only_int8_quarot
     bundle. OPT-IN / MANUAL (PYTEST_124M=1): ~5 min per RTL run; requires
