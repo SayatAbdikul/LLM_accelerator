@@ -5,11 +5,16 @@
 #include "verilated.h"
 #include "include/testbench.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
+#include <map>
+#include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "test_runner.h"
@@ -650,6 +655,528 @@ static void test_bug1_full_chain_diagnostic() {
                     name);
 }
 
+// ---------------------------------------------------------------------------
+// --vectors FILE: generated multi-shape vectors for every legal gen-2 SFU
+// opcode (0x17-0x1F minus the illegal 0x1C).  gen_sfu_vectors.py builds the
+// file from the frozen golden simulator; each case carries its own program
+// words, SRAM pre-loads and expected regions, so this bench computes nothing:
+// it loads, runs, and compares.
+//
+// Comparison policy (stored per check in the file, printed in the summary):
+//   ceiling == 0  raw bit equality (signed zero and NaN/Inf encodings too).
+//                 Every op except the two transcendental ones is always here.
+//   ceiling  > 0  GELU / masked-softmax characterization class: the full
+//                 FP16-ULP histogram is printed together with the count over
+//                 the frozen policy band, and the case fails above the
+//                 ceiling.  Non-finite encodings and signed zeros must still
+//                 match exactly.
+// A malformed, truncated or empty file, a file that does not cover all eight
+// opcodes, a timeout, a fault and any mismatch all exit non-zero.
+// ---------------------------------------------------------------------------
+namespace sfuvec {
+
+constexpr uint32_t CHK_FP16 = 1, CHK_I8 = 2, CHK_RAW = 3, CHK_SREG = 4;
+constexpr size_t BUF_BYTES[3] = {128 * 1024, 256 * 1024, 64 * 1024};
+static const char* const BUF_NAME[3] = {"ABUF", "WBUF", "ACCUM"};
+// The opcodes that must each be exercised by at least one case.
+constexpr uint32_t REQUIRED_OPS[8] = {0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1D, 0x1E, 0x1F};
+
+struct Preload {
+    uint32_t buf = 0, off = 0;
+    std::vector<uint8_t> data;
+};
+
+struct Check {
+    uint32_t kind = 0, buf = 0, off = 0, cols = 0, band = 0, ceiling = 0;
+    std::vector<uint8_t> exp;
+};
+
+struct Case {
+    uint32_t opcode = 0, M = 0, N = 0, seed = 0, timeout = 0;
+    std::string op, cls, label;
+    std::vector<uint64_t> prog;
+    std::vector<Preload> pre;
+    std::vector<Check> chk;
+};
+
+struct Reader {
+    const std::vector<uint8_t>& d;
+    size_t pos = 0;
+    explicit Reader(const std::vector<uint8_t>& data) : d(data) {}
+    void need(size_t n) const {
+        if (n > d.size() - pos) throw std::runtime_error("truncated file");
+    }
+    uint32_t u32() {
+        need(4);
+        uint32_t v = uint32_t(d[pos]) | (uint32_t(d[pos + 1]) << 8) |
+                     (uint32_t(d[pos + 2]) << 16) | (uint32_t(d[pos + 3]) << 24);
+        pos += 4;
+        return v;
+    }
+    uint64_t u64() {
+        uint64_t lo = u32();
+        uint64_t hi = u32();
+        return lo | (hi << 32);
+    }
+    std::string str() {
+        need(2);
+        size_t n = size_t(d[pos]) | (size_t(d[pos + 1]) << 8);
+        pos += 2;
+        need(n);
+        std::string out(d.begin() + long(pos), d.begin() + long(pos + n));
+        pos += n;
+        return out;
+    }
+    std::vector<uint8_t> bytes(size_t n) {
+        need(n);
+        std::vector<uint8_t> out(d.begin() + long(pos), d.begin() + long(pos + n));
+        pos += n;
+        return out;
+    }
+};
+
+static void require(bool ok, const char* what) {
+    if (!ok) throw std::runtime_error(what);
+}
+
+static void check_region(uint32_t buf, uint32_t off, uint32_t nbytes) {
+    require(buf < 3, "buffer id out of range");
+    require(nbytes > 0, "empty region");
+    require(size_t(off) <= BUF_BYTES[buf] && size_t(nbytes) <= BUF_BYTES[buf] - off,
+            "region outside its buffer");
+}
+
+// Parse and validate the whole file before anything is simulated.
+static std::vector<Case> parse(const std::vector<uint8_t>& data) {
+    static const char magic[9] = "SFUVEC01";
+    require(data.size() >= 16, "file shorter than its header");
+    require(std::memcmp(data.data(), magic, 8) == 0, "bad magic (want SFUVEC01)");
+    Reader r(data);
+    r.pos = 8;
+    require(r.u32() == 1, "unsupported format version");
+    const uint32_t n_cases = r.u32();
+    require(n_cases > 0, "file declares zero cases");
+    require(n_cases <= 1000000, "implausible case count");
+    std::vector<Case> cases;
+    cases.reserve(n_cases);
+    for (uint32_t ci = 0; ci < n_cases; ++ci) {
+        const uint32_t rec_bytes = r.u32();
+        r.need(rec_bytes);
+        const size_t rec_end = r.pos + rec_bytes;
+        Case c;
+        c.opcode = r.u32();
+        c.M = r.u32();
+        c.N = r.u32();
+        c.seed = r.u32();
+        c.timeout = r.u32();
+        c.op = r.str();
+        c.cls = r.str();
+        c.label = r.str();
+        bool known = (c.opcode == 0);      // 0 = multi-op case
+        for (uint32_t op : REQUIRED_OPS) known = known || (c.opcode == op);
+        require(known, "case opcode is not a legal gen-2 SFU opcode");
+        require(c.M >= 1 && c.M <= 4095 && c.N >= 16 && c.N <= 1024 && c.N % 16 == 0,
+                "case shape out of range");
+        require(c.timeout >= 1 && c.timeout <= 100000000, "case timeout out of range");
+        require(!c.op.empty() && !c.cls.empty() && !c.label.empty(), "empty case name");
+        const uint32_t n_prog = r.u32();
+        require(n_prog >= 1 && n_prog <= 4096, "program length out of range");
+        for (uint32_t i = 0; i < n_prog; ++i) c.prog.push_back(r.u64());
+        const uint32_t n_pre = r.u32();
+        require(n_pre <= 4096, "pre-load count out of range");
+        for (uint32_t i = 0; i < n_pre; ++i) {
+            Preload p;
+            p.buf = r.u32();
+            p.off = r.u32();
+            const uint32_t mode = r.u32();
+            const uint32_t nbytes = r.u32();
+            check_region(p.buf, p.off, nbytes);
+            if (mode == 0) {
+                p.data = r.bytes(nbytes);
+            } else {
+                require(mode == 1, "unknown pre-load mode");
+                require(nbytes % 2 == 0, "odd fill length");
+                const uint32_t pat = r.u32();
+                p.data.resize(nbytes);
+                for (uint32_t b = 0; b < nbytes; b += 2) {
+                    p.data[b] = uint8_t(pat & 0xFF);
+                    p.data[b + 1] = uint8_t((pat >> 8) & 0xFF);
+                }
+            }
+            c.pre.push_back(std::move(p));
+        }
+        const uint32_t n_chk = r.u32();
+        require(n_chk >= 1 && n_chk <= 4096, "check count out of range");
+        bool has_value_check = false;
+        for (uint32_t i = 0; i < n_chk; ++i) {
+            Check k;
+            k.kind = r.u32();
+            k.buf = r.u32();
+            k.off = r.u32();
+            const uint32_t nbytes = r.u32();
+            k.cols = r.u32();
+            k.band = r.u32();
+            k.ceiling = r.u32();
+            require(k.kind >= CHK_FP16 && k.kind <= CHK_SREG, "unknown check kind");
+            if (k.kind == CHK_SREG) {
+                require(k.buf < 16 && nbytes == 2, "bad scale-register check");
+            } else {
+                check_region(k.buf, k.off, nbytes);
+            }
+            if (k.kind == CHK_FP16) {
+                require(nbytes % 2 == 0 && k.cols >= 1, "bad FP16 check geometry");
+                require(k.band <= 0x7FFF && k.ceiling <= 0x7FFF, "bad FP16 band");
+            } else {
+                require(k.band == 0 && k.ceiling == 0, "band on a non-FP16 check");
+            }
+            if (k.kind == CHK_I8) require(k.cols >= 1, "bad INT8 check geometry");
+            if (k.kind != CHK_RAW) has_value_check = true;
+            k.exp = r.bytes(nbytes);
+            c.chk.push_back(std::move(k));
+        }
+        require(has_value_check, "case has no value check");
+        require(r.pos == rec_end, "case record length does not match its contents");
+        cases.push_back(std::move(c));
+    }
+    require(r.pos == data.size(), "trailing bytes after the last case");
+    return cases;
+}
+
+static int fp16_ord(uint16_t h) {
+    int mag = int(h & 0x7FFF);
+    return (h & 0x8000) ? -mag : mag;
+}
+
+// Per (op, class) FP16 error distribution of the transcendental ops.
+struct Dist {
+    uint64_t elems = 0, mismatched = 0, over_band = 0, over_ceiling = 0;
+    uint64_t signed_zero = 0, nonfinite = 0;
+    uint32_t band = 0, ceiling = 0, cases = 0;
+    std::map<int, uint64_t> hist;      // ULP distance -> element count
+    int max_ulp = 0;
+    std::string max_where;
+};
+
+struct OpTotals {
+    uint64_t cases = 0, failed = 0, fp16 = 0, i8 = 0, guard = 0, sreg = 0, mismatches = 0;
+};
+
+struct ClassTotals {
+    uint64_t cases = 0, failed = 0, mismatches = 0;
+    int lines = 0;                     // mismatch lines printed for this class
+};
+
+struct Run {
+    std::map<std::string, OpTotals> per_op;
+    std::map<std::pair<std::string, std::string>, ClassTotals> per_class;
+    std::map<std::string, std::map<std::pair<uint32_t, uint32_t>, uint32_t>> shapes;
+    std::map<std::pair<std::string, std::string>, Dist> dist;
+    std::map<uint32_t, uint32_t> by_opcode;
+    uint64_t value_checks = 0;
+    // Mismatch lines are capped per check and per (op, class) so that one
+    // noisy class cannot hide another; every mismatch is still counted.
+    // `--max-lines N` raises both caps (evidence logs).
+    int max_lines_per_check = 4;
+    int max_lines_per_class = 16;
+    uint64_t suppressed = 0;
+};
+
+static bool may_print(Run& run, const Case& c, int printed_for_check) {
+    ClassTotals& ct = run.per_class[{c.op, c.cls}];
+    if (printed_for_check >= run.max_lines_per_check || ct.lines >= run.max_lines_per_class) {
+        ++run.suppressed;
+        return false;
+    }
+    ++ct.lines;
+    return true;
+}
+
+// Returns the number of failing elements / bytes of one check.
+static uint64_t run_check(Run& run, const Case& c, const Check& k, SimHarness& s) {
+    OpTotals& tot = run.per_op[c.op];
+    uint64_t bad = 0;
+    int printed = 0;
+    if (k.kind == CHK_SREG) {
+        const uint16_t exp = uint16_t(k.exp[0]) | (uint16_t(k.exp[1]) << 8);
+        const uint16_t got = uint16_t(
+            s.dut->rootp->taccel_top__DOT__u_regfile__DOT__scale_regs[k.buf]);
+        ++tot.sreg;
+        if (got != exp) {
+            ++bad;
+            if (may_print(run, c, printed))
+                std::printf("MISMATCH %s: scale_reg[%u] expected=0x%04x actual=0x%04x\n",
+                            c.label.c_str(), k.buf, exp, got);
+        }
+        return bad;
+    }
+    const auto got = sram_read_bytes(s.dut.get(), int(k.buf), k.off, k.exp.size());
+    if (k.kind == CHK_RAW || k.kind == CHK_I8) {
+        (k.kind == CHK_RAW ? tot.guard : tot.i8) += k.exp.size();
+        for (size_t i = 0; i < got.size(); ++i) {
+            if (got[i] == k.exp[i]) continue;
+            ++bad;
+            if (!may_print(run, c, printed)) continue;
+            ++printed;
+            if (k.kind == CHK_I8)
+                std::printf("MISMATCH %s: int8 %s+0x%x elem %zu (row %zu col %zu) "
+                            "expected=%d (0x%02x) actual=%d (0x%02x)\n",
+                            c.label.c_str(), BUF_NAME[k.buf], k.off, i, i / k.cols,
+                            i % k.cols, int(int8_t(k.exp[i])), k.exp[i],
+                            int(int8_t(got[i])), got[i]);
+            else
+                std::printf("MISMATCH %s: guard byte %s+0x%zx (outside the destination) "
+                            "expected=0x%02x actual=0x%02x\n",
+                            c.label.c_str(), BUF_NAME[k.buf], size_t(k.off) + i,
+                            k.exp[i], got[i]);
+        }
+        return bad;
+    }
+    // FP16 tile.
+    const bool characterize = (c.op == "gelu" || c.op == "masked_softmax");
+    Dist* dist = nullptr;
+    if (characterize) {
+        dist = &run.dist[{c.op, c.cls}];
+        dist->band = k.band;
+        dist->ceiling = std::max(dist->ceiling, k.ceiling);
+        ++dist->cases;
+    }
+    const size_t n = k.exp.size() / 2;
+    tot.fp16 += n;
+    for (size_t i = 0; i < n; ++i) {
+        const uint16_t e = uint16_t(k.exp[2 * i]) | (uint16_t(k.exp[2 * i + 1]) << 8);
+        const uint16_t g = uint16_t(got[2 * i]) | (uint16_t(got[2 * i + 1]) << 8);
+        if (dist) ++dist->elems;
+        if (e == g) {
+            if (dist) ++dist->hist[0];
+            continue;
+        }
+        const bool special = ((e & 0x7C00) == 0x7C00) || ((g & 0x7C00) == 0x7C00);
+        const bool zero_sign = ((e | g) & 0x7FFF) == 0;
+        int ulp = fp16_ord(g) - fp16_ord(e);
+        if (ulp < 0) ulp = -ulp;
+        bool fail;
+        const char* why;
+        if (special) {
+            fail = true;
+            why = "non-finite encoding differs";
+        } else if (zero_sign) {
+            fail = true;
+            why = "signed zero differs";
+        } else {
+            fail = uint32_t(ulp) > k.ceiling;
+            why = k.ceiling == 0 ? "not bit-exact" : "over the asserted ceiling";
+        }
+        if (dist) {
+            ++dist->mismatched;
+            if (special) {
+                ++dist->nonfinite;
+            } else if (zero_sign) {
+                ++dist->signed_zero;
+            } else {
+                ++dist->hist[ulp];
+                if (uint32_t(ulp) > k.band) ++dist->over_band;
+                if (uint32_t(ulp) > k.ceiling) ++dist->over_ceiling;
+                if (ulp > dist->max_ulp) {
+                    char where[256];
+                    std::snprintf(where, sizeof where,
+                                  "%s row %zu col %zu expected=0x%04x actual=0x%04x",
+                                  c.label.c_str(), i / k.cols, i % k.cols, e, g);
+                    dist->max_ulp = ulp;
+                    dist->max_where = where;
+                }
+            }
+        }
+        if (!fail) continue;
+        ++bad;
+        if (!may_print(run, c, printed)) continue;
+        ++printed;
+        std::printf("MISMATCH %s: fp16 %s+0x%x elem %zu (row %zu col %zu) "
+                    "expected=0x%04x actual=0x%04x |ulp|=%d (%s; policy band %u, "
+                    "asserted <= %u)\n",
+                    c.label.c_str(), BUF_NAME[k.buf], k.off, i, i / k.cols, i % k.cols,
+                    e, g, special ? -1 : ulp, why, k.band, k.ceiling);
+    }
+    return bad;
+}
+
+static bool run_case(Run& run, const Case& c) {
+    OpTotals& tot = run.per_op[c.op];
+    ClassTotals& ctot = run.per_class[{c.op, c.cls}];
+    ++tot.cases;
+    ++ctot.cases;
+    ++run.shapes[c.op][{c.M, c.N}];
+    ++run.by_opcode[c.opcode];
+    // A multi-op case also counts for every gen-2 opcode its program runs.
+    if (c.opcode == 0)
+        for (uint64_t w : c.prog) {
+            const uint32_t op = uint32_t(w >> 59);
+            if (op >= 0x17 && op <= 0x1F) ++run.by_opcode[0x100 | op];
+        }
+
+    SimHarness s(1 << 20);
+    for (const auto& p : c.pre)
+        sram_write_bytes(s.dut.get(), int(p.buf), p.off, p.data);
+    s.load(c.prog);
+    uint64_t bad = 0;
+    bool ran = true;
+    try {
+        s.run(int(c.timeout));
+    } catch (const std::runtime_error&) {
+        ran = false;
+        ++bad;
+        std::printf("MISMATCH %s: timeout, no HALT within %u cycles\n",
+                    c.label.c_str(), c.timeout);
+    }
+    if (ran && s.dut->fault) {
+        ++bad;
+        std::printf("MISMATCH %s: unexpected fault, fault_code=%d\n",
+                    c.label.c_str(), int(s.dut->fault_code));
+    } else if (ran && !s.dut->done) {
+        ++bad;
+        std::printf("MISMATCH %s: stopped without done\n", c.label.c_str());
+    }
+    if (s.dut->rootp->taccel_top__DOT__obs_forbidden_overlap_violation_q) {
+        ++bad;
+        std::printf("MISMATCH %s: obs_forbidden_overlap_violation_q set\n",
+                    c.label.c_str());
+    }
+    // The memory image is compared even after a fault / timeout so that the
+    // report shows what the DUT did write.
+    for (const auto& k : c.chk) {
+        if (k.kind != CHK_RAW) ++run.value_checks;
+        bad += run_check(run, c, k, s);
+    }
+    tot.mismatches += bad;
+    ctot.mismatches += bad;
+    if (bad) {
+        ++tot.failed;
+        ++ctot.failed;
+        std::printf("FAIL: %s (op=%s class=%s M=%u N=%u seed=%u): %llu failing "
+                    "element(s)\n", c.label.c_str(), c.op.c_str(), c.cls.c_str(),
+                    c.M, c.N, c.seed, static_cast<unsigned long long>(bad));
+    }
+    return bad == 0;
+}
+
+static void print_hist(const Dist& d) {
+    // Exact counts up to 8 ULP, power-of-two buckets above.
+    std::map<int, uint64_t> wide;
+    std::printf("      ulp:count ");
+    for (const auto& kv : d.hist) {
+        if (kv.first <= 8) {
+            std::printf(" %d:%llu", kv.first, static_cast<unsigned long long>(kv.second));
+        } else {
+            int lo = 8;
+            while (lo * 2 < kv.first) lo *= 2;
+            wide[lo] += kv.second;
+        }
+    }
+    for (const auto& kv : wide)
+        std::printf(" %d-%d:%llu", kv.first + 1, kv.first * 2,
+                    static_cast<unsigned long long>(kv.second));
+    std::printf("\n");
+}
+
+static int main_vectors(const char* binary, const std::string& path, int max_lines) {
+    std::ifstream stream(path, std::ios::binary);
+    if (!stream) {
+        std::printf("FAIL: sfu vectors: could not open %s\n", path.c_str());
+        return 1;
+    }
+    const std::vector<uint8_t> data((std::istreambuf_iterator<char>(stream)),
+                                    std::istreambuf_iterator<char>());
+    std::vector<Case> cases;
+    try {
+        cases = parse(data);
+    } catch (const std::runtime_error& e) {
+        std::printf("FAIL: sfu vectors: malformed file %s: %s\n", path.c_str(), e.what());
+        return 1;
+    }
+
+    Run run;
+    if (max_lines > 0) run.max_lines_per_check = run.max_lines_per_class = max_lines;
+    uint64_t passed = 0;
+    for (const auto& c : cases) passed += run_case(run, c) ? 1 : 0;
+    if (run.suppressed)
+        std::printf("(%llu further mismatch line(s) not printed, all are counted; "
+                    "rerun with --max-lines N for the full list)\n",
+                    static_cast<unsigned long long>(run.suppressed));
+
+    std::printf("\n== SFU vectors: case counts per op and shape (MxN:cases) ==\n");
+    for (const auto& op : run.shapes) {
+        std::printf("  %-15s", op.first.c_str());
+        for (const auto& sh : op.second)
+            std::printf(" %ux%u:%u", sh.first.first, sh.first.second, sh.second);
+        std::printf("\n");
+    }
+
+    std::printf("\n== SFU vectors: per-op totals ==\n");
+    std::printf("  %-15s %6s %6s %10s %10s %10s %7s %10s\n", "op", "cases", "failed",
+                "fp16_elems", "int8_elems", "guard_byte", "sregs", "mismatches");
+    for (const auto& op : run.per_op) {
+        const OpTotals& t = op.second;
+        std::printf("  %-15s %6llu %6llu %10llu %10llu %10llu %7llu %10llu\n",
+                    op.first.c_str(),
+                    static_cast<unsigned long long>(t.cases),
+                    static_cast<unsigned long long>(t.failed),
+                    static_cast<unsigned long long>(t.fp16),
+                    static_cast<unsigned long long>(t.i8),
+                    static_cast<unsigned long long>(t.guard),
+                    static_cast<unsigned long long>(t.sreg),
+                    static_cast<unsigned long long>(t.mismatches));
+    }
+
+    std::printf("\n== SFU vectors: characterization of the transcendental ops ==\n"
+                "   (every other op is asserted bit-exact; 'policy' is the frozen\n"
+                "   per-op band, 'asserted' is what fails this gate)\n");
+    for (const auto& kv : run.dist) {
+        const Dist& d = kv.second;
+        std::printf("  %s/%s: cases=%u elems=%llu policy<=%u asserted<=%u%s | "
+                    "differing=%llu over_policy=%llu over_asserted=%llu max=%d ULP | "
+                    "signed_zero_diff=%llu nonfinite_diff=%llu\n",
+                    kv.first.first.c_str(), kv.first.second.c_str(), d.cases,
+                    static_cast<unsigned long long>(d.elems), d.band, d.ceiling,
+                    d.ceiling > d.band ? " (CHARACTERIZATION ceiling above policy)" : "",
+                    static_cast<unsigned long long>(d.mismatched),
+                    static_cast<unsigned long long>(d.over_band),
+                    static_cast<unsigned long long>(d.over_ceiling), d.max_ulp,
+                    static_cast<unsigned long long>(d.signed_zero),
+                    static_cast<unsigned long long>(d.nonfinite));
+        print_hist(d);
+        if (d.max_ulp)
+            std::printf("      max at %s\n", d.max_where.c_str());
+    }
+
+    std::printf("\n== SFU vectors: failing classes ==\n");
+    bool any_failed = false;
+    for (const auto& kv : run.per_class) {
+        const ClassTotals& t = kv.second;
+        if (!t.failed) continue;
+        any_failed = true;
+        std::printf("  %s/%s: %llu of %llu case(s) failed, %llu failing element(s)\n",
+                    kv.first.first.c_str(), kv.first.second.c_str(),
+                    static_cast<unsigned long long>(t.failed),
+                    static_cast<unsigned long long>(t.cases),
+                    static_cast<unsigned long long>(t.mismatches));
+    }
+    if (!any_failed) std::printf("  none\n");
+
+    bool ok = (passed == cases.size()) && !cases.empty() && run.value_checks > 0;
+    for (uint32_t op : REQUIRED_OPS) {
+        if (run.by_opcode[op] == 0) {
+            std::printf("FAIL: sfu vectors: no case for opcode 0x%02x\n", op);
+            ok = false;
+        }
+    }
+    std::printf("\n%llu / %zu SFU vector cases passed (%llu value checks, file %s, "
+                "binary %s)\n",
+                static_cast<unsigned long long>(passed), cases.size(),
+                static_cast<unsigned long long>(run.value_checks), path.c_str(), binary);
+    return ok ? 0 : 1;
+}
+
+}  // namespace sfuvec
+
 int main(int argc, char** argv) {
     Verilated::commandArgs(argc, argv);
 
@@ -657,6 +1184,21 @@ int main(int argc, char** argv) {
         test_layernorm_vectors(argv[2]);
         std::printf("\n%d / %d LN quality vectors passed\n", tests_pass, tests_run);
         return tests_pass == tests_run ? 0 : 1;
+    }
+    // --vectors FILE [--max-lines N]
+    if (argc >= 2 && std::string(argv[1]) == "--vectors") {
+        int max_lines = 0;
+        if (argc == 5 && std::string(argv[3]) == "--max-lines") {
+            max_lines = std::atoi(argv[4]);
+            if (max_lines <= 0) {
+                std::printf("FAIL: sfu vectors: --max-lines needs a positive count\n");
+                return 1;
+            }
+        } else if (argc != 3) {
+            std::printf("FAIL: sfu vectors: usage: --vectors FILE [--max-lines N]\n");
+            return 1;
+        }
+        return sfuvec::main_vectors(argv[0], argv[2], max_lines);
     }
 
     test_bug1_scale_visibility_diagnostic();

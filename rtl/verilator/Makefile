@@ -78,7 +78,9 @@ CONTROL_DEPS  := $(CONTROL_SV) $(SVH_SRCS) $(CORE_F) Makefile
         test_sfu_synth test_helpers_synth \
         test_sfu_helper_synth test_fetch_buffer test_fetch_no_buffer \
         run_program_synth_nofetch test_dma_buffer test_ln_quality synth-check clean \
-        verify verify-rtl
+        verify verify-rtl verify-cosim \
+        test_fp32_mul test_fp16_to_fp32 test_fp32_to_fp16 test_i32_to_fp32 test_fp32_quantize_i8 \
+        test_systolic_vectors test_sfu_vectors
 # R7 (2026-05-23): test_fp32_*_pipe targets removed. The 12 fp32_*_pipe.sv
 # wrappers and their 12 _pipe.cpp standalone gates were dead code from the
 # abandoned "pipelined-first" direction. The combinational cores (fp32_add.sv,
@@ -831,6 +833,135 @@ test_fetch_no_buffer: $(BUILD_DIR)/test_fetch_no_buffer/Vfetch_unit
 	$(BUILD_DIR)/test_fetch_no_buffer/Vfetch_unit
 
 # -----------------------------------------------------------------------
+# Standalone bit-exact gates for the five combinational FP32 / conversion
+# primitives that the chip instantiates but that lost their benches with the
+# `_pipe` wrappers (R7): fp32_mul, fp16_to_fp32, fp32_to_fp16, i32_to_fp32,
+# fp32_quantize_i8. Each links ONLY its own module (no taccel_top) and
+# compares it bit-for-bit against an independent host oracle; the benches
+# include no include/*.h, so $(TB_HEADERS) is not a prerequisite.
+# -----------------------------------------------------------------------
+
+# test_fp32_mul: host IEEE-754 float multiply (RNE). Special-value cross
+# matrix, CONSTRUCTED exact rounding ties (normal and subnormal results, both
+# directions), overflow / underflow boundaries, 11M random pairs.
+$(BUILD_DIR)/test_fp32_mul/Vfp32_mul: $(FP32_DIR)/fp32_mul.sv test_fp32_mul.cpp Makefile
+	mkdir -p $(BUILD_DIR)/test_fp32_mul
+	$(VERILATOR) $(VFLAGS) \
+	  --top-module fp32_mul \
+	  --Mdir $(BUILD_DIR)/test_fp32_mul \
+	  $(FP32_DIR)/fp32_mul.sv \
+	  test_fp32_mul.cpp \
+	  -CFLAGS "$(CXXFLAGS)"
+	$(MAKE) -C $(BUILD_DIR)/test_fp32_mul -f Vfp32_mul.mk
+
+test_fp32_mul: $(BUILD_DIR)/test_fp32_mul/Vfp32_mul
+	@echo "--- Running fp32_mul bit-exact gate ---"
+	$(BUILD_DIR)/test_fp32_mul/Vfp32_mul
+
+# test_fp16_to_fp32: EXHAUSTIVE (all 65,536 inputs) against a conversion
+# written from the IEEE-754 binary16 value definition, cross-checked against
+# the compiler's _Float16 where available.
+$(BUILD_DIR)/test_fp16_to_fp32/Vfp16_to_fp32: $(FP32_DIR)/fp16_to_fp32.sv test_fp16_to_fp32.cpp Makefile
+	mkdir -p $(BUILD_DIR)/test_fp16_to_fp32
+	$(VERILATOR) $(VFLAGS) \
+	  --top-module fp16_to_fp32 \
+	  --Mdir $(BUILD_DIR)/test_fp16_to_fp32 \
+	  $(FP32_DIR)/fp16_to_fp32.sv \
+	  test_fp16_to_fp32.cpp \
+	  -CFLAGS "$(CXXFLAGS)"
+	$(MAKE) -C $(BUILD_DIR)/test_fp16_to_fp32 -f Vfp16_to_fp32.mk
+
+test_fp16_to_fp32: $(BUILD_DIR)/test_fp16_to_fp32/Vfp16_to_fp32
+	@echo "--- Running fp16_to_fp32 exhaustive bit-exact gate ---"
+	$(BUILD_DIR)/test_fp16_to_fp32/Vfp16_to_fp32
+
+# test_fp32_to_fp16: nearest-representable-value reference (ties to even)
+# built from the binary16 value table. Every FP16 value and every FP16
+# rounding midpoint with their +-1-ULP FP32 neighbours, overflow / underflow
+# boundaries, 11M random.
+$(BUILD_DIR)/test_fp32_to_fp16/Vfp32_to_fp16: $(FP32_DIR)/fp32_to_fp16.sv test_fp32_to_fp16.cpp Makefile
+	mkdir -p $(BUILD_DIR)/test_fp32_to_fp16
+	$(VERILATOR) $(VFLAGS) \
+	  --top-module fp32_to_fp16 \
+	  --Mdir $(BUILD_DIR)/test_fp32_to_fp16 \
+	  $(FP32_DIR)/fp32_to_fp16.sv \
+	  test_fp32_to_fp16.cpp \
+	  -CFLAGS "$(CXXFLAGS)"
+	$(MAKE) -C $(BUILD_DIR)/test_fp32_to_fp16 -f Vfp32_to_fp16.mk
+
+test_fp32_to_fp16: $(BUILD_DIR)/test_fp32_to_fp16/Vfp32_to_fp16
+	@echo "--- Running fp32_to_fp16 bit-exact gate ---"
+	$(BUILD_DIR)/test_fp32_to_fp16/Vfp32_to_fp16
+
+# test_i32_to_fp32: host (float)int32_t. All +-2^k and +-(2^k+-1), a full
+# window around every 2^24..2^31 rounding boundary, constructed ties in both
+# directions, 11M random incl. log-uniform magnitudes.
+$(BUILD_DIR)/test_i32_to_fp32/Vi32_to_fp32: $(FP32_DIR)/i32_to_fp32.sv test_i32_to_fp32.cpp Makefile
+	mkdir -p $(BUILD_DIR)/test_i32_to_fp32
+	$(VERILATOR) $(VFLAGS) \
+	  --top-module i32_to_fp32 \
+	  --Mdir $(BUILD_DIR)/test_i32_to_fp32 \
+	  $(FP32_DIR)/i32_to_fp32.sv \
+	  test_i32_to_fp32.cpp \
+	  -CFLAGS "$(CXXFLAGS)"
+	$(MAKE) -C $(BUILD_DIR)/test_i32_to_fp32 -f Vi32_to_fp32.mk
+
+test_i32_to_fp32: $(BUILD_DIR)/test_i32_to_fp32/Vi32_to_fp32
+	@echo "--- Running i32_to_fp32 bit-exact gate ---"
+	$(BUILD_DIR)/test_i32_to_fp32/Vi32_to_fp32
+
+# test_fp32_quantize_i8: host nearbyintf (ties to even) + clamp to
+# [-128, 127], NaN -> 0. Every half-integer and integer around the int8
+# range with +-1-ULP neighbours, specials, 11M random.
+$(BUILD_DIR)/test_fp32_quantize_i8/Vfp32_quantize_i8: $(FP32_DIR)/fp32_quantize_i8.sv test_fp32_quantize_i8.cpp Makefile
+	mkdir -p $(BUILD_DIR)/test_fp32_quantize_i8
+	$(VERILATOR) $(VFLAGS) \
+	  --top-module fp32_quantize_i8 \
+	  --Mdir $(BUILD_DIR)/test_fp32_quantize_i8 \
+	  $(FP32_DIR)/fp32_quantize_i8.sv \
+	  test_fp32_quantize_i8.cpp \
+	  -CFLAGS "$(CXXFLAGS)"
+	$(MAKE) -C $(BUILD_DIR)/test_fp32_quantize_i8 -f Vfp32_quantize_i8.mk
+
+test_fp32_quantize_i8: $(BUILD_DIR)/test_fp32_quantize_i8/Vfp32_quantize_i8
+	@echo "--- Running fp32_quantize_i8 bit-exact gate ---"
+	$(BUILD_DIR)/test_fp32_quantize_i8/Vfp32_quantize_i8
+
+# -----------------------------------------------------------------------
+# test_systolic_vectors: generated MATMUL shape/data sweep. The generator
+# checks its NumPy integer oracle against the golden simulator for every
+# case, then the chained top-level bench replays the vectors and compares
+# every INT32 result element (plus the untouched rest of all three SRAMs).
+# Reuses the test_systolic_chained binary; no extra build directory.
+# -----------------------------------------------------------------------
+test_systolic_vectors: $(BUILD_DIR)/test_systolic_chained/Vtaccel_top gen_matmul_vectors.py
+	$(PYTHON) gen_matmul_vectors.py --out $(BUILD_DIR)/matmul_vectors.bin
+	$(BUILD_DIR)/test_systolic_chained/Vtaccel_top --vectors $(BUILD_DIR)/matmul_vectors.bin
+
+# -----------------------------------------------------------------------
+# test_sfu_vectors: generated multi-shape vectors for every legal gen-2 SFU
+# opcode (0x17-0x1F except the illegal 0x1C). The generator drives the frozen
+# golden simulator; the three test_sfu builds (DPI reference, synthesizable
+# SFU, synthesizable SFU + helper) replay each case and compare every output
+# element, the destination guard rows and all 16 scale registers. Exact ops
+# are bit-exact; GELU / masked softmax print their FP16-ULP distribution.
+# Reuses the three existing binaries; no extra build directory. All three
+# builds always run (their results can differ); any failure fails the target.
+#
+# The generator's KNOWN_DIVERGENT classes reproduce places where the current
+# RTL differs from the golden model; they are asserted, so this target is red
+# while they exist. SFU_VECTORS_GEN_ARGS=--without-known-divergent runs the
+# gate without them.
+# -----------------------------------------------------------------------
+SFU_VECTORS_GEN_ARGS ?=
+test_sfu_vectors: $(BUILD_DIR)/test_sfu/Vtaccel_top $(BUILD_DIR)/test_sfu_synth/Vtaccel_top $(BUILD_DIR)/test_sfu_helper_synth/Vtaccel_top gen_sfu_vectors.py
+	$(PYTHON) gen_sfu_vectors.py --out $(BUILD_DIR)/sfu_vectors.bin $(SFU_VECTORS_GEN_ARGS)
+	@rc=0; for b in test_sfu test_sfu_synth test_sfu_helper_synth; do \
+	  echo "=== test_sfu_vectors: $$b ==="; \
+	  $(BUILD_DIR)/$$b/Vtaccel_top --vectors $(BUILD_DIR)/sfu_vectors.bin || rc=1; \
+	done; exit $$rc
+
+# -----------------------------------------------------------------------
 # verify-rtl / verify: the single entry points.
 #
 # `all` is kept as the historical fast subset (six benches, SFU and helpers in
@@ -849,7 +980,9 @@ VERIFY_RTL_TARGETS := all \
     test_fp32_add \
     test_fp32_div test_fp32_div_p3 test_fp32_div_p4 test_fp32_div_p5 test_fp32_div_p6 \
     test_fp32_sqrt test_fp32_sqrt_p3 test_fp32_sqrt_p4 test_fp32_sqrt_p6 \
-    test_fp32_exp_p18 test_fp32_gelu_p33
+    test_fp32_exp_p18 test_fp32_gelu_p33 \
+    test_fp32_mul test_fp16_to_fp32 test_fp32_to_fp16 test_i32_to_fp32 test_fp32_quantize_i8 \
+    test_systolic_vectors
 
 verify-rtl: $(VERIFY_RTL_TARGETS)
 	@echo "=== verify-rtl: every native bench passed ==="
@@ -860,11 +993,18 @@ REPO_ROOT_DIR := ../..
 PYTHON_ABS    := $(if $(findstring /,$(PYTHON)),$(abspath $(PYTHON)),$(PYTHON))
 TINY_FIXTURE  := software/tests/fixtures/generated/nanogpt_shakespeare_char_d128_l2.pt
 
-verify: verify-rtl run_program_synth
+# verify-cosim: the mode-1 program runner plus the required software profile,
+# which contains the RTL-vs-golden co-simulation. The tiny fixture is generated
+# if absent and always validated against its tracked pin; generating it does
+# not modify any tracked file.
+verify-cosim: run_program_synth
 	cd $(REPO_ROOT_DIR) && { test -f $(TINY_FIXTURE) || \
 	  PYTHONPATH=software $(PYTHON_ABS) software/tools/train_tiny_fixture.py; }
 	cd $(REPO_ROOT_DIR) && PYTHONPATH=software $(PYTHON_ABS) software/tools/train_tiny_fixture.py --validate-only
 	cd $(REPO_ROOT_DIR) && PYTHONPATH=software $(PYTHON_ABS) -m pytest -q software/tests --verification-profile required
+	@echo "=== verify-cosim: required software/co-sim profile passed ==="
+
+verify: verify-rtl verify-cosim
 	@echo "=== verify: native benches + required software/co-sim profile passed ==="
 
 # -----------------------------------------------------------------------
