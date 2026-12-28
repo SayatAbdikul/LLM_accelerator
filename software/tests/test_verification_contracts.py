@@ -610,3 +610,48 @@ def test_runner_failure_text_reports_stdout_where_assertions_are_printed():
 
     silent = subprocess.CompletedProcess(["Vtaccel_top"], 1, stdout="", stderr=None)
     assert runner_failure_text(silent) == "(the runner printed nothing)"
+
+
+# Builds that simulate the design exactly as synthesis elaborates it: both
+# engines in mode 1 and SFU_SYNTH_NO_DPI defined. Every other build must not
+# carry the define, because it compiles the reference datapath out silently.
+AS_SYNTHESIZED_BUILDS = ("run_program_synth", "run_program_synth_nofetch", "run_program_noovl",
+                         "test_sfu_helper_synth")
+OTHER_TOP_BUILDS = ("run_program", "test_sfu", "test_sfu_synth", "test_helpers", "test_helpers_synth",
+                    "test_control", "test_dma")
+
+
+def _verilator_command_of(build: str) -> str:
+    make = shutil.which("make")
+    if make is None:
+        pytest.skip("make is not installed")
+    run = subprocess.run([make, "-n", "-B", f"build/{build}/Vtaccel_top"], capture_output=True, text=True,
+                         cwd=REPO_ROOT / "rtl/verilator", timeout=120)
+    # make -n prints the recipe with its backslash continuations. Its exit
+    # status is not checked: some rules end in a sub-make line, which make
+    # runs even under -n and which fails while the build directory is absent.
+    commands = [line for line in run.stdout.replace("\\\n", " ").splitlines() if "--Mdir" in line]
+    assert len(commands) == 1, (f"{build}: expected one verilator command, got {len(commands)}\n"
+                                f"{run.stderr[-2000:]}")
+    assert "--top-module taccel_top" in commands[0], commands[0][:400]
+    return commands[0]
+
+
+@pytest.mark.parametrize("build", AS_SYNTHESIZED_BUILDS)
+def test_as_synthesized_builds_define_what_synthesis_defines(build):
+    command = _verilator_command_of(build).split()
+    assert "-DSFU_SYNTH_NO_DPI" in command
+    assert "-GSFU_SYNTH_MODE=1" in command and "-GHELPER_SYNTH_MODE=1" in command
+
+
+@pytest.mark.parametrize("build", OTHER_TOP_BUILDS)
+def test_builds_with_a_reference_engine_keep_its_datapath(build):
+    command = _verilator_command_of(build).split()
+    assert "-DSFU_SYNTH_NO_DPI" not in command
+    assert not ("-GSFU_SYNTH_MODE=1" in command and "-GHELPER_SYNTH_MODE=1" in command), \
+        f"{build} has both engines in mode 1: add it to NODPI_BUILDS in rtl/verilator/Makefile"
+
+
+def test_synthesis_flows_still_define_sfu_synth_no_dpi():
+    for rel in ("rtl/asic/Makefile", "rtl/fpga/Makefile"):
+        assert "SFU_SYNTH_NO_DPI" in (REPO_ROOT / rel).read_text(), rel

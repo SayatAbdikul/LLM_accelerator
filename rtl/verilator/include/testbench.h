@@ -26,6 +26,7 @@
 #include <cstdint>
 #include <cstring>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <vector>
@@ -35,6 +36,17 @@
 #include <utility>
 
 inline int sfu_round_half_even_fp32_scalar(float x) {
+    // Saturate in the float domain BEFORE any integer cast. |x| >= 2^31 does
+    // not fit the int result (2^31 narrowed to INT_MIN, so the caller's clamp
+    // saturated with the wrong sign), and beyond 2^63 the long long cast below
+    // is itself undefined. NaN has no integer value either: 0, the non-finite
+    // requant contract.
+    if (std::isnan(x))
+        return 0;
+    if (x >= 2147483648.0f)
+        return std::numeric_limits<int>::max();
+    if (x <= -2147483648.0f)
+        return std::numeric_limits<int>::min();
     const long long floor_i = static_cast<long long>(std::floor(x));
     const float frac = x - static_cast<float>(floor_i);
     if (frac > 0.5f)

@@ -86,6 +86,9 @@
       e_d   = db[62:52];
       m_d   = db[51:0];
       if (r == 0.0)                  return {s, 31'd0};
+      // NaN stays NaN (canonical quiet NaN, as fp16_to_fp32 produces). Without
+      // this the overflow test below turned a NaN into +-inf.
+      if (e_d == 11'h7FF && m_d != 52'd0) return 32'h7FC0_0000;
       e_unb = $signed({1'b0, e_d}) - 12'sd1023;
       if (e_unb >  12'sd127)         return {s, 8'd255, 23'd0};  // overflow -> inf
       if (e_unb < -12'sd126)         return {s, 8'd0,   23'd0};  // underflow -> 0
@@ -667,6 +670,31 @@
       );
     end
   endgenerate
+
+  // Four parallel int32->fp32 primitives (round-to-nearest-even) convert the
+  // sram_b_rdata row (4 x int32 = 128 bits) for the mode-1 0x17 / 0x1E ACCUM
+  // capture in F_G2_DQL, bit-exact to the golden `int32.astype(float32)`.
+  // Never SFU_SYNTH_NO_DPI-guarded: simulation and synthesis must capture
+  // through the same logic.
+  logic [31:0] synth_lat_i2f [0:3];
+  genvar g_li;
+  generate
+    for (g_li = 0; g_li < 4; g_li = g_li + 1) begin : g_synth_lat_i2f
+      i32_to_fp32 u_i2f (
+        .a(sram_b_rdata[g_li*32 +: 32]),
+        .y(synth_lat_i2f[g_li])
+      );
+    end
+  endgenerate
+
+  // FP16 scale-register operands -> fp32 (exact: -0, +-inf and NaN are kept),
+  // latched into scale0_q..scale3_q at dispatch. Never SFU_SYNTH_NO_DPI-
+  // guarded: simulation and synthesis must decode through the same logic.
+  logic [31:0] synth_scale_h2f [0:3];
+  fp16_to_fp32 u_scale0_h2f (.a(scale0_data), .y(synth_scale_h2f[0]));
+  fp16_to_fp32 u_scale1_h2f (.a(scale1_data), .y(synth_scale_h2f[1]));
+  fp16_to_fp32 u_scale2_h2f (.a(scale2_data), .y(synth_scale_h2f[2]));
+  fp16_to_fp32 u_scale3_h2f (.a(scale3_data), .y(synth_scale_h2f[3]));
 
   // 0x1F MAX_ABS_REDUCE running-max reduction. abs() via sign-bit clear;
   // positive-fp32 magnitudes compare correctly as unsigned ints (IEEE-754).

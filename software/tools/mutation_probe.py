@@ -459,6 +459,74 @@ MUTATIONS: list[Mutation] = [
          gates=("test_sva_scenarios",), origin="new",
          note="only the column-limit term of the geometry check; observable with cols_log2 = 3 or 4 "
               "and a whole-stripe length (loadt_c128_at, loadt_c128_2, loadt_c256_at)"),
+
+    # ---- the as-synthesized SFU defects fixed on 2026-12-28 ---------------
+    # The first two change nothing unless the build defines SFU_SYNTH_NO_DPI,
+    # as synthesis does: only the NODPI_BUILDS binaries can see them. They
+    # also fail if that define is ever dropped from those builds.
+    _mut("sfu_dql_capture_guard",
+         "the mode-1 INT32 capture of DEQUANT (0x17 / 0x1E) is inside `ifndef SFU_SYNTH_NO_DPI again, "
+         "so the synthesized design never loads ACCUM and dequantizes zeros",
+         SRC + "sfu_engine.sv",
+         "                  if (SFU_SYNTH_MODE == 1)\n"
+         "                    row_data_q[cap_base + lane] <= synth_lat_i2f[lane];\n"
+         "`ifndef SFU_SYNTH_NO_DPI\n"
+         "                  else\n",
+         "`ifndef SFU_SYNTH_NO_DPI\n"
+         "                  if (SFU_SYNTH_MODE == 1)\n"
+         "                    row_data_q[cap_base + lane] <= synth_lat_i2f[lane];\n"
+         "                  else\n",
+         gates=("test_sfu_helper_synth",), origin="new",
+         note="the defect as found: every simulation passed and the synthesized design was wrong, "
+              "because no Verilator build defined SFU_SYNTH_NO_DPI"),
+    _mut("sfu_scale_nodpi_raw",
+         "with SFU_SYNTH_NO_DPI the scale registers are latched as raw FP16 bits, which QUANT and "
+         "DEQUANT_SCALED then read as FP32",
+         SRC + "sfu_engine.sv",
+         "            scale0_q        <= synth_scale_h2f[0];\n"
+         "            scale1_q        <= synth_scale_h2f[1];\n"
+         "            scale2_q        <= synth_scale_h2f[2];\n"
+         "            scale3_q        <= synth_scale_h2f[3];\n",
+         "`ifndef SFU_SYNTH_NO_DPI\n"
+         "            scale0_q        <= real_to_fp32_bits(fp16_to_real(scale0_data));\n"
+         "            scale1_q        <= real_to_fp32_bits(fp16_to_real(scale1_data));\n"
+         "            scale2_q        <= real_to_fp32_bits(fp16_to_real(scale2_data));\n"
+         "            scale3_q        <= real_to_fp32_bits(fp16_to_real(scale3_data));\n"
+         "`else\n"
+         "            scale0_q        <= {16'h0, scale0_data};\n"
+         "            scale1_q        <= {16'h0, scale1_data};\n"
+         "            scale2_q        <= {16'h0, scale2_data};\n"
+         "            scale3_q        <= {16'h0, scale3_data};\n"
+         "`endif\n",
+         gates=("test_sfu_helper_synth", "test_sfu_vectors"), origin="new",
+         note="the exact pre-fix text. Without the define it is the old real-number decode, which "
+              "also loses -0.0 and non-finite scales (test_sfu_vectors classes neg_zero_act, "
+              "nonfinite_scale)"),
+    _mut("sfu_dq_i32_trunc",
+         "the DPI reference build converts the INT32 accumulator to FP32 by truncation instead of "
+         "round-to-nearest-even",
+         SRC + "sfu_engine.sv",
+         "                row_data_q[base_idx + lane] <=\n"
+         "                    real_to_fp32_bits(sfu_fp32_round(real'(get_i32(sram_b_rdata, lane))));\n",
+         "                row_data_q[base_idx + lane] <=\n"
+         "                    real_to_fp32_bits(real'(get_i32(sram_b_rdata, lane)));\n",
+         gates=("test_sfu_vectors",), origin="new",
+         note="mode-0 site only (F_G2_S1_LATCH); the mode-1 site converts through i32_to_fp32, whose "
+              "rounding is the i32_trunc entry. Visible only for |acc| >= 2^24 (classes i32_inexact)"),
+    _mut("sfu_portb_overread",
+         "DEQUANT (0x17) bounds its scale-table read by the LayerNorm row count again and issues one "
+         "unused Port-B read a chunk past the table",
+         SRC + "sfu_engine.sv",
+         "        sram_b_en  = ((opcode_q == OP_LAYERNORM_FP32) ||\n"
+         "                      (opcode_q == OP_DEQUANT_ACCUM_FP32_SCALED)) ?\n"
+         "                     (read_idx_q < {1'b0, ln_param_rows_q[11:0]}) :\n"
+         "                     (read_idx_q < {2'h0, g2_rows_q[10:0]});\n",
+         "        sram_b_en  = (opcode_q == OP_VADD_FP32) ?\n"
+         "                     (read_idx_q < {2'h0, g2_rows_q[10:0]}) :\n"
+         "                     (read_idx_q < {1'b0, ln_param_rows_q[11:0]});\n",
+         gates=("test_sfu_vectors",), origin="new",
+         note="the data is never captured, so no result changes: only the assertion "
+              "a_sram_b_oob_faults sees it, and only when the table ends on the last WBUF row"),
 ]
 
 

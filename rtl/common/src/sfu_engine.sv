@@ -1051,17 +1051,13 @@ module sfu_engine
             attn_query_row_base_q <= attn_query_row_base;
             attn_valid_kv_len_q   <= attn_valid_kv_len;
             attn_mode_q           <= attn_mode;
-`ifndef SFU_SYNTH_NO_DPI
-            scale0_q        <= real_to_fp32_bits(fp16_to_real(scale0_data));
-            scale1_q        <= real_to_fp32_bits(fp16_to_real(scale1_data));
-            scale2_q        <= real_to_fp32_bits(fp16_to_real(scale2_data));
-            scale3_q        <= real_to_fp32_bits(fp16_to_real(scale3_data));
-`else
-            scale0_q        <= {16'h0, scale0_data};
-            scale1_q        <= {16'h0, scale1_data};
-            scale2_q        <= {16'h0, scale2_data};
-            scale3_q        <= {16'h0, scale3_data};
-`endif
+            // FP16 scale registers -> fp32 through fp16_to_fp32 in every build
+            // (no DPI / `real`, no SFU_SYNTH_NO_DPI split): the consumers
+            // (QUANT, DEQUANT_ACCUM_FP32_SCALED) take scale0_q as fp32 bits.
+            scale0_q        <= synth_scale_h2f[0];
+            scale1_q        <= synth_scale_h2f[1];
+            scale2_q        <= synth_scale_h2f[2];
+            scale3_q        <= synth_scale_h2f[3];
 `ifdef SFU_DEBUG_LN
             ln_debug_mean_q <= 32'h0;
             ln_debug_var_q <= 32'h0;
@@ -1231,12 +1227,14 @@ module sfu_engine
             // 0x17 / 0x1E: src1 = ACCUM INT32, 4 int32 / 16-byte row, raw
             // -> real (scales/bias applied later in F_G2_COMPUTE). Streamed:
             // capture chunk ld_cap_q; the comb block already issued read_idx_q.
+            // int32 -> fp32 rounds to nearest-even (sfu_fp32_round), like the
+            // golden astype(float32); real_to_fp32_bits alone truncates.
             base_idx = integer'(ld_cap_q) * 4;
 `ifndef SFU_SYNTH_NO_DPI
             for (int lane = 0; lane < 4; lane++) begin
               if ((base_idx + lane) < integer'(n_elems_q))
                 row_data_q[base_idx + lane] <=
-                    real_to_fp32_bits(real'(get_i32(sram_b_rdata, lane)));
+                    real_to_fp32_bits(sfu_fp32_round(real'(get_i32(sram_b_rdata, lane))));
             end
 `endif
             if (read_idx_q < n_chunks_i32_q) begin
@@ -1423,10 +1421,11 @@ module sfu_engine
         // behind the longer int32 load. Reached only AFTER src2 (per-col scales/bias)
         // is already registered -- the src2-before-src1 reorder in F_G2_S1_REQ -- so
         // compute can consume row_data_q as the int32 stream lands. Three pointers:
-        //   * ld_cap_q / dq_vis_q : int32 load capture (port B, 4 elem/cyc). The
-        //                           int32->fp32 convert is the SAME DPI-guarded
-        //                           capture as F_G2_S1_LATCH (compiled OUT of the
-        //                           synth netlist, so this track is fmax-neutral).
+        //   * ld_cap_q / dq_vis_q : int32 load capture (port B, 4 elem/cyc)
+        //                           through the four i32_to_fp32 lanes
+        //                           (synth_lat_i2f), which are part of the synth
+        //                           netlist: sram_b_rdata -> i32_to_fp32 ->
+        //                           row_data_q is a real register-to-register path.
         //   * iter_idx_q          : 8-wide dequant compute -> out_h_q, trailing the
         //                           load: chunk iter needs row_data_q[iter..iter+7]
         //                           captured (iter+8 <= dq_vis_q*4), or the load
@@ -1470,16 +1469,28 @@ module sfu_engine
             end
           end else begin
             // LOAD track: capture int32 chunk ld_cap_q (4 elems) -> row_data_q as
-            // fp32 (identical to the F_G2_S1_LATCH int32 capture; DPI-guarded).
+            // fp32, round-to-nearest-even. Mode 1 converts through the
+            // i32_to_fp32 lanes; that assignment must NOT be SFU_SYNTH_NO_DPI-
+            // guarded: it is the only ACCUM capture of the synthesized DEQUANT.
+            // The mode-0 branch is the F_G2_S1_LATCH capture and is unreachable
+            // (mode 0 never enters this state). Keep it all the same. Observed
+            // on Verilator 5.037: with no real_to_fp32_bits() call left in this
+            // state, the mode-0 (DPI reference) build returns +-0 for every
+            // FP16 output; building with -fno-reorder cures it. The cause has
+            // not been established (see docs/project_status.md, open items).
             if (dq_load_q) begin
               cap_base = integer'(ld_cap_q) * 4;
-`ifndef SFU_SYNTH_NO_DPI
               for (int lane = 0; lane < 4; lane++) begin
-                if ((cap_base + lane) < integer'(n_elems_q))
-                  row_data_q[cap_base + lane] <=
-                      real_to_fp32_bits(real'(get_i32(sram_b_rdata, lane)));
-              end
+                if ((cap_base + lane) < integer'(n_elems_q)) begin
+                  if (SFU_SYNTH_MODE == 1)
+                    row_data_q[cap_base + lane] <= synth_lat_i2f[lane];
+`ifndef SFU_SYNTH_NO_DPI
+                  else
+                    row_data_q[cap_base + lane] <=
+                        real_to_fp32_bits(sfu_fp32_round(real'(get_i32(sram_b_rdata, lane))));
 `endif
+                end
+              end
               dq_vis_q <= dq_vis_q + 13'd1;          // chunk ld_cap_q visible next cycle
               if (read_idx_q < n_chunks_i32_q) begin
                 ld_cap_q   <= read_idx_q;
@@ -2037,14 +2048,19 @@ module sfu_engine
                      g2_s2_addr_w[15:0] : g2_lnp_addr_w[15:0];
       end
 
-      // Streamed src2: same as src1 LATCH (no MAX_ABS here).
+      // Streamed src2: same as src1 LATCH (no MAX_ABS here). The enable uses
+      // the bound the F_G2_S2_LATCH FSM arm uses for the opcode: LN / 0x1E
+      // load 2N FP16 (ln_param_rows_q chunks); VADD and 0x17 load N FP16
+      // (g2_rows_q chunks). Bounding 0x17 by ln_param_rows_q issued one
+      // unused read one chunk past its per-column scale table.
       F_G2_S2_LATCH: begin
         sram_b_buf = src2_buf_q;
         sram_b_row = (opcode_q == OP_VADD_FP32) ?
                      g2_s2_addr_w[15:0] : g2_lnp_addr_w[15:0];
-        sram_b_en  = (opcode_q == OP_VADD_FP32) ?
-                     (read_idx_q < {2'h0, g2_rows_q[10:0]}) :
-                     (read_idx_q < {1'b0, ln_param_rows_q[11:0]});
+        sram_b_en  = ((opcode_q == OP_LAYERNORM_FP32) ||
+                      (opcode_q == OP_DEQUANT_ACCUM_FP32_SCALED)) ?
+                     (read_idx_q < {1'b0, ln_param_rows_q[11:0]}) :
+                     (read_idx_q < {2'h0, g2_rows_q[10:0]});
       end
 
       F_G2_WRITE: begin

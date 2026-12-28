@@ -14,7 +14,7 @@ plus SRAM pre-load images and the regions / scale registers to compare after
 the run.  `test_sfu --vectors FILE` executes the program words verbatim, so
 the bench computes nothing itself.
 
-File format (all little-endian), version 1:
+File format (all little-endian), version 2:
 
     "SFUVEC01"  u32 version  u32 n_cases
     n_cases x {
@@ -27,22 +27,49 @@ File format (all little-endian), version 1:
                               mode 1: u32 pattern16 (repeated) }
       u32 n_chk    n_chk  x { u32 kind  u32 buf|sreg  u32 byte_off  u32 nbytes
                               u32 cols  u32 policy_band  u32 ceiling
-                              nbytes expected bytes }
+                              nbytes expected bytes
+                              kind 5 only: nbytes mask-image bytes }
     }
 
 Check kinds: 1 = FP16 tile, 2 = INT8 tile, 3 = raw guard bytes, 4 = scale
-register.  `policy_band` is the frozen per-op FP16-ULP band (0 for every op
-except GELU = 3).  `ceiling` is what the bench asserts: 0 means bit-exact
-(signed zero and non-finite encodings included), which is what every op
-except GELU and masked softmax gets.  For those two the bench prints the full
-ULP histogram per class and the count over the policy band, and fails above
-the ceiling; a ceiling above the policy band is a characterization result
-(see CEILING), never a silent widening.
+register, 5 = masked-softmax FP16 tile.  `policy_band` is the frozen per-op
+FP16-ULP band (0 for every op except GELU = 3).  `ceiling` is what the bench
+asserts: 0 means bit-exact (signed zero and non-finite encodings included),
+which is what every op except GELU and masked softmax gets.  For GELU the
+bench prints the full ULP histogram per class and fails above the ceiling,
+which equals the policy band.
 
-Classes listed in KNOWN_DIVERGENT reproduce, one root cause each, a place
-where unmodified RTL differs from the golden model.  They are asserted like
-everything else, so the gate is red on them until the RTL (or the contract)
-changes; `--without-known-divergent` generates the file without them.
+Masked softmax (kind 5) has no asserted numeric tolerance in this file.  The
+frozen 0-ULP policy was established on one fixture; on other data the golden
+model (NumPy pairwise sum, np.exp) and the RTL (sequential sum, its own exp)
+differ by 1 FP16 ULP on a few elements in 10^5.  What to do about that is a
+bench option, not something this file decides (`test_sfu --vectors FILE
+--softmax-mode report|ceiling=N`, Makefile SFU_VECTORS_SOFTMAX_MODE): `report`
+prints the ULP distances and never fails on them, `ceiling=N` fails above N.
+Independent of that option the bench compares bit-exactly, always:
+  * every masked position.  They are taken from the oracle, not from a mask
+    formula: the record carries a second golden image, the output of the same
+    CONFIG_TILE / CONFIG_ATTN context for a tile of all-equal keys, which is
+    1/(visible keys) at a visible position and exactly +0 at a masked one.
+    Where that image is 0x0000 the DUT has to hold 0x0000.
+  * every element of a tile whose header field `ceiling` is 1 (it is an
+    `exact` flag for kind 5, not a ULP count).  The flag is set for the
+    'const' class only: all visible keys equal, so the result is exact by
+    construction, and finish() refuses the flag unless the expected tile is
+    bit-identical to the mask image.  These tiles are what asserts the mask
+    geometry at the visible positions.
+  * non-finite encodings and the sign of zero (they have no ULP distance), the
+    guard rows around the destination, and the row count: the destination is
+    pre-filled with a NaN pattern, so an element the DUT did not write can
+    never pass as a numeric difference.
+
+Every class is generated and compared on every run; there is no opt-out (the
+numeric elements of masked softmax follow the bench option above).  Six
+classes pin the five RTL / golden divergences that this gate found and that
+have been fixed since:
+dequant/i32_inexact and dequant_scaled/i32_inexact (one root cause),
+dequant_scaled/neg_zero_act, quant/nonfinite_scale, quant/nan_in and
+quant/huge_product (see the comments at their definitions).
 """
 import argparse
 import hashlib
@@ -71,8 +98,8 @@ from taccel.isa.opcodes import (  # noqa: E402
 )
 
 MAGIC = b'SFUVEC01'
-VERSION = 1
-CHK_FP16, CHK_I8, CHK_RAW, CHK_SREG = 1, 2, 3, 4
+VERSION = 2
+CHK_FP16, CHK_I8, CHK_RAW, CHK_SREG, CHK_SMAX = 1, 2, 3, 4, 5
 BUF_BYTES = {BUF_ABUF: ABUF_SIZE, BUF_WBUF: WBUF_SIZE, BUF_ACCUM: ACCUM_SIZE}
 BUF_ROWS = {b: n // 16 for b, n in BUF_BYTES.items()}
 
@@ -94,6 +121,9 @@ assert _isa_fp32 - {int(Opcode.SOFTMAX_FP32)} == {int(o) for o in OPS.values()},
 
 NS = (16, 64, 128, 768, 1024)
 SENTINEL = 0xA55A      # pre-fill of every destination + its guard rows
+SENTINEL_NAN = 0xFE5A  # same for masked-softmax destinations: a NaN, because
+                       # 0xA55A is a finite FP16 and softmax elements can be
+                       # report-only; an unwritten element must still fail
 POISON = 0x7BFF        # FP16 65504 / INT32 0x7BFF7BFF next to every source
 GUARD_ROWS = 4
 
@@ -101,44 +131,25 @@ GUARD_ROWS = 4
 # bands"; the bands the fixture tests in test_sfu.cpp use).
 POLICY_BAND = {'gelu': 3}
 
-# Asserted ceiling per (op, class) for the two transcendental ops.  0 = the
-# class is asserted bit-exact.  Every non-zero entry is a CHARACTERIZATION
-# ceiling, not a policy band: it was set from the measured maximum over the
-# three test_sfu builds on unmodified RTL (see the bench's characterization
-# table, which always prints the count over the policy band), so that a real
-# regression still turns the gate red.  Classes not listed use DEFAULT.
+# Asserted ceiling per (op, class).  0 = the class is asserted bit-exact.
+# Classes not listed use DEFAULT.  Masked softmax is deliberately absent: its
+# numeric comparison mode is a bench option (see the module docstring), and
+# this file only says which of its elements are exact in every mode.
 CEILING = {
     # Measured maximum is 3 ULP (== the frozen band) in all three builds.
     'gelu': {'DEFAULT': 3},
-    # 'const' (all visible keys equal) is exact by construction and asserted
-    # bit-exact.  On random data the golden model (NumPy pairwise sum, np.exp)
-    # and the RTL (sequential sum, its own exp) differ by 1 FP16 ULP on a few
-    # elements in 10^5; the fixture-only 0-ULP policy does not hold there.
-    'masked_softmax': {'const': 0, 'DEFAULT': 1},
 }
 
-# Stimulus classes on which UNMODIFIED RTL is known to differ from the golden
-# model, one class per root cause.  They are generated and asserted exactly
-# like every other class (so the gate is red while the divergence exists);
-# --without-known-divergent leaves them out.  Delete an entry when it is fixed.
-KNOWN_DIVERGENT = {
-    ('dequant', 'i32_inexact'):
-        'INT32 -> FP32 truncates toward zero instead of rounding to nearest-even when '
-        '|acc| >= 2^24 is not exactly representable (sfu_engine.sv real_to_fp32_bits('
-        "real'(int32))); all three builds",
-    ('dequant_scaled', 'i32_inexact'): 'same INT32 -> FP32 truncation; all three builds',
-    ('dequant_scaled', 'neg_zero_act'):
-        'S[sreg] = -0.0 is decoded as +0.0 (fp16_to_real), so the sign of a zero result '
-        'differs; all three builds',
-    ('quant', 'nonfinite_scale'):
-        'S[sreg] = +-Inf / NaN is decoded as +-65504 (fp16_to_real) instead of giving '
-        'NaN -> 0 / Inf -> saturate; all three builds',
-    ('quant', 'nan_in'):
-        'NaN input becomes +-Inf (real_to_fp32_bits) and saturates instead of -> 0; '
-        'DPI build (SFU_SYNTH_MODE=0) only',
-    ('quant', 'huge_product'):
-        '|x * scale| >= 2^31 wraps in sfu_round_half_even_fp32_scalar (long long -> int) '
-        'and saturates with the wrong sign; DPI build only',
+# Classes that get their own cases on top of DEQ_CLASSES / DEQS_CLASSES; they
+# are not part of the per-column 'mix' blocks.  Ordinary asserted classes, each
+# pinning a divergence this gate found (all three builds; fixed in the RTL):
+#   i32_inexact   INT32 -> FP32 has to round to nearest-even when |acc| >= 2^24
+#                 is not exactly representable (it used to truncate).
+#   neg_zero_act  S[sreg] = -0.0 has to stay -0.0 (it used to be decoded as
+#                 +0.0), which decides the sign of a zero result.
+DEQ_EXTRA_CLASSES = {
+    'dequant': ('i32_inexact',),
+    'dequant_scaled': ('i32_inexact', 'neg_zero_act'),
 }
 
 
@@ -296,16 +307,18 @@ class Case:
         self.preload(buf, reg.off * 16, data)
         self.fill(buf, (reg.off + reg.rows) * 16, reg.ga * 16, poison)
 
-    def dst(self, buf, reg, kind, cols, band=0, ceil=0, used_rows=None):
-        """Sentinel-fill the destination and its guards; compare all of it."""
+    def dst(self, buf, reg, kind, cols, band=0, ceil=0, used_rows=None,
+            sentinel=SENTINEL, extra=b''):
+        """Sentinel-fill the destination and its guards; compare all of it.
+        `extra` is the mask image of a CHK_SMAX tile (see the docstring)."""
         used = reg.rows if used_rows is None else used_rows
-        self.fill(buf, (reg.off - reg.gb) * 16, (reg.gb + reg.rows + reg.ga) * 16, SENTINEL)
+        self.fill(buf, (reg.off - reg.gb) * 16, (reg.gb + reg.rows + reg.ga) * 16, sentinel)
         if reg.gb:
-            self.chk.append((CHK_RAW, buf, (reg.off - reg.gb) * 16, reg.gb * 16, 0, 0, 0))
-        self.chk.append((kind, buf, reg.off * 16, used * 16, cols, band, ceil))
+            self.chk.append((CHK_RAW, buf, (reg.off - reg.gb) * 16, reg.gb * 16, 0, 0, 0, b''))
+        self.chk.append((kind, buf, reg.off * 16, used * 16, cols, band, ceil, extra))
         tail = reg.rows - used + reg.ga
         if tail:
-            self.chk.append((CHK_RAW, buf, (reg.off + used) * 16, tail * 16, 0, 0, 0))
+            self.chk.append((CHK_RAW, buf, (reg.off + used) * 16, tail * 16, 0, 0, 0, b''))
 
     def emit(self, insn):
         self.prog.append(insn)
@@ -345,10 +358,18 @@ class Case:
         regs = self.st.scale_regs.astype('<f2').tobytes()
         nchk = len(self.chk) + 16
         parts.append(struct.pack('<I', nchk))
-        for kind, buf, off, nbytes, cols, band, ceil in self.chk:
+        for kind, buf, off, nbytes, cols, band, ceil, extra in self.chk:
             exp = bytes(mem[buf][off:off + nbytes])
             assert len(exp) == nbytes
-            parts += [struct.pack('<7I', kind, buf, off, nbytes, cols, band, ceil), exp]
+            assert len(extra) == (nbytes if kind == CHK_SMAX else 0)
+            if kind == CHK_SMAX:
+                e, m = np.frombuffer(exp, '<u2'), np.frombuffer(extra, '<u2')
+                # The image has to describe this tile: at least one visible key
+                # per tile, +0 expected wherever it says "masked", and a tile
+                # flagged exact has to be the image itself.
+                if not m.any() or (e[m == 0] != 0).any() or (ceil and exp != extra):
+                    raise RuntimeError(f'{self.label}: mask image does not fit the expected tile')
+            parts += [struct.pack('<7I', kind, buf, off, nbytes, cols, band, ceil), exp, extra]
         for i in range(16):         # every scale register, written or not
             parts += [struct.pack('<7I', CHK_SREG, i, 0, 2, 0, 0, 0), regs[2 * i:2 * i + 2]]
         rec = b''.join(parts)
@@ -475,11 +496,34 @@ def op_gelu(M, N, mx, x, cls):
     return [(BUF_ABUF, M * N // 8)] * 2, fn
 
 
+def softmax_mask_image(M, N, mx, qrb, kv, mode):
+    """Golden output of this CONFIG_TILE / CONFIG_ATTN context for a tile of
+    all-equal keys (all +0): 1/(visible keys) where a key is visible, exactly
+    +0 where it is masked.  Its zeros are the masked positions, taken from the
+    frozen model's own dispatch instead of a second copy of the mask rule."""
+    rows = M * N // 8
+    st = MachineState()
+    sim = Simulator(st)
+    st.abuf[:2 * rows * 16] = bytes(2 * rows * 16)
+    with np.errstate(all='ignore'):
+        for insn in (ConfigTileInsn(M=(M + 15) // 16 - 1, N=N // 16 - 1, K=0,
+                                    m_exact=M if mx else 0),
+                     ConfigAttnInsn(query_row_base=qrb, valid_kv_len=kv, mode=mode),
+                     MaskedSoftmaxFp32Insn(src1_buf=BUF_ABUF, src1_off=0, src2_buf=BUF_ABUF,
+                                           src2_off=0, dst_buf=BUF_ABUF, dst_off=rows,
+                                           sreg=0, flags=1)):
+            sim._execute(insn)
+    return bytes(st.abuf[rows * 16:2 * rows * 16])
+
+
 def op_softmax(M, N, mx, x, qrb, kv, mode, cls):
     def fn(case, R):
         s1, d = R
         case.src(BUF_ABUF, s1, u16le(x))
-        case.dst(BUF_ABUF, d, CHK_FP16, N, 0, ceiling('masked_softmax', cls))
+        # Last header field of a CHK_SMAX check: 1 = exact by construction.
+        case.dst(BUF_ABUF, d, CHK_SMAX, N, 0, 1 if cls == 'const' else 0,
+                 sentinel=SENTINEL_NAN,
+                 extra=softmax_mask_image(M, N, mx, qrb, kv, mode))
         case.tile(M, N, mx)
         case.emit(ConfigAttnInsn(query_row_base=qrb, valid_kv_len=kv, mode=mode))
         case.emit(MaskedSoftmaxFp32Insn(src1_buf=BUF_ABUF, src1_off=s1.off, src2_buf=BUF_ABUF,
@@ -737,7 +781,12 @@ QUANT_CLASSES = {
                   ('raw_lt32k', 'tie', 'zero_sub', 'near', 'rand')),
     # Non-finite contract (golden: NaN -> 0, +-Inf saturate): Inf inputs.
     'inf_in': (f16([1.0, 37.0, -2.0, 0.0]), ('inf', 'rand', 'raw', 'inf', 'zero_sub')),
-    # --- one class per KNOWN_DIVERGENT root cause ---
+    # --- one class per divergence this gate found (fixed; kept asserted) ---
+    # nan_in: a NaN input gives 0 (the DPI build used to load it as +-Inf and
+    # saturate).  huge_product: |x * scale| >= 2^31 saturates with the sign of
+    # the product (the DPI build's rounding helper used to wrap).
+    # nonfinite_scale: S[sreg] = +-Inf / NaN gives Inf -> saturate, NaN -> 0
+    # (all builds used to decode exponent 31 as +-65504).
     'nan_in': (f16([1.0, 37.0, -2.0, 0.0]), ('nan', 'rand', 'nan', 'zero_sub')),
     'huge_product': (np.array([0x7BFF, 0xFBFF], np.uint16), ('raw_ge32800', 'raw_lt32k')),
     'nonfinite_scale': (np.array([0x7C00, 0xFC00, 0x7E00], np.uint16),
@@ -879,8 +928,9 @@ def sm_tile(cls, r, M, N, qrb, kv):
     shape = (M, N)
     if cls == 'const':
         # Every visible key equal -> the result is exactly 1/(visible count)
-        # on any correct implementation, so the mask geometry is asserted
-        # bit-exactly.  Masked keys hold large finite values that must be ignored.
+        # on any correct implementation, so these tiles are asserted bit-exactly
+        # in every --softmax-mode and pin the mask geometry at the visible
+        # positions.  Masked keys hold large finite values that must be ignored.
         c = r.pick(np.array([0x0000, 0x8000, 0x3E00, 0xC740, 0x7BFF, 0xFBFF, 0x0001], np.uint16), (M, 1))
         return np.where(vis, c, r.pick(np.array([0x7BFF, 0x7BFF, 0x7000, 0xFBFF, 0x4900], np.uint16), shape))
     if cls == 'u8':
@@ -1130,8 +1180,7 @@ def plan():
 
     for name, mk, classes in (('dequant', mk_dequant, DEQ_CLASSES),
                               ('dequant_scaled', mk_dequant_scaled, DEQS_CLASSES)):
-        extra = [c for (o, c) in KNOWN_DIVERGENT if o == name]
-        for cls in tuple(classes) + tuple(extra):
+        for cls in tuple(classes) + DEQ_EXTRA_CLASSES[name]:
             for M, N, mx in SMALL:
                 for seed in range(3):
                     add((mk, cls, M, N, mx, seed))
@@ -1173,7 +1222,7 @@ def plan():
         count = reps(M, N, len(masks), 9, 4)
         for j in range(count):
             mask = masks[j % len(masks)]
-            # 'const' (bit-exact mask geometry) on every third context, the
+            # 'const' (bit-exact in every mode) on every third context, the
             # other classes rotating through the rest.
             cls = 'const' if j % 3 == 0 else SM_CLASSES[1 + (i + j) % (len(SM_CLASSES) - 1)]
             add((mk_softmax, cls, M, N, mx, j, mask))
@@ -1200,15 +1249,13 @@ def main():
     parser.add_argument('--ops', help='comma-separated op filter (debug only: the bench '
                                       'rejects a file that does not cover all eight ops)')
     parser.add_argument('--list', action='store_true', help='print one line per case')
-    parser.add_argument('--without-known-divergent', action='store_true',
-                        help='leave out the KNOWN_DIVERGENT reproducer classes')
     args = parser.parse_args()
     only = set(args.ops.split(',')) if args.ops else None
 
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256()
-    counts, total, labels, skipped = {}, 0, set(), 0
+    counts, total, labels = {}, 0, set()
     tmp = out.with_suffix(out.suffix + '.tmp')
     with tmp.open('wb') as f:
         header = MAGIC + struct.pack('<II', VERSION, 0)
@@ -1217,9 +1264,6 @@ def main():
             mk, args_ = spec[0], spec[1:]
             case = mk(*args_)
             if only and case.op not in only:
-                continue
-            if args.without_known_divergent and (case.op, case.cls) in KNOWN_DIVERGENT:
-                skipped += 1
                 continue
             if case.label in labels:
                 raise RuntimeError(f'duplicate case label {case.label}')
@@ -1237,8 +1281,6 @@ def main():
         f.write(struct.pack('<I', total))
     tmp.replace(out)
     print(json.dumps({'cases': total, 'per_op': counts, 'bytes': out.stat().st_size,
-                      'known_divergent_classes': sorted(f'{o}/{c}' for o, c in KNOWN_DIVERGENT),
-                      'known_divergent_cases_left_out': skipped,
                       'numpy': np.__version__, 'records_sha256': digest.hexdigest(),
                       'out': str(out)}, sort_keys=True))
 

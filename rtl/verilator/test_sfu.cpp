@@ -665,17 +665,24 @@ static void test_bug1_full_chain_diagnostic() {
 // Comparison policy (stored per check in the file, printed in the summary):
 //   ceiling == 0  raw bit equality (signed zero and NaN/Inf encodings too).
 //                 Every op except the two transcendental ones is always here.
-//   ceiling  > 0  GELU / masked-softmax characterization class: the full
-//                 FP16-ULP histogram is printed together with the count over
-//                 the frozen policy band, and the case fails above the
-//                 ceiling.  Non-finite encodings and signed zeros must still
-//                 match exactly.
+//   ceiling  > 0  GELU: the full FP16-ULP histogram is printed together with
+//                 the count over the frozen policy band, and the case fails
+//                 above the ceiling.  Non-finite encodings and signed zeros
+//                 must still match exactly.
+//   masked softmax (its own check kind): the file carries no numeric
+//                 tolerance.  --softmax-mode report (default) prints the ULP
+//                 distances of the visible-key elements and never fails on
+//                 them; --softmax-mode ceiling=N fails above N ULP.  In both
+//                 modes masked positions (0x0000 in the golden mask image of
+//                 the record), tiles the generator flags exact by
+//                 construction, non-finite encodings, signed zeros and the
+//                 guard rows are compared bit-exactly.
 // A malformed, truncated or empty file, a file that does not cover all eight
 // opcodes, a timeout, a fault and any mismatch all exit non-zero.
 // ---------------------------------------------------------------------------
 namespace sfuvec {
 
-constexpr uint32_t CHK_FP16 = 1, CHK_I8 = 2, CHK_RAW = 3, CHK_SREG = 4;
+constexpr uint32_t CHK_FP16 = 1, CHK_I8 = 2, CHK_RAW = 3, CHK_SREG = 4, CHK_SMAX = 5;
 constexpr size_t BUF_BYTES[3] = {128 * 1024, 256 * 1024, 64 * 1024};
 static const char* const BUF_NAME[3] = {"ABUF", "WBUF", "ACCUM"};
 // The opcodes that must each be exercised by at least one case.
@@ -688,7 +695,9 @@ struct Preload {
 
 struct Check {
     uint32_t kind = 0, buf = 0, off = 0, cols = 0, band = 0, ceiling = 0;
+    bool exact = false;                // CHK_SMAX: tile is exact by construction
     std::vector<uint8_t> exp;
+    std::vector<uint8_t> mask;         // CHK_SMAX: golden all-equal-keys image
 };
 
 struct Case {
@@ -753,7 +762,7 @@ static std::vector<Case> parse(const std::vector<uint8_t>& data) {
     require(std::memcmp(data.data(), magic, 8) == 0, "bad magic (want SFUVEC01)");
     Reader r(data);
     r.pos = 8;
-    require(r.u32() == 1, "unsupported format version");
+    require(r.u32() == 2, "unsupported format version");
     const uint32_t n_cases = r.u32();
     require(n_cases > 0, "file declares zero cases");
     require(n_cases <= 1000000, "implausible case count");
@@ -817,7 +826,7 @@ static std::vector<Case> parse(const std::vector<uint8_t>& data) {
             k.cols = r.u32();
             k.band = r.u32();
             k.ceiling = r.u32();
-            require(k.kind >= CHK_FP16 && k.kind <= CHK_SREG, "unknown check kind");
+            require(k.kind >= CHK_FP16 && k.kind <= CHK_SMAX, "unknown check kind");
             if (k.kind == CHK_SREG) {
                 require(k.buf < 16 && nbytes == 2, "bad scale-register check");
             } else {
@@ -826,12 +835,20 @@ static std::vector<Case> parse(const std::vector<uint8_t>& data) {
             if (k.kind == CHK_FP16) {
                 require(nbytes % 2 == 0 && k.cols >= 1, "bad FP16 check geometry");
                 require(k.band <= 0x7FFF && k.ceiling <= 0x7FFF, "bad FP16 band");
+            } else if (k.kind == CHK_SMAX) {
+                // The last header field is an `exact` flag here, not a ULP
+                // count: this file format cannot give softmax a tolerance.
+                require(nbytes % 2 == 0 && k.cols >= 1, "bad FP16 check geometry");
+                require(k.band == 0 && k.ceiling <= 1, "bad masked-softmax check");
+                k.exact = (k.ceiling == 1);
+                k.ceiling = 0;
             } else {
                 require(k.band == 0 && k.ceiling == 0, "band on a non-FP16 check");
             }
             if (k.kind == CHK_I8) require(k.cols >= 1, "bad INT8 check geometry");
             if (k.kind != CHK_RAW) has_value_check = true;
             k.exp = r.bytes(nbytes);
+            if (k.kind == CHK_SMAX) k.mask = r.bytes(nbytes);
             c.chk.push_back(std::move(k));
         }
         require(has_value_check, "case has no value check");
@@ -852,6 +869,7 @@ struct Dist {
     uint64_t elems = 0, mismatched = 0, over_band = 0, over_ceiling = 0;
     uint64_t signed_zero = 0, nonfinite = 0;
     uint32_t band = 0, ceiling = 0, cases = 0;
+    bool report_only = false;          // holds --softmax-mode report elements
     std::map<int, uint64_t> hist;      // ULP distance -> element count
     int max_ulp = 0;
     std::string max_where;
@@ -866,7 +884,20 @@ struct ClassTotals {
     int lines = 0;                     // mismatch lines printed for this class
 };
 
+// Masked-softmax tiles (CHK_SMAX) over the whole run.  "numeric" elements
+// are the visible-key elements of tiles that are not exact by construction;
+// only those follow --softmax-mode.
+struct SoftmaxTotals {
+    uint64_t tiles = 0, exact_tiles = 0, numeric = 0, exact = 0, masked = 0;
+    uint64_t no_ulp = 0, failing = 0;  // no_ulp: non-finite / signed-zero differences
+    std::map<int, uint64_t> hist;      // numeric elements: ULP distance -> count
+};
+
 struct Run {
+    // --softmax-mode: report (never fail on a numeric distance) or ceiling=N.
+    bool sm_report = true;
+    uint32_t sm_ceiling = 0;
+    SoftmaxTotals sm;
     std::map<std::string, OpTotals> per_op;
     std::map<std::pair<std::string, std::string>, ClassTotals> per_class;
     std::map<std::string, std::map<std::pair<uint32_t, uint32_t>, uint32_t>> shapes;
@@ -880,6 +911,23 @@ struct Run {
     int max_lines_per_class = 16;
     uint64_t suppressed = 0;
 };
+
+static void print_ulp_counts(const std::map<int, uint64_t>& hist) {
+    // Exact counts up to 8 ULP, power-of-two buckets above.
+    std::map<int, uint64_t> wide;
+    for (const auto& kv : hist) {
+        if (kv.first <= 8) {
+            std::printf(" %d:%llu", kv.first, static_cast<unsigned long long>(kv.second));
+        } else {
+            int lo = 8;
+            while (lo * 2 < kv.first) lo *= 2;
+            wide[lo] += kv.second;
+        }
+    }
+    for (const auto& kv : wide)
+        std::printf(" %d-%d:%llu", kv.first + 1, kv.first * 2,
+                    static_cast<unsigned long long>(kv.second));
+}
 
 static bool may_print(Run& run, const Case& c, int printed_for_check) {
     ClassTotals& ct = run.per_class[{c.op, c.cls}];
@@ -931,23 +979,41 @@ static uint64_t run_check(Run& run, const Case& c, const Check& k, SimHarness& s
         }
         return bad;
     }
-    // FP16 tile.
+    // FP16 tile.  In a masked-softmax tile an element is "numeric" (follows
+    // --softmax-mode) unless the tile is exact by construction or the golden
+    // mask image says the position is masked; everything else in this loop
+    // is the same for both kinds.
+    const bool smax = (k.kind == CHK_SMAX);
     const bool characterize = (c.op == "gelu" || c.op == "masked_softmax");
     Dist* dist = nullptr;
     if (characterize) {
         dist = &run.dist[{c.op, c.cls}];
         dist->band = k.band;
-        dist->ceiling = std::max(dist->ceiling, k.ceiling);
+        if (smax && !k.exact && run.sm_report)
+            dist->report_only = true;
+        else
+            dist->ceiling = std::max(dist->ceiling,
+                                     (smax && !k.exact) ? run.sm_ceiling : k.ceiling);
         ++dist->cases;
     }
     const size_t n = k.exp.size() / 2;
     tot.fp16 += n;
+    uint64_t t_numeric = 0, t_masked = 0, t_no_ulp = 0;   // this tile (CHK_SMAX)
+    std::map<int, uint64_t> t_hist;
     for (size_t i = 0; i < n; ++i) {
         const uint16_t e = uint16_t(k.exp[2 * i]) | (uint16_t(k.exp[2 * i + 1]) << 8);
         const uint16_t g = uint16_t(got[2 * i]) | (uint16_t(got[2 * i + 1]) << 8);
+        const bool masked = smax && (k.mask[2 * i] | k.mask[2 * i + 1]) == 0;
+        const bool numeric = smax && !k.exact && !masked;
+        // What this element is held to.
+        const bool report_only = numeric && run.sm_report;
+        const uint32_t ceiling = numeric ? run.sm_ceiling : k.ceiling;
+        if (masked) ++t_masked;
+        if (numeric) ++t_numeric;
         if (dist) ++dist->elems;
         if (e == g) {
             if (dist) ++dist->hist[0];
+            if (numeric) ++t_hist[0];
             continue;
         }
         const bool special = ((e & 0x7C00) == 0x7C00) || ((g & 0x7C00) == 0x7C00);
@@ -958,13 +1024,18 @@ static uint64_t run_check(Run& run, const Case& c, const Check& k, SimHarness& s
         const char* why;
         if (special) {
             fail = true;
-            why = "non-finite encoding differs";
+            why = masked ? "masked position is not +0" : "non-finite encoding differs";
         } else if (zero_sign) {
             fail = true;
-            why = "signed zero differs";
+            why = masked ? "masked position is not +0" : "signed zero differs";
         } else {
-            fail = uint32_t(ulp) > k.ceiling;
-            why = k.ceiling == 0 ? "not bit-exact" : "over the asserted ceiling";
+            fail = !report_only && uint32_t(ulp) > ceiling;
+            why = masked ? "masked position is not +0"
+                  : ceiling == 0 ? "not bit-exact" : "over the asserted ceiling";
+        }
+        if (numeric) {
+            if (special || zero_sign) ++t_no_ulp;
+            else ++t_hist[ulp];
         }
         if (dist) {
             ++dist->mismatched;
@@ -975,7 +1046,7 @@ static uint64_t run_check(Run& run, const Case& c, const Check& k, SimHarness& s
             } else {
                 ++dist->hist[ulp];
                 if (uint32_t(ulp) > k.band) ++dist->over_band;
-                if (uint32_t(ulp) > k.ceiling) ++dist->over_ceiling;
+                if (!report_only && uint32_t(ulp) > ceiling) ++dist->over_ceiling;
                 if (ulp > dist->max_ulp) {
                     char where[256];
                     std::snprintf(where, sizeof where,
@@ -994,7 +1065,28 @@ static uint64_t run_check(Run& run, const Case& c, const Check& k, SimHarness& s
                     "expected=0x%04x actual=0x%04x |ulp|=%d (%s; policy band %u, "
                     "asserted <= %u)\n",
                     c.label.c_str(), BUF_NAME[k.buf], k.off, i, i / k.cols, i % k.cols,
-                    e, g, special ? -1 : ulp, why, k.band, k.ceiling);
+                    e, g, special ? -1 : ulp, why, k.band, ceiling);
+    }
+    if (smax) {
+        // One line per masked-softmax tile, in both modes.
+        SoftmaxTotals& sm = run.sm;
+        ++sm.tiles;
+        if (k.exact) ++sm.exact_tiles;
+        sm.numeric += t_numeric;
+        sm.exact += n - t_numeric;
+        sm.masked += t_masked;
+        sm.no_ulp += t_no_ulp;
+        sm.failing += bad;
+        for (const auto& kv : t_hist) sm.hist[kv.first] += kv.second;
+        std::printf("SOFTMAX %s: %s+0x%x numeric_elems=%llu ulp:count", c.label.c_str(),
+                    BUF_NAME[k.buf], k.off, static_cast<unsigned long long>(t_numeric));
+        print_ulp_counts(t_hist);
+        std::printf(" no_ulp=%llu | bit_exact_elems=%llu (masked=%llu%s) | failing=%llu\n",
+                    static_cast<unsigned long long>(t_no_ulp),
+                    static_cast<unsigned long long>(n - t_numeric),
+                    static_cast<unsigned long long>(t_masked),
+                    k.exact ? ", tile exact by construction" : "",
+                    static_cast<unsigned long long>(bad));
     }
     return bad;
 }
@@ -1059,25 +1151,35 @@ static bool run_case(Run& run, const Case& c) {
 }
 
 static void print_hist(const Dist& d) {
-    // Exact counts up to 8 ULP, power-of-two buckets above.
-    std::map<int, uint64_t> wide;
     std::printf("      ulp:count ");
-    for (const auto& kv : d.hist) {
-        if (kv.first <= 8) {
-            std::printf(" %d:%llu", kv.first, static_cast<unsigned long long>(kv.second));
-        } else {
-            int lo = 8;
-            while (lo * 2 < kv.first) lo *= 2;
-            wide[lo] += kv.second;
-        }
-    }
-    for (const auto& kv : wide)
-        std::printf(" %d-%d:%llu", kv.first + 1, kv.first * 2,
-                    static_cast<unsigned long long>(kv.second));
+    print_ulp_counts(d.hist);
     std::printf("\n");
 }
 
-static int main_vectors(const char* binary, const std::string& path, int max_lines) {
+// --softmax-mode value: "report" or "ceiling=N" (N = FP16 ULPs, 0..65535).
+static bool parse_softmax_mode(const std::string& text, bool& report, uint32_t& ceiling) {
+    if (text == "report") {
+        report = true;
+        ceiling = 0;
+        return true;
+    }
+    const std::string key = "ceiling=";
+    if (text.compare(0, key.size(), key) != 0) return false;
+    const std::string digits = text.substr(key.size());
+    if (digits.empty() || digits.size() > 5) return false;
+    uint32_t value = 0;
+    for (char ch : digits) {
+        if (ch < '0' || ch > '9') return false;
+        value = value * 10 + uint32_t(ch - '0');
+    }
+    if (value > 65535) return false;
+    report = false;
+    ceiling = value;
+    return true;
+}
+
+static int main_vectors(const char* binary, const std::string& path, int max_lines,
+                        const std::string& softmax_mode) {
     std::ifstream stream(path, std::ios::binary);
     if (!stream) {
         std::printf("FAIL: sfu vectors: could not open %s\n", path.c_str());
@@ -1094,6 +1196,11 @@ static int main_vectors(const char* binary, const std::string& path, int max_lin
     }
 
     Run run;
+    if (!parse_softmax_mode(softmax_mode, run.sm_report, run.sm_ceiling)) {
+        std::printf("FAIL: sfu vectors: --softmax-mode wants report or ceiling=N "
+                    "(N = 0..65535 FP16 ULP), got '%s'\n", softmax_mode.c_str());
+        return 1;
+    }
     if (max_lines > 0) run.max_lines_per_check = run.max_lines_per_class = max_lines;
     uint64_t passed = 0;
     for (const auto& c : cases) passed += run_case(run, c) ? 1 : 0;
@@ -1131,12 +1238,18 @@ static int main_vectors(const char* binary, const std::string& path, int max_lin
                 "   per-op band, 'asserted' is what fails this gate)\n");
     for (const auto& kv : run.dist) {
         const Dist& d = kv.second;
-        std::printf("  %s/%s: cases=%u elems=%llu policy<=%u asserted<=%u%s | "
+        char asserted[96];
+        if (d.report_only)
+            std::snprintf(asserted, sizeof asserted,
+                          "asserted: masked positions only (--softmax-mode report)");
+        else
+            std::snprintf(asserted, sizeof asserted, "asserted<=%u%s", d.ceiling,
+                          d.ceiling > d.band ? " (ceiling above policy)" : "");
+        std::printf("  %s/%s: cases=%u elems=%llu policy<=%u %s | "
                     "differing=%llu over_policy=%llu over_asserted=%llu max=%d ULP | "
                     "signed_zero_diff=%llu nonfinite_diff=%llu\n",
                     kv.first.first.c_str(), kv.first.second.c_str(), d.cases,
-                    static_cast<unsigned long long>(d.elems), d.band, d.ceiling,
-                    d.ceiling > d.band ? " (CHARACTERIZATION ceiling above policy)" : "",
+                    static_cast<unsigned long long>(d.elems), d.band, asserted,
                     static_cast<unsigned long long>(d.mismatched),
                     static_cast<unsigned long long>(d.over_band),
                     static_cast<unsigned long long>(d.over_ceiling), d.max_ulp,
@@ -1145,6 +1258,28 @@ static int main_vectors(const char* binary, const std::string& path, int max_lin
         print_hist(d);
         if (d.max_ulp)
             std::printf("      max at %s\n", d.max_where.c_str());
+    }
+
+    // One line, in both modes: the visible-key elements at each ULP distance.
+    {
+        const SoftmaxTotals& sm = run.sm;
+        char mode[64];
+        if (run.sm_report)
+            std::snprintf(mode, sizeof mode, "report (numeric distances never fail)");
+        else
+            std::snprintf(mode, sizeof mode, "ceiling=%u (fails above %u ULP)",
+                          run.sm_ceiling, run.sm_ceiling);
+        std::printf("\nSOFTMAX SUMMARY mode=%s: tiles=%llu numeric_elems=%llu ulp:count",
+                    mode, static_cast<unsigned long long>(sm.tiles),
+                    static_cast<unsigned long long>(sm.numeric));
+        print_ulp_counts(sm.hist);
+        std::printf(" no_ulp=%llu | bit_exact_elems=%llu (masked=%llu, %llu tile(s) exact "
+                    "by construction) | failing=%llu\n",
+                    static_cast<unsigned long long>(sm.no_ulp),
+                    static_cast<unsigned long long>(sm.exact),
+                    static_cast<unsigned long long>(sm.masked),
+                    static_cast<unsigned long long>(sm.exact_tiles),
+                    static_cast<unsigned long long>(sm.failing));
     }
 
     std::printf("\n== SFU vectors: failing classes ==\n");
@@ -1270,20 +1405,31 @@ int main(int argc, char** argv) {
         std::printf("\n%d / %d LN quality vectors passed\n", tests_pass, tests_run);
         return tests_pass == tests_run ? 0 : 1;
     }
-    // --vectors FILE [--max-lines N]
+    // --vectors FILE [--softmax-mode report|ceiling=N] [--max-lines N]
     if (argc >= 2 && std::string(argv[1]) == "--vectors") {
         int max_lines = 0;
-        if (argc == 5 && std::string(argv[3]) == "--max-lines") {
-            max_lines = std::atoi(argv[4]);
-            if (max_lines <= 0) {
-                std::printf("FAIL: sfu vectors: --max-lines needs a positive count\n");
-                return 1;
+        std::string softmax_mode = "report";
+        bool usage = (argc < 3) || (argc % 2 == 0);
+        for (int i = 3; !usage && i + 1 < argc; i += 2) {
+            const std::string opt = argv[i];
+            if (opt == "--max-lines") {
+                max_lines = std::atoi(argv[i + 1]);
+                if (max_lines <= 0) {
+                    std::printf("FAIL: sfu vectors: --max-lines needs a positive count\n");
+                    return 1;
+                }
+            } else if (opt == "--softmax-mode") {
+                softmax_mode = argv[i + 1];
+            } else {
+                usage = true;
             }
-        } else if (argc != 3) {
-            std::printf("FAIL: sfu vectors: usage: --vectors FILE [--max-lines N]\n");
+        }
+        if (usage) {
+            std::printf("FAIL: sfu vectors: usage: --vectors FILE "
+                        "[--softmax-mode report|ceiling=N] [--max-lines N]\n");
             return 1;
         }
-        return sfuvec::main_vectors(argv[0], argv[2], max_lines);
+        return sfuvec::main_vectors(argv[0], argv[2], max_lines, softmax_mode);
     }
 
     test_bug1_scale_visibility_diagnostic();
