@@ -106,6 +106,18 @@ def test_logical_decoder_work_rejects_invalid_geometry(field, value):
         logical_decoder_work(**geometry)
 
 
+def test_mixed_execution_has_no_array_only_capacity_ratio():
+    from tools.benchmark_support import validate_runner_summary
+
+    summary = {"cycles": 100, "status": "halted", "busy_cycles": {"systolic": 70},
+               "vector_dispatches": 1, "vector_busy_cycles": 29}
+    validate_runner_summary(summary, require_hardware=False)
+    assert logical_decoder_work(**_decoder_geometry(), summary=summary)["capacity_ratios"] == {}
+    for bad in (None, -1, 0, 28, 71):
+        with pytest.raises(ValueError, match="vector counters"):
+            validate_runner_summary(dict(summary, vector_busy_cycles=bad), require_hardware=False)
+
+
 def test_logical_decoder_work_does_not_invent_missing_or_zero_counters():
     geometry = _decoder_geometry()
     assert logical_decoder_work(**geometry)["capacity_ratios"] == {}
@@ -432,6 +444,7 @@ REQUIRED_RTL_TESTS = {
     "test_compare_rtl_golden": 7,   # 2 prefill + multistep + logits + 2 non-zero + trained
     "test_batched_decode": 4,       # b16/b32 x zero/non-zero weights
     "test_multi_token_prefill": 2,  # 16-row chunk x zero/non-zero weights
+    "test_vector_integration": 28,   # spans, interlocks, array handoff, faults and decoders
 }
 
 
@@ -506,7 +519,7 @@ def test_required_profile_keeps_its_rtl_executing_tests():
     rtl_node_ids = _required_profile_node_ids("rtl")
     assert set(rtl_node_ids) <= set(_required_profile_node_ids())
     assert _rtl_shortfalls(rtl_node_ids, REQUIRED_RTL_TESTS) == []
-    assert len(rtl_node_ids) >= sum(REQUIRED_RTL_TESTS.values()) == 13
+    assert len(rtl_node_ids) >= sum(REQUIRED_RTL_TESTS.values()) == 41
     # Real data is part of the bound, not only the zero-weight legs.
     for leg in ("test_rtl_cosim_nonzero_weights[0.02]", "test_rtl_cosim_nonzero_weights[0.2]",
                 "test_rtl_cosim_trained_d128", "nonzero_weights"):

@@ -316,8 +316,8 @@ MUTATIONS: list[Mutation] = [
          "MATMUL retry arm forgets the systolic's own busy flag, so a MATMUL issued while the mesh "
          "is running retires without being dispatched (the documented 2026-07-17 bug)",
          SRC + "control_unit.sv",
-         "end else if (sys_busy || sfu_busy || helper_busy ||",
-         "end else if (sfu_busy || helper_busy ||",
+         "end else if (!sys_ready_now) begin",
+         "end else if (!sys_ready_now && !sys_busy) begin",
          gates=("test_systolic", "test_control"), origin="new",
          note="observable: two MATMULs without a SYNC between them -> the second is skipped "
               "(sys_dispatch stays low, PC advances); ACCUM keeps the first result. "

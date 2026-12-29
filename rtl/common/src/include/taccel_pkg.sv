@@ -144,6 +144,8 @@ package taccel_pkg;
     // Bits [58:57] = src1_buf, [56:41] = src1_off, [40:39] = src2_buf,
     //      [38:23] = src2_off, [22:21] = dst_buf,  [20:5]  = dst_off,
     //      [4:1]   = sreg,     [0]     = flags
+    // MATMUL with src2_buf=11 and sreg=15 decodes to gemv with WBUF keys.
+    logic        gemv;
     logic [1:0]  src1_buf;
     logic [15:0] src1_off;
     logic [1:0]  src2_buf;
@@ -188,11 +190,12 @@ package taccel_pkg;
     // Bits [58:49]=M, [48:39]=N, [38:29]=K  (0-based; actual = field + 1)
     // Bits [27:16]=m_exact (freeze §6 rev 2026-07-10): exact SFU row count.
     // 0 = full tiles ((M+1)*16 rows, legacy — every pre-existing bundle
-    // encodes 0 here); k>0 = SFU row loops walk exactly k rows. Consumed
-    // ONLY by sfu_engine; systolic/helper keep (M+1)*16.
+    // encodes 0 here); k>0 = SFU row loops walk exactly k rows. The vector
+    // escape requires 1. Ordinary MATMUL and helper keep (M+1)*16.
     logic [9:0]  c_tile_m;
     logic [9:0]  c_tile_n;
     logic [9:0]  c_tile_k;
+    logic        c_weight_int4; // bit 28, unsupported for vector execution
     logic [11:0] c_m_exact;
 
     // ---- ATTN-TYPE: CONFIG_ATTN ----

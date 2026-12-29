@@ -114,7 +114,7 @@ struct SystolicHiddenSnapshot {
 };
 
 inline bool systolic_debug_all_async_engines_idle(Vtaccel_top___024root* root) {
-  return (root->taccel_top__DOT__u_systolic__DOT__state == SYSTOLIC_TRACE_ST_IDLE) &&
+  return !root->taccel_top__DOT__sys_busy &&
          (root->taccel_top__DOT__u_dma__DOT__state == 0) &&
          !root->taccel_top__DOT__helper_busy &&
          !root->taccel_top__DOT__sfu_busy;
@@ -459,7 +459,7 @@ inline SystolicHiddenSnapshot capture_hidden_snapshot_record(
   snapshot.retire_valid = retire_valid;
   snapshot.retire_pc = retire_pc;
   snapshot.retire_opcode = retire_opcode;
-  snapshot.sys_busy = (root->taccel_top__DOT__u_systolic__DOT__state != SYSTOLIC_TRACE_ST_IDLE);
+  snapshot.sys_busy = root->taccel_top__DOT__sys_busy;
   snapshot.dma_busy = (root->taccel_top__DOT__u_dma__DOT__state != 0);
   snapshot.helper_busy = root->taccel_top__DOT__helper_busy;
   snapshot.sfu_busy = root->taccel_top__DOT__sfu_busy;

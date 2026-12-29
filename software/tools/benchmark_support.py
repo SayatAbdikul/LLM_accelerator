@@ -177,6 +177,13 @@ def logical_decoder_work(*, batch: int, layers: int, d_model: int, mlp_dim: int,
     # Old runner summaries may not contain compute-step instrumentation. Never
     # substitute systolic busy cycles, nor invent a denominator for old data.
     if summary is not None:
+        if summary.get("vector_dispatches"):
+            # The shared step counter includes vector feed and flush clocks.
+            # Charging 256 array lanes to every one of those clocks is invalid.
+            result["ratio_interpretation"] = (
+                "Capacity ratios omitted for mixed 256-lane array and 16-lane vector execution"
+            )
+            return result
         counters = {
             "enabled_compute_steps": (summary.get("systolic_phases") or {}).get("compute_steps"),
             "total_cycles": summary.get("cycles"),
@@ -204,6 +211,13 @@ def validate_runner_summary(summary: dict, *, require_hardware: bool = True) -> 
         raise ValueError("runner reported forbidden overlap or lost SRAM accesses")
     if int(summary.get("cycles", 0)) <= 0:
         raise ValueError("runner returned no executed cycles")
+    if "vector_dispatches" in summary or "vector_busy_cycles" in summary:
+        calls = summary.get("vector_dispatches")
+        busy = summary.get("vector_busy_cycles")
+        if (type(calls) is not int or type(busy) is not int or calls < 0 or busy < 0
+                or bool(calls) != bool(busy) or busy < 29 * calls
+                or busy > summary.get("busy_cycles", {}).get("systolic", -1)):
+            raise ValueError("invalid vector counters within systolic busy time")
     phases = summary.get("systolic_phases")
     if phases is not None:
         names = ("load_cycles", "data_cycles", "k_boundary_cycles", "flush_cycles",

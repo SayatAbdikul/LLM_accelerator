@@ -40,7 +40,12 @@ class Disassembler:
             return f"SYNC 0b{insn.resource_mask:03b}"
         elif isinstance(insn, ConfigTileInsn):
             # Display tile counts (add 1 back from encoded value)
-            return f"CONFIG_TILE M={insn.M + 1}, N={insn.N + 1}, K={insn.K + 1}"
+            config = f"CONFIG_TILE M={insn.M + 1}, N={insn.N + 1}, K={insn.K + 1}"
+            if insn.m_exact:
+                config += f", m_exact={insn.m_exact}"
+            if insn.weight_int4:
+                config += ", weight_int4=1"
+            return config
         elif isinstance(insn, ConfigAttnInsn):
             return (
                 "CONFIG_ATTN "
@@ -81,6 +86,8 @@ class Disassembler:
                 parts.append(f"transpose={insn.transpose}")
             return f"BUF_COPY {', '.join(parts)}"
         elif isinstance(insn, RTypeInsn):
+            if op == Opcode.MATMUL and insn.vector:
+                name = "MATMUL.V"
             src1 = _buf_ref(insn.src1_buf, insn.src1_off)
             src2 = _buf_ref(insn.src2_buf, insn.src2_off)
             dst = _buf_ref(insn.dst_buf, insn.dst_off)

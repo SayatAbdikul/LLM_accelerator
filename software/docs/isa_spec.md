@@ -1,7 +1,7 @@
 # TACCEL ISA specification
 
-**Revision:** 2026-09-03
-**Applies to:** the Python and RTL tree after `3486c01`
+**Revision:** 2026-12-29
+**Applies to:** the Python and RTL tree with the optional MATMUL.V extension
 **Instruction width:** 64 bits, serialized big-endian
 
 This is the current implementation reference. The older
@@ -15,12 +15,12 @@ TACCEL has an in-order control plane and four execution resources:
 | Resource | Role | Scheduling |
 |---|---|---|
 | DMA | DRAM/SRAM LOAD and STORE, transposed LOAD | Asynchronous; synchronized with `SYNC[0]` |
-| Systolic | 16×16 INT8 matrix multiply into INT32 ACCUM | Asynchronous; synchronized with `SYNC[1]` |
+| Systolic | 16×16 INT8 matrix multiply or one query against token-major keys | Asynchronous with `SYNC[1]` |
 | SFU | Generation-2 W8A16 dequant, quant, residual, LayerNorm, GELU, and causal softmax | Asynchronous; synchronized with `SYNC[2]` |
 | Helper | BUF_COPY and retained generation-1 integer helpers | Blocking in the current control path |
 
-The current scheduler permits DMA and systolic work to overlap. SFU and helper
-operations are serialized against other active engines.
+The scheduler permits DMA to overlap ordinary array work. Vector MATMUL,
+SFU and helper operations each run alone.
 
 ### Architectural storage
 
@@ -29,7 +29,7 @@ operations are serialized against other active engines.
 | ABUF | `0b00` | 128 KiB | 16 bytes | INT8 or FP16/FP32 bytes selected by instruction contract |
 | WBUF | `0b01` | 256 KiB | 16 bytes | INT8 weights, packed metadata/parameters |
 | ACCUM | `0b10` | 64 KiB | 16 bytes | Four little-endian INT32 values per row |
-| Reserved | `0b11` | — | — | Illegal buffer fault |
+| Reserved | `0b11` | — | — | Illegal buffer fault except in the MATMUL.V encoding |
 
 All SRAM offsets and transfer lengths are expressed in 16-byte units. DRAM
 addresses are byte addresses formed from one of four 56-bit address registers
@@ -58,7 +58,7 @@ The opcode field is instruction bits `[63:59]`.
 | 07 | LOAD | M | Yes | Yes | DRAM to SRAM; optional INT8 transpose |
 | 08 | STORE | M | Yes | Yes | SRAM to DRAM; transpose fields must be zero |
 | 09 | BUF_COPY | B | Yes | Yes | Blocking copy or matrix transpose between SRAM buffers |
-| 0A | MATMUL | R | Yes | Yes | INT8×INT8 tiled matrix multiply into INT32 |
+| 0A | MATMUL | R | Yes | Yes | INT8×INT8 tiled matrix multiply or optional MATMUL.V into INT32 |
 | 0B | REQUANT | R | Yes | Yes | Retained scalar requant helper |
 | 0C | SCALE_MUL | R | Yes | Yes | Retained integer/scale helper |
 | 0D | VADD | R | Yes | Yes | Retained INT8 vector add helper |
@@ -120,7 +120,8 @@ Used by MATMUL, retained helper operations, and generation-2 operations.
   explicitly defines otherwise.
 
 Offsets are validated against each selected buffer's capacity before Python
-encoding. RTL also rejects buffer ID `0b11`.
+encoding. RTL rejects buffer ID `0b11` except for the paired field encoding
+of [MATMUL.V](#vector-matmul).
 
 ### M-type
 
@@ -227,17 +228,18 @@ Used by CONFIG_TILE.
 `M`, `N`, and `K` are zero-based tile counts; the physical tiled dimensions
 are `(field + 1) × 16`.
 
-`m_exact` changes only the SFU row walk:
+`m_exact` controls the SFU row walk:
 
 - `0`: use the padded row count `(M + 1) × 16`;
 - nonzero: process exactly `m_exact` rows.
 
-MATMUL and helper operations continue to use the padded tile count.
+Ordinary array MATMUL and helper operations use the padded tile count.
+MATMUL.V requires `m_exact=1`.
 
 `weight_int4=1` tells Python bundle/golden code to interpret packed WBUF
-weights as signed INT4 nibbles. Current RTL does not decode bit 28 and will
-execute the same word as an INT8 MATMUL. Hardware-target tooling must therefore
-keep it zero.
+weights as signed INT4 nibbles for ordinary MATMUL. The array hardware ignores
+bit 28 and uses INT8 weights. MATMUL.V rejects this bit in both Python and RTL.
+Keep it zero for hardware targets.
 
 Bits `[15:0]` are currently ignored rather than fault-checked; canonical
 encoders leave them zero.
@@ -356,7 +358,49 @@ model's bytes. ACCUM holds INT32 results, not INT8 operands.
 
 Operand spans in the same buffer may overlap or coincide. `FAULT_NO_CONFIG`
 (no CONFIG_TILE yet) takes precedence over this check, and buffer ID `0b11`
-in any of the three fields is `FAULT_BAD_BUF` as for every other instruction.
+in any operand field of ordinary MATMUL is `FAULT_BAD_BUF`.
+
+#### Vector MATMUL
+
+The assembly mnemonic `MATMUL.V` selects the 16-lane vector engine for one query.
+It uses the MATMUL opcode with **both** `src2_buf=0b11` and `sreg=15` on the wire.
+This pair selects WBUF without reading a scale register. S15 alone retains
+ordinary MATMUL behavior. Older decoders reject the pair as an illegal buffer.
+The Python form uses `MatmulInsn(..., vector=True)` with logical `src2_buf=BUF_WBUF`,
+`sreg=0` and `flags=0`.
+
+For 512 keys and a query width of 64, use the following program after loading
+the operands. Assembly uses one-based tile counts. The encoded fields and the
+Python instruction object use zero-based counts.
+
+```text
+CONFIG_TILE M=1, N=32, K=4, m_exact=1
+MATMUL.V ABUF[0], WBUF[0], ACCUM[0]
+SYNC 0b010
+```
+
+The encoded fields must satisfy `M=0`, `N=0..59`, `K=0, 1 or 3`, `m_exact=1`
+and `weight_int4=0`. Let `T = 16 × (N+1)` and `D = 16 × (K+1)`.
+
+| Operand | Layout at the specified offset | Length in 16-byte units |
+|---|---|---:|
+| ABUF | One query of D signed INT8 values | D / 16 |
+| WBUF | T keys of D signed INT8 values each, in token order | T × D / 16 |
+| ACCUM | One row of T signed INT32 dot products | T / 4 |
+
+For each key, multiply corresponding query and key values and sum the products.
+Overwrite only the specified output range. All other bytes retain their prior
+values, including the next 15 rows of a padded allocation. The engine computes
+all T scores. The producer must supply any key padding and the downstream
+softmax must mask invalid positions. This instruction never applies a mask.
+
+The vector engine shares the array's dispatch and SYNC resource. RTL waits for
+DMA before vector dispatch and blocks DMA until the final score write.
+An absent tile configuration gives `FAULT_NO_CONFIG`. A reserved buffer outside
+the escape gives `FAULT_BAD_BUF`. A disabled engine, invalid shape, unsupported
+buffer placement, accumulation flag or overrun of any operand span gives
+`FAULT_UNSUPPORTED_OP` before dispatch. Recompile for the array on targets
+without vector support.
 
 ### Retained helpers
 
@@ -407,7 +451,7 @@ RTL halts in a fault state and exposes a four-bit code:
 | 2 | FAULT_DRAM_OOB | DRAM transfer outside modeled range |
 | 3 | FAULT_SRAM_OOB | SRAM access outside selected buffer; also a same-cycle, same-buffer Port A / Port S collision (DMA, SFU, or helper against the systolic engine) |
 | 4 | FAULT_NO_CONFIG | Required tile or attention context is absent/inconsistent |
-| 5 | FAULT_BAD_BUF | Buffer ID `0b11` |
+| 5 | FAULT_BAD_BUF | Buffer ID `0b11` outside the MATMUL.V encoding |
 | 6 | FAULT_UNSUPPORTED_OP | Legal software operation/parameter not implemented in RTL |
 
 Examples of unsupported RTL forms are generation-2 `flags=0`, non-immediate
@@ -436,6 +480,7 @@ indices, not byte offsets. DRAM symbols and patch values are byte addresses.
 The current conformance surfaces are:
 
 - `software/tests/test_isa_encoding.py`;
+- `software/tests/test_vector_isa.py`;
 - `software/tests/test_assembler.py`;
 - `rtl/verilator/test_decode.cpp`;
 - `rtl/verilator/test_control.cpp`;

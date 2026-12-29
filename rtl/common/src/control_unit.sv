@@ -32,8 +32,8 @@ module control_unit
   import taccel_pkg::*;
 #(
   // DMA || Systolic is the one concurrency this core permits (the weight-prefetch
-  // lever): OP_MATMUL dispatches without checking !dma_busy, and OP_LOAD/STORE
-  // dispatch without checking !sys_busy.
+  // lever). Only array MATMUL can overlap DMA. The vector path serializes
+  // in both directions because it streams the key buffer in token order.
   //
   // It USED TO BE UNSAFE, and the history matters because the failure was silent.
   // The two engines shared ONE Port-A bus with a fixed-priority mux and no
@@ -54,7 +54,8 @@ module control_unit
   // Set to 0 to serialize them anyway: a ~7% slower machine, kept as the
   // drop-free A/B reference (see the run_program_noovl Makefile target) and as a
   // safe-mode fallback.
-  parameter bit SYS_DMA_OVERLAP = 1'b1
+  parameter bit SYS_DMA_OVERLAP = 1'b1,
+  parameter bit GEMV_ENABLE = 1'b1
 ) (
   input  logic          clk,
   input  logic          rst_n,
@@ -106,6 +107,7 @@ module control_unit
   // --- Execution unit status ---
   input  logic          dma_busy,
   input  logic          sys_busy,
+  input  logic          gemv_busy,
   input  logic          sfu_busy,
   input  logic          helper_busy,
 
@@ -265,10 +267,38 @@ module control_unit
   // Qualified with tile_valid so that a MATMUL without CONFIG_TILE keeps
   // reporting FAULT_NO_CONFIG. A reserved buffer id is insn.illegal
   // (FAULT_BAD_BUF) and never gets here.
+  // Check the vector shape once on CONFIG_TILE, in lockstep with the
+  // register file. Other operations keep their existing CONFIG semantics.
+  logic gemv_shape_ok_q;
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n)
+      gemv_shape_ok_q <= 1'b0;
+    else if (tile_we)
+      gemv_shape_ok_q <= !insn.c_weight_int4 && (insn.c_tile_m == 0) &&
+                         (insn.c_m_exact == 1) && (insn.c_tile_n < 60) &&
+                         ((insn.c_tile_k == 0) || (insn.c_tile_k == 1) ||
+                          (insn.c_tile_k == 3));
+  end
+
+  // Validate all three half-open spans before dispatch. One strip reads
+  // 16 keys and writes four rows of four scores. Widen to prevent offset
+  // wraparound, including malformed words with 16'hffff offsets.
+  logic [16:0] gemv_strips, gemv_key_rows;
+  logic gemv_unsupported;
+  assign gemv_strips = {7'd0, tile_n} + 17'd1;
+  assign gemv_key_rows = (tile_k == 3) ? (gemv_strips << 6) :
+                         (tile_k == 1) ? (gemv_strips << 5) : (gemv_strips << 4);
+  assign gemv_unsupported = !GEMV_ENABLE || !gemv_shape_ok_q || insn.flags ||
+      (insn.src1_buf != BUF_ABUF) ||
+      ({1'b0, insn.src1_off} + {7'd0, tile_k} + 17'd1 > 17'(ABUF_ROWS)) ||
+      ({1'b0, insn.src2_off} + gemv_key_rows > 17'(WBUF_ROWS)) ||
+      ({1'b0, insn.dst_off} + (gemv_strips << 2) > 17'(ACCUM_ROWS));
+
   logic matmul_unsupported_now;
   assign matmul_unsupported_now =
       (insn.opcode == OP_MATMUL) && tile_valid &&
-      ((insn.src1_buf == BUF_ACCUM) || (insn.src2_buf == BUF_ACCUM) ||
+      ((insn.gemv && gemv_unsupported) ||
+       (insn.src1_buf == BUF_ACCUM) || (insn.src2_buf == BUF_ACCUM) ||
        (insn.dst_buf != BUF_ACCUM) ||
        ((insn.src1_buf == BUF_WBUF) && (insn.src2_buf == BUF_WBUF) &&
         (tile_k != 10'h0)));
@@ -276,6 +306,14 @@ module control_unit
   logic unsupported_now;
   assign unsupported_now = unsupported_op(insn.opcode, insn.s_src_mode, insn.flags) ||
                            matmul_unsupported_now;
+
+  // Retirement and dispatch MUST use the same readiness checks. Otherwise
+  // the PC can advance while an engine silently drops its dispatch pulse.
+  logic dma_ready_now, sys_ready_now;
+  assign dma_ready_now = !sfu_busy && !dma_busy && !helper_busy &&
+                         !gemv_busy && (SYS_DMA_OVERLAP || !sys_busy);
+  assign sys_ready_now = !sys_busy && !sfu_busy && !helper_busy &&
+                         ((SYS_DMA_OVERLAP && !insn.gemv) || !dma_busy);
 
   // -------------------------------------------------------------------------
   // Sequential FSM + registers
@@ -454,11 +492,7 @@ module control_unit
               // before dispatching a new LOAD/STORE — the DMA engine silently drops
               // dispatch pulses that arrive while it is active.
               OP_LOAD, OP_STORE: begin
-                // NOTE: this retry condition MUST mirror `dma_dispatch` in the
-                // combinational block. They are maintained separately, and if
-                // they ever disagree the instruction retires WITHOUT dispatching
-                // — i.e. it is silently skipped.
-                if (sfu_busy || dma_busy || (!SYS_DMA_OVERLAP && sys_busy)) begin
+                if (!dma_ready_now) begin
                   state <= S_ISSUE;
                 end else begin
                   obs_retire_pulse  <= 1'b1;
@@ -500,26 +534,7 @@ module control_unit
                   obs_ctrl_fault_pc     <= pc_reg;
                   obs_ctrl_fault_opcode <= insn.opcode;
                   state        <= S_FAULT;
-                // NOTE: this retry condition MUST mirror `sys_dispatch` in the
-                // combinational block. They are maintained separately, and if
-                // they ever disagree the MATMUL retires WITHOUT dispatching —
-                // the systolic FSM only accepts `dispatch` in ST_IDLE, so the
-                // pulse is dropped and the matmul is silently SKIPPED.
-                //
-                // `sys_busy` (2026-07-17): the two conditions mirrored each
-                // other perfectly and were BOTH wrong — neither checked the
-                // systolic's OWN busy flag, so a MATMUL arriving while the
-                // mesh was still running retired and advanced PC while its
-                // dispatch pulse was dropped in ST_IDLE. Every other engine
-                // guards itself (LOAD/STORE checks !dma_busy eight lines
-                // below, under a comment noting the DMA silently drops
-                // pulses that arrive while it is active); the systolic did
-                // not. Latent only because every MatmulInsn site emits
-                // SYNC(0b010) immediately after — correctness rested on
-                // compiler convention, and post-lever-1a the residue of a
-                // skipped matmul is STALE ACCUM, not zeros.
-                end else if (sys_busy || sfu_busy || helper_busy ||
-                             (!SYS_DMA_OVERLAP && dma_busy)) begin
+                end else if (!sys_ready_now) begin
                   state <= S_ISSUE;
                 end else begin
                   obs_retire_pulse  <= 1'b1;
@@ -685,16 +700,10 @@ module control_unit
               addr_hi_we = 1'b1;
 
             OP_LOAD, OP_STORE:
-              dma_dispatch = !sfu_busy && !dma_busy &&
-                             (SYS_DMA_OVERLAP || !sys_busy);
+              dma_dispatch = dma_ready_now;
 
-            // !sys_busy mirrors the sequential retry arm above (2026-07-17):
-            // without it a MATMUL issued while the mesh is busy is dropped by
-            // the systolic (it latches `dispatch` only in ST_IDLE) yet still
-            // retires here. See the note on that retry condition.
             OP_MATMUL:
-              sys_dispatch = tile_valid && !sys_busy && !sfu_busy && !helper_busy &&
-                             (SYS_DMA_OVERLAP || !dma_busy);
+              sys_dispatch = tile_valid && sys_ready_now;
 
             OP_BUF_COPY:
               helper_dispatch = helper_ready_now;

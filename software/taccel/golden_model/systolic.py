@@ -18,11 +18,12 @@ avoid this.  RTL may optionally implement saturating accumulators.
 
 Cycle model
 -----------
-16 cycles per 16×16 tile.  Total = m_tiles × n_tiles × k_tiles × 16.
+Ordinary MATMUL uses 16 cycles per 16×16 tile in this functional model.
+MATMUL.V models the vector engine's busy cycles for a resident query and keys.
 """
 import numpy as np
 from . import memory
-from ..isa.opcodes import BUF_ACCUM
+from ..isa.opcodes import MATMUL_VECTOR_MAX_KEYS, MATMUL_VECTOR_WIDTHS
 
 TILE = 16
 CYCLE_COST = 16  # cycles per 16x16 tile
@@ -36,6 +37,7 @@ def execute_matmul(state, insn):
 
     flags[0] = 0: dst = src1 @ src2       (overwrite)
     flags[0] = 1: dst += src1 @ src2      (accumulate)
+    vector=True:  dst[0] = src1[0] @ src2.T (overwrite one row only)
     """
     from .simulator import ConfigError
 
@@ -54,6 +56,27 @@ def execute_matmul(state, insn):
     M = m_tiles * TILE
     N = n_tiles * TILE
     K = k_tiles * TILE
+
+    if insn.vector:
+        m_exact = state.tile_config[4] if len(state.tile_config) > 4 else 0
+        if (M != TILE or m_exact != 1 or not TILE <= N <= MATMUL_VECTOR_MAX_KEYS
+                or K not in MATMUL_VECTOR_WIDTHS or weight_int4):
+            raise ConfigError(
+                f"MATMUL.V requires one query, {TILE}..{MATMUL_VECTOR_MAX_KEYS} keys "
+                f"and INT8 width in {MATMUL_VECTOR_WIDTHS}"
+            )
+        # Validate every span before the first access. The result can sit
+        # at the very end of ACCUM, without room for 15 padding rows.
+        memory._check_sram_bounds(insn.src1_buf, insn.src1_off, k_tiles)
+        memory._check_sram_bounds(insn.src2_buf, insn.src2_off, N * k_tiles)
+        memory._check_sram_bounds(insn.dst_buf, insn.dst_off, N // 4)
+        query = memory.read_int8_tile(state, insn.src1_buf, insn.src1_off, 1, K)
+        keys = memory.read_int8_tile(state, insn.src2_buf, insn.src2_off, N, K)
+        scores = query.astype(np.int32) @ keys.astype(np.int32).T
+        memory.write_int32_tile(state, insn.dst_buf, insn.dst_off, scores)
+        # Per 16 keys: 3 setup, K feed, 5 flush, 5 prepare/write.
+        state.cycle_count += n_tiles * (K + 13)
+        return
 
     accumulate = bool(insn.flags & 1)
 

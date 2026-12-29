@@ -51,6 +51,17 @@ class RTypeInsn(Instruction):
 @dataclass
 class MatmulInsn(RTypeInsn):
     opcode: Opcode = field(default=Opcode.MATMUL, init=False)
+    vector: bool = False  # One query times token-major keys transposed logically.
+
+    def __post_init__(self):
+        super().__post_init__()
+        if not isinstance(self.vector, bool):
+            raise ValueError("vector must be a boolean")
+        if self.vector:
+            if (self.src1_buf, self.src2_buf, self.dst_buf) != (BUF_ABUF, BUF_WBUF, BUF_ACCUM):
+                raise ValueError("MATMUL.V requires ABUF, WBUF, ACCUM in that order")
+            if self.flags or self.sreg:
+                raise ValueError("MATMUL.V requires flags=0 and sreg=0")
 
 
 @dataclass
@@ -269,14 +280,15 @@ class ConfigTileInsn(Instruction):
     N: int = 0
     K: int = 0
     # Python research extension. False (default) selects INT8 weights. True
-    # selects packed INT4 in bundle/golden execution. RTL does not decode bit
-    # [28], so hardware-target programs must leave this false.
+    # selects packed INT4 in bundle/golden execution. Hardware-target
+    # programs must leave this false. Vector MATMUL rejects INT4.
     weight_int4: bool = False
     # m_exact (freeze §6 rev 2026-07-10): exact SFU row count at bits
     # [27:16] (see `C_M_EXACT_SHIFT`). 0 = full tiles ((M+1)*16 rows,
     # legacy behaviour — default keeps every existing CONFIG_TILE
     # bit-identical); k>0 = SFU row loops walk exactly k rows. Ignored
-    # by systolic MATMUL and the helper engine.
+    # by ordinary systolic MATMUL and the helper engine. Vector MATMUL
+    # requires m_exact=1.
     m_exact: int = 0
 
     def __post_init__(self):

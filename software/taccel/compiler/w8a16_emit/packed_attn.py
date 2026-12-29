@@ -18,6 +18,10 @@ Two ops:
     ``blockL_headH_sS_qkt`` FP16 score tile (row 0 = head h's scores), exactly the
     tile the per-head ``emit_matmul_qkt_w8a16`` produced.
 
+With the vector extension enabled, an eligible packed group instead streams
+one raw key matrix at a time. The group's live ACCUM rows and all downstream
+operations retain exactly the same layout.
+
 Byte-exactness: Q_pack row h holds head h's INT8 query (same 6/127 static scale,
 same source bytes) in its diagonal block and zeros elsewhere; K_all^T rows
 [d_head*h, ...) hold head h's transposed INT8 K. The INT8 matmul row h therefore
@@ -41,14 +45,75 @@ from ...isa.instructions import (
 )
 from ...isa.opcodes import BUF_ABUF, BUF_ACCUM, BUF_WBUF, WBUF_SIZE
 from ..kv_cache import normalize_kv_kind
+from ..qkt_selection import select_qkt_vector
 from ..tiler import TILE, pad_dim
 from ._common import UNIT, _abuf_alloc_fp32, _fp16_to_uint16
 
 if TYPE_CHECKING:
     from ..codegen import CodeGenerator
     from ..ir import IRNode
+    from ..memory_alloc import Allocation
 
 DEFAULT_ACT_SCALE = 6.0 / 127.0
+
+
+def _quant_query(cg: CodeGenerator, width: int, q_scale: float,
+                 src_off: int, dst_off: int) -> None:
+    """Use the same calibrated FP16-to-INT8 conversion for both paths."""
+    cg._emit(ConfigTileInsn(M=0, N=width // TILE - 1, K=0, m_exact=1))
+    sreg_q = cg._alloc_sreg()
+    cg._emit(SetScaleInsn(
+        sreg=sreg_q, src_mode=0,
+        imm16=_fp16_to_uint16(1.0 / max(q_scale, 1e-12)),
+    ))
+    cg._emit(QuantFp32Int8Insn(
+        src1_buf=BUF_ABUF, src1_off=src_off,
+        src2_buf=BUF_ABUF, src2_off=0,
+        dst_buf=BUF_ABUF, dst_off=dst_off,
+        sreg=sreg_q, flags=cg.fp_precision_flag,
+    ))
+    cg._emit(SyncInsn(resource_mask=0b100))
+
+
+def _emit_vector_group(cg: CodeGenerator, node: IRNode, queries: list[Allocation],
+                       keys: int, loaded_rows: int) -> None:
+    """Reuse one INT8 query and one key matrix. Only live score rows change."""
+    width = int(node.attrs["d_head"])
+    stream = int(node.attrs["stream"])
+    layer = int(node.attrs["block_idx"])
+    query = cg.mem.abuf.alloc(f"{node.name}__qvector", width)
+    matrix = cg.mem.wbuf.alloc(f"{node.name}__keys", keys * width)
+    for h, src in enumerate(queries):
+        scale_key = node.attrs["q_scale_keys"][h]
+        scale = float(cg.calibration_scales.get(scale_key, DEFAULT_ACT_SCALE))
+        src_off = src.offset_units + stream * width * cg.elem_bytes // UNIT
+        _quant_query(cg, width, scale, src_off, query.offset_units)
+
+        head = int(node.attrs["k_heads"][h])
+        entry = cg.kv_layout.entry(layer, "key", head, stream)
+        cg._emit_dma_load(
+            BUF_WBUF, matrix.offset_units, loaded_rows * width, 2, 0,
+            dram_off_units=entry.dram_off_units, relocation_symbol=entry.base_symbol,
+        )
+        cg._emit(SyncInsn(resource_mask=0b001))
+        if loaded_rows < keys:
+            # Never read padding from the next stream's cache.
+            zero = cg._dram_offset_required("__zero_pad__", f"padding keys for {node.name}")
+            cg._emit_dma_load(
+                BUF_WBUF, matrix.offset_units + loaded_rows * width // UNIT,
+                (keys - loaded_rows) * width, 3, zero,
+            )
+            cg._emit(SyncInsn(resource_mask=0b001))
+
+        cg._emit(ConfigTileInsn(M=0, N=keys // TILE - 1, K=width // TILE - 1, m_exact=1))
+        cg._emit(MatmulInsn(
+            src1_buf=BUF_ABUF, src1_off=query.offset_units,
+            src2_buf=BUF_WBUF, src2_off=matrix.offset_units,
+            dst_buf=BUF_ACCUM, dst_off=h * keys * 4 // UNIT, vector=True,
+        ))
+        cg._emit(SyncInsn(resource_mask=0b010))
+    cg.mem.abuf.free(query.name)
+    cg.mem.wbuf.free(matrix.name)
 
 
 def emit_packed_qkt_matmul(cg: "CodeGenerator", node: "IRNode") -> None:
@@ -98,6 +163,12 @@ def emit_packed_qkt_matmul(cg: "CodeGenerator", node: "IRNode") -> None:
                 f"Missing ABUF alloc '{node.inputs[h]}' (batched query) for {node.name}"
             )
 
+    stream_k = bool(node.attrs.get("stream_k"))
+    loaded_rows = kv_int8_full_rows(cg, key_len)
+    if select_qkt_vector(cg, node, heads=n_head, source="raw" if stream_k else "abuf"):
+        _emit_vector_group(cg, node, qb_allocs, N_pad, loaded_rows)
+        return
+
     # ----- Q_pack: zero (M_pad, d_model) INT8, then 12 diagonal QUANTs -----
     q_row_units_fp16 = (d_head * cg.elem_bytes) // UNIT
     qpack = cg.mem.abuf.alloc(f"{node.name}__qpack", M_pad * d_model)  # INT8
@@ -109,21 +180,9 @@ def emit_packed_qkt_matmul(cg: "CodeGenerator", node: "IRNode") -> None:
 
     for h in range(n_head):
         q_scale = float(cg.calibration_scales.get(q_scale_keys[h], DEFAULT_ACT_SCALE))
-        cg._emit(ConfigTileInsn(M=0, N=d_head // TILE - 1, K=0, m_exact=1))
-        sreg_q = cg._alloc_sreg()
-        cg._emit(SetScaleInsn(
-            sreg=sreg_q, src_mode=0,
-            imm16=_fp16_to_uint16(1.0 / max(q_scale, 1e-12)),
-        ))
         src_off = qb_allocs[h].offset_units + stream * q_row_units_fp16
         dst_off = qpack.offset_units + (h * d_model + d_head * h) // UNIT
-        cg._emit(QuantFp32Int8Insn(
-            src1_buf=BUF_ABUF, src1_off=src_off,
-            src2_buf=BUF_ABUF, src2_off=0,
-            dst_buf=BUF_ABUF, dst_off=dst_off,
-            sreg=sreg_q, flags=cg.fp_precision_flag,
-        ))
-        cg._emit(SyncInsn(resource_mask=0b100))
+        _quant_query(cg, d_head, q_scale, src_off, dst_off)
 
     # ----- K_all^T: per-head INT8 transposes into one WBUF tile -----
     kt_wbuf = cg.mem.wbuf.alloc(f"{node.name}__ktall", Kc_pad * N_pad)  # INT8
@@ -132,7 +191,6 @@ def emit_packed_qkt_matmul(cg: "CodeGenerator", node: "IRNode") -> None:
             f"packed K_all^T {Kc_pad}x{N_pad} INT8 = {Kc_pad * N_pad} B exceeds "
             f"WBUF {WBUF_SIZE} B — needs the B2 N-split (not yet implemented)"
         )
-    loaded_rows = kv_int8_full_rows(cg, key_len)
     # Two K-residency modes with byte-identical K_all^T bytes:
     #   - pre-loaded (grouped path): each head's INT8 K cache is already an ABUF
     #     kv_load input (inputs[n_head+h]); transpose it in place.
@@ -141,7 +199,6 @@ def emit_packed_qkt_matmul(cg: "CodeGenerator", node: "IRNode") -> None:
     #     scratch — so at most ONE K cache is resident (not `group`). This lifts
     #     the co-resident-K-cache ABUF cap that otherwise pins the group size,
     #     without touching the transpose bytes or the downstream dequant/AV.
-    stream_k = bool(node.attrs.get("stream_k"))
     # Lever D: when streaming full-context K with loaded_rows == N_pad (no pad
     # tail) and a power-of-two d_head/16 with C = d_head <= 64 (DMA T_MAX_COLS),
     # transpose K^T directly in the DMA load — one DMA per head straight to the

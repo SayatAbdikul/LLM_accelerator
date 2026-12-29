@@ -131,7 +131,10 @@ def retained_case_bytes(pb, layout, *, golden=False, existing_program=False):
 
 def candidate_options(specs):
     result = {"baseline": CompilerOptions()}
-    for spec in specs or ["combined=" + ",".join(asdict(CompilerOptions()))]:
+    # Existing runners may lack the optional vector instruction. Require an
+    # explicit candidate for this hardware capability even in combined runs.
+    defaults = [name for name in asdict(CompilerOptions()) if name != "qkt_vector"]
+    for spec in specs or ["combined=" + ",".join(defaults)]:
         name, sep, flags = spec.partition("=")
         if not sep or not re.fullmatch(r"[a-zA-Z0-9_-]+", name) or name in result:
             raise ValueError("candidate must be a unique NAME=flag,flag (baseline is reserved)")
@@ -328,7 +331,8 @@ def main(argv=None):
     parser.add_argument("--synthetic-context", type=int, default=512)
     parser.add_argument("--rtl", required=True, type=Path, help="candidate mode-1 runner")
     parser.add_argument("--baseline-rtl", required=True, type=Path)
-    parser.add_argument("--candidate", action="append", help="NAME=flag,flag; default enables all")
+    parser.add_argument("--candidate", action="append",
+                        help="NAME=flag,flag (default combines all except qkt_vector)")
     parser.add_argument("--candidate-fetch-buffer", type=int, choices=(0, 1), default=1)
     parser.add_argument("--baseline-fetch-buffer", type=int, choices=(0, 1), default=0)
     parser.add_argument("--batches", default="1,16,32")

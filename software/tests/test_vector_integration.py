@@ -1,0 +1,202 @@
+"""Exercise the optional MATMUL.V through real fetch, dispatch, SRAM and DMA."""
+import json
+import os
+from pathlib import Path
+import subprocess
+
+import numpy as np
+import pytest
+
+from taccel.assembler.assembler import ProgramBinary
+from taccel.compiler.options import CompilerOptions
+from taccel.golden_model.simulator import Simulator
+from taccel.isa.encoding import encode
+from taccel.isa.instructions import (
+    ConfigTileInsn, HaltInsn, LoadInsn, MatmulInsn, StoreInsn, SyncInsn,
+)
+from taccel.isa.opcodes import BUF_ABUF, BUF_ACCUM, BUF_WBUF
+from taccel.runtime.tiny_fixture import build_stage3_tiny_decoder_bundle
+from tools.benchmark_support import check_runner_freshness, validate_runner_summary
+from tools.optimization_matrix import Step, build_program, inspect_output, run_preserved
+from tools.train_tiny_fixture import _make_checkpoint_payload
+
+
+ROOT = Path(__file__).resolve().parents[2]
+BASE = 4096
+VECTOR = MatmulInsn(src1_buf=BUF_ABUF, src2_buf=BUF_WBUF, dst_buf=BUF_ACCUM, vector=True)
+CONFIG = ConfigTileInsn(M=0, N=0, K=3, m_exact=1)
+
+
+@pytest.fixture(scope="module")
+def runner():
+    default = ROOT / "rtl/verilator/build/run_program_synth/Vtaccel_top"
+    binary = Path(os.environ.get("TACCEL_VECTOR_RUNNER", default)).resolve()
+    if not binary.is_file():
+        pytest.skip("Build run_program_synth or set TACCEL_VECTOR_RUNNER")
+    check_runner_freshness(ROOT, binary)
+    return binary
+
+
+def run(runner, work, ops, data=b"", *, interval=1, expected_fault=0):
+    words = [op if isinstance(op, bytes) else encode(op) for op in [*ops, HaltInsn()]]
+    program = ProgramBinary(instructions=b"".join(words), insn_count=len(words),
+                            data=bytes(data), data_base=BASE)
+    (work / "program.bin").write_bytes(program.to_bytes())
+    cmd = [str(runner), "--program", "program.bin", "--fast-beats",
+           "--beat-interval", str(interval), "--json-out", "summary.json",
+           "--max-cycles", "200000"]
+    if data:
+        cmd += ["--dram-dump-offset", str(BASE), "--dram-dump-size", str(len(data)),
+                "--dram-dump-out", "output.bin"]
+    subprocess.run(cmd, check=True, cwd=work, timeout=60)
+    result = json.loads((work / "summary.json").read_text())
+    if expected_fault:
+        assert result["status"] == "fault" and result["fault_code"] == expected_fault
+        assert result["fault_context"]["opcode"] == 0x0A
+        assert not result["vector_dispatches"] and not result["busy_cycles"]["systolic"]
+        return
+    validate_runner_summary(result)
+    # Independently execute the same instruction bytes in the software model.
+    sim = Simulator()
+    sim.load_program(program)
+    sim.run()
+    assert sim.state.halted
+    output = (work / "output.bin").read_bytes()
+    assert output == sim.state.dram[BASE:BASE + len(data)]
+    return result, output
+
+
+@pytest.mark.rtl
+@pytest.mark.parametrize("width,live,interval", [
+    (16, 1, 1), (32, 16, 2), (64, 17, 4), (16, 63, 1),
+    (32, 257, 2), (64, 512, 1), (64, 959, 4), (64, 960, 1),
+])
+def test_vector_dma_interlocks_and_exact_writes(runner, tmp_path, width, live, interval):
+    # Use the highest legal query and key addresses. Overwrite only the
+    # selected score row, preserving nonzero adjacent accumulator contents.
+    n = (live + 15) // 16 * 16
+    rng = np.random.default_rng(live)
+    q = np.full(width, -128, dtype=np.int8)
+    k = rng.integers(-128, 128, (n, width), dtype=np.int8)
+    k[0] = -128
+    k[1] = 127
+    k[live:] = 0
+    expected = k.astype(np.int32) @ q.astype(np.int32)
+    qoff, koff = 8192 - width // 16, 16384 - k.size // 16
+    tail = 0 if live == 960 else 16
+    dst = 4096 - n // 4 - tail
+    guard = bytes([0xa5]) * 16
+    initial = guard * (1 + n // 4 + tail)
+    data = q.tobytes() + k.tobytes() + initial
+    base = BASE // 16
+    key = base + width // 16
+    scores = key + k.size // 16
+    ops = [
+        LoadInsn(buf_id=BUF_ACCUM, sram_off=dst-1, dram_off=scores, xfer_len=len(initial)//16),
+        LoadInsn(buf_id=BUF_ABUF, sram_off=qoff, dram_off=base, xfer_len=width//16),
+        ConfigTileInsn(M=0, N=n//16-1, K=width//16-1, m_exact=1),
+        # Deliberately omit both fences. The controller must wait for the
+        # key LOAD and then hold off the dependent STORE until the last write.
+        LoadInsn(buf_id=BUF_WBUF, sram_off=koff, dram_off=key, xfer_len=k.size//16),
+        MatmulInsn(src1_buf=BUF_ABUF, src1_off=qoff, src2_buf=BUF_WBUF,
+                   src2_off=koff, dst_buf=BUF_ACCUM, dst_off=dst, vector=True),
+        ConfigTileInsn(M=1, N=2, K=2),  # must not change the in-flight shape
+        StoreInsn(buf_id=BUF_ACCUM, sram_off=dst-1, dram_off=scores,
+                  xfer_len=len(initial)//16),
+        SyncInsn(resource_mask=3),
+    ]
+    res, raw = run(runner, tmp_path, ops, data, interval=interval)
+    assert raw[-len(initial):] == guard + expected.astype("<i4").tobytes() + guard * tail
+    assert res["vector_dispatches"] == 1
+    assert res["port_a"]["dma_sys_cobusy"] == 0
+    assert res["busy_cycles"]["systolic"] == res["vector_busy_cycles"] == (width+13)*(n//16)
+
+
+@pytest.mark.rtl
+def test_shared_slot_retries_array_and_vector(runner, tmp_path):
+    rng = np.random.default_rng(42)
+    a, b = (rng.integers(-128, 128, (16, 16), dtype=np.int8) for _ in range(2))
+    data = a.tobytes() + b.tobytes() + bytes(72 * 16)
+    base = BASE // 16
+    ops = [
+        LoadInsn(buf_id=BUF_ABUF, dram_off=base, xfer_len=16),
+        LoadInsn(buf_id=BUF_WBUF, dram_off=base+16, xfer_len=16),
+        SyncInsn(resource_mask=1),
+        ConfigTileInsn(M=0, N=0, K=0, m_exact=1),
+        VECTOR,
+        MatmulInsn(src1_buf=0, src2_buf=1, dst_buf=2, dst_off=4, sreg=15),
+        MatmulInsn(src1_buf=0, src1_off=1, src2_buf=1, dst_buf=2, dst_off=68, vector=True),
+        SyncInsn(resource_mask=2),
+        StoreInsn(buf_id=BUF_ACCUM, dram_off=base+32, xfer_len=72),
+        SyncInsn(resource_mask=1),
+    ]
+    res, raw = run(runner, tmp_path, ops, data)
+    a, b = a.astype(np.int32), b.astype(np.int32)
+    expected = np.concatenate([a[0] @ b.T, (a @ b).ravel(), a[1] @ b.T])
+    assert raw[512:] == expected.astype("<i4").tobytes()
+    assert res["vector_dispatches"] == 2 and res["vector_busy_cycles"] == 58
+    assert res["sync_wait_cycles"]["systolic"] > 0
+
+
+@pytest.mark.rtl
+@pytest.mark.parametrize("config,change,code", [
+    (None, 0, 4),
+    (ConfigTileInsn(M=1, m_exact=1), 0, 6),
+    (ConfigTileInsn(m_exact=0), 0, 6),
+    (ConfigTileInsn(m_exact=2), 0, 6),
+    (ConfigTileInsn(K=2, m_exact=1), 0, 6),
+    (ConfigTileInsn(N=60, m_exact=1), 0, 6),
+    (ConfigTileInsn(weight_int4=True, m_exact=1), 0, 6),
+    (CONFIG, 1, 6),                    # accumulate
+    (CONFIG, 1 << 57, 6),              # WBUF query
+    (CONFIG, 2 << 21, 6),              # ABUF result
+    (CONFIG, 3 << 57, 5),              # reserved source
+    (CONFIG, 1 << 21, 5),              # reserved destination
+    (CONFIG, 1 << 1, 5),               # not the escape
+    (CONFIG, 8189 << 41, 6),           # last query read outside ABUF
+    (CONFIG, 16321 << 23, 6),          # last key read outside WBUF
+    (CONFIG, 4093 << 5, 6),            # last score write outside ACCUM
+    (CONFIG, 65535 << 23, 6),          # malformed offset must not wrap
+])
+def test_vector_rejected_before_issue(runner, tmp_path, config, change, code):
+    word = int.from_bytes(encode(VECTOR), "big") ^ change
+    ops = [] if config is None else [config]
+    run(runner, tmp_path, [*ops, word.to_bytes(8, "big")], expected_fault=code)
+
+
+@pytest.mark.rtl
+@pytest.mark.parametrize("batch", [1, 16])
+def test_compiled_decoder_with_short_cache_tail(runner, tmp_path, batch):
+    # 17 allocated positions in a 32-key tile force an explicit zero fill.
+    # A batch of one uses the per-head emitter. Sixteen uses grouped heads.
+    payload = _make_checkpoint_payload(n_layer=1, n_head=4, d_model=64,
+                                       block_size=17, weight_scale=.08)
+    plain, vector = [
+        build_stage3_tiny_decoder_bundle(
+            payload, batch=batch, smoke_decode_steps=16, calibration_scales={},
+            compiler_options=CompilerOptions(qkt_vector=enabled),
+        ) for enabled in (False, True)
+    ]
+
+    def reference(step, kv=None):
+        program, layout = build_program(plain, step, kv)
+        sim = Simulator()
+        sim.load_program(program)
+        sim.run()
+        assert sim.state.halted
+        i = layout["data_base"]
+        data = bytes(sim.state.dram[i:i + layout["data_bytes"]])
+        return inspect_output(data, layout, plain.build.bundle.shared_data)
+
+    _, history = reference(Step("start", "prefill", 0, batch, True))
+    assert any(history)
+    step = Step("next", "decode", 1, batch, True)
+    expected, kv = reference(step, history)
+    program, layout = build_program(vector, step, history)
+    result, data = run_preserved(runner, program, layout, tmp_path / "run",
+                                 max_cycles=1000000, beat_interval=1, expected_fetch=True)
+    actual, output_kv = inspect_output(data, layout, vector.build.bundle.shared_data)
+    assert result["vector_dispatches"] == 4 * batch
+    assert result["vector_busy_cycles"] == 4 * batch * 2 * (16 + 13)
+    assert actual["logits"]["sha256"] == expected["logits"]["sha256"]
+    assert output_kv == kv and output_kv != history

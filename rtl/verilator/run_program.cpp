@@ -105,6 +105,9 @@ struct ProgramBinary {
 };
 
 struct Summary {
+    // Host observations. Vector cycles are already in systolic_busy_cycles.
+    uint64_t vector_busy_cycles = 0;
+    uint64_t vector_dispatches = 0;
     std::string status = "unknown";
     bool done = false;
     bool fault = false;
@@ -662,6 +665,8 @@ std::string summary_to_json(const Summary& summary) {
         oss << "  \"parse_error\": null,\n";
     }
     oss << "  \"cycles\": " << summary.cycles << ",\n";
+    oss << "  \"vector_busy_cycles\": " << summary.vector_busy_cycles << ",\n";
+    oss << "  \"vector_dispatches\": " << summary.vector_dispatches << ",\n";
     oss << "  \"configuration\": {\n";
     oss << "    \"sfu_synth_mode\": " << summary.sfu_synth_mode << ",\n";
     oss << "    \"helper_synth_mode\": " << summary.helper_synth_mode << ",\n";
@@ -1272,7 +1277,13 @@ int main(int argc, char** argv) {
             }
         };
 
+        uint64_t vector_cycles = 0, vector_dispatches = 0;
+        bool vector_was_busy = false;
         auto process_current_cycle = [&]() {
+            const bool vector_busy = root->taccel_top__DOT__gemv_busy;
+            vector_cycles += vector_busy;
+            vector_dispatches += vector_busy && !vector_was_busy;
+            vector_was_busy = vector_busy;
             const bool retire_valid = root->taccel_top__DOT__obs_retire_pulse_w;
             const uint64_t retire_cycle = root->taccel_top__DOT__obs_cycle_count_q;
             const uint64_t retire_pc = root->taccel_top__DOT__obs_retire_pc_w;
@@ -1331,6 +1342,8 @@ int main(int argc, char** argv) {
         }
 
         summary = build_summary(sim.dut.get(), opts.num_classes);
+        summary.vector_busy_cycles = vector_cycles;
+        summary.vector_dispatches = vector_dispatches;
         while (next_snapshot_req < snapshot_requests.size()) {
             snapshot_captures.push_back(
                 SnapshotCapture{

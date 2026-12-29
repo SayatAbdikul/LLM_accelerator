@@ -284,6 +284,8 @@ class CodeGenerator:
         # Set by `generate()` immediately before each `_emit_node` call.
         self.last_uses: Dict[str, int] = {}
         self.current_node_idx: int = -1
+        # Single-use token-major keys sent directly to WBUF, keyed by kv_load.
+        self.vector_key_loads: set[str] = set()
         # M4-A: spill an FP-precision residual tile to DRAM only when its
         # byte size exceeds this threshold. Tiny fixtures skip spill so
         # existing test instruction counts are preserved; real GPT-2
@@ -324,8 +326,9 @@ class CodeGenerator:
             if insn.opcode == Opcode.CONFIG_TILE:
                 config = insn
             elif insn.opcode == Opcode.MATMUL and config is not None:
+                rows = 1 if insn.vector else (config.M + 1) * TILE
                 accum_high_water = max(accum_high_water,
-                    insn.dst_off * UNIT + (config.M + 1) * TILE * (config.N + 1) * TILE * 4)
+                    insn.dst_off * UNIT + rows * (config.N + 1) * TILE * 4)
         return {
             "target": self.target,
             "instructions": len(self.instructions),
@@ -415,8 +418,13 @@ class CodeGenerator:
                     self.quantization_last_uses[node.inputs[0]] = idx
 
         # Second pass: emit instructions
+        self.vector_key_loads.clear()
         for idx, node in enumerate(graph.nodes):
             self.current_node_idx = idx
+            if self.options.qkt_vector and node.op == "kv_load" and idx + 1 < len(graph.nodes):
+                from .emit.kv import direct_vector_key
+                if direct_vector_key(self, node, graph.nodes[idx + 1]):
+                    self.vector_key_loads.add(node.name)
             # Compact ABUF before each layernorm to prevent fragmentation.
             # Strip-mined MLP ops leave holes; compacting before each LN gives
             # subsequent head matmuls a contiguous free region.

@@ -1,6 +1,71 @@
 # Query–key scheduling experiment
 
-Compare separate and packed heads with full and active rows. The experiment builds its own simulator from a disposable source copy. It leaves the normal compiler, instruction set and simulator build unchanged.
+The integrated vector unit and the isolated active-row experiment have separate runners.
+
+## Integrated vector execution
+
+The compiler uses the original array schedule by default. For a core with
+`GEMV_ENABLE=1` (the RTL default), pass `compiler_options=CompilerOptions(qkt_vector=True)`
+to the decoder bundle builder. The option is also available as an explicit
+`--candidate vector=qkt_vector` in `software/tools/optimization_matrix.py`.
+The default combined candidate keeps the original instruction set.
+
+The [selector](../../software/taccel/compiler/qkt_selection.py) considers one
+decode query per stream. It checks INT8 cache geometry, scratch space and the
+cost of a full-row array operation against serial vector operations. The
+estimate includes setup, data feed, flush and writeback. For grouped heads
+it also counts the packed query clear and transpose writes. It omits common
+reads, instruction issue, burst splitting and quantization. The per-head
+estimate ignores the savings from removing the transpose copy. The compiler
+keeps the array on a tie or an unsupported input. The original schedule
+must still fit the buffers. Review `qkt_selection` events in the decode
+compiler's `compilation_metrics()["optimization_events"]`.
+
+For a single stream, the compiler redirects an adjacent single-use key load
+to WBUF. For grouped heads, it reuses one key matrix and one query scratch.
+Each head writes its original ACCUM row. Both paths keep the original
+dequantization, masking, attention–value product and downstream operations.
+The instruction supports widths 16, 32 and 64 and up to 960 padded keys.
+Read the [instruction contract](../../software/docs/isa_spec.md#vector-matmul)
+for the encoding and bounds. An incompatible core faults on a vector
+instruction. Compile with the option disabled for that core.
+
+### Small integrated checks
+
+Use a fresh build directory and the project Python environment. Run from
+the repository root. These commands use the standard RTL with assertions,
+the synthesizable helper and special-function units, and 16 MiB of simulated
+memory. They do not need GPT-2 weights. Never reuse this runner for GPT-2.
+
+```sh
+set -eu
+work=$(mktemp -d)
+export PYTHONPATH=software PYTHONDONTWRITEBYTECODE=1
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+make -j1 -C rtl/verilator BUILD_DIR="$work/build" DRAM_SIZE_124M=16777216 test_decode run_program_synth
+export TACCEL_VECTOR_RUNNER="$work/build/run_program_synth/Vtaccel_top"
+python -m pytest -q software/tests/test_vector_*.py --verification-profile required
+python experiments/attention/vector.py "$TACCEL_VECTOR_RUNNER" "$work/b1" --batch 1 --start 16
+python experiments/attention/vector.py "$TACCEL_VECTOR_RUNNER" "$work/b16" --batch 16 --keep
+python experiments/attention/vector.py "$TACCEL_VECTOR_RUNNER" "$work/b32" --batch 32 --start 1
+```
+
+The two-layer test uses four 16-element heads, nonzero synthetic weights
+and a 64-key window. The software array reference builds the cache history.
+Each schedule runs two consecutive hardware steps. Step two uses the
+complete cache from its own first hardware step. Each step checks all logical
+logits, the entire cache, immutable weights, vector dispatches and vector
+busy cycles. A negative control clears the history and checks that the
+logits change. The test also compares prefill instruction bytes.
+
+Each `comparison.json` contains the program hashes and counters.
+`vector_busy_cycles` is included in `busy_cycles.systolic`. Do not add them.
+`--keep` preserves the final vector program, command, output, reference
+logits and cache under `replay/`. Keep the matching runner for replay.
+
+## Isolated active-row execution
+
+Compare separate and packed heads with full and active rows. This experiment builds its own simulator from a disposable source copy. Its private row encoding stays in that copy.
 
 ## Running the experiment
 

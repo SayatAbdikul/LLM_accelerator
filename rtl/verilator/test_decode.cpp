@@ -395,6 +395,27 @@ int main(int argc, char** argv) {
     CHK(dst_buf, 2);
     CHK(sreg,    3);
     CHK(flags,   1);
+    CHK(gemv,    0);
+    end_test();
+
+    // Only the pair (reserved source 2, S15) on MATMUL selects vector.
+    // S15 by itself has always been legal on an ordinary array multiply.
+    begin_test("decode_vector_escape");
+    for (uint64_t reg = 0; reg < 16; ++reg) {
+        const uint64_t word = (uint64_t(0x0A) << OPCODE_SHIFT) |
+                              (uint64_t(2) << R_DST_BUF_SHIFT) | (reg << R_SREG_SHIFT);
+        apply(word | (uint64_t(1) << R_SRC2_BUF_SHIFT));
+        CHK(illegal, 0);
+        CHK(gemv, 0);
+        apply(word | (uint64_t(3) << R_SRC2_BUF_SHIFT));
+        CHK(illegal, reg != 15);
+        CHK(gemv, reg == 15);
+        if (reg == 15) CHK(src2_buf, 1);
+    }
+    apply((uint64_t(0x0B) << OPCODE_SHIFT) | (uint64_t(3) << R_SRC2_BUF_SHIFT) |
+          (uint64_t(15) << R_SREG_SHIFT));
+    CHK(illegal, 1);
+    CHK(gemv, 0);
     end_test();
 
     // -----------------------------------------------------------------------

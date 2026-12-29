@@ -151,6 +151,7 @@ def emit_matmul_qkt_w8a16(cg: "CodeGenerator", node: "IRNode") -> None:
     # quantized with the same static scale this emitter would apply) —
     # no FP16 K copy exists, and Stage 2 + the pad-row zero-fill drop out.
     k_int8_from_cache = bool(node.attrs.get("k_int8_from_cache"))
+    vector = k_int8_from_cache and node.inputs[1] in cg.vector_key_loads
     if k_int8_from_cache:
         # Lazy import: emit.kv module-imports w8a16_emit._common, so a
         # module-level import here would be entry-order-circular.
@@ -162,10 +163,11 @@ def emit_matmul_qkt_w8a16(cg: "CodeGenerator", node: "IRNode") -> None:
         cg, node.inputs[0], M_pad, K_pad
     )
     if k_int8_from_cache:
-        k_cache_alloc = cg.mem.abuf.get(node.inputs[1])
+        key_buffer = cg.mem.wbuf if vector else cg.mem.abuf
+        k_cache_alloc = key_buffer.get(node.inputs[1])
         if k_cache_alloc is None:
             raise KeyError(
-                f"Missing ABUF allocation '{node.inputs[1]}' (int8 kv_load) "
+                f"Missing {'WBUF' if vector else 'ABUF'} allocation '{node.inputs[1]}' (int8 kv_load) "
                 f"for {node.name}"
             )
         # The kv_load pulled pad_dim(key_len) rows from the stream's own
@@ -178,7 +180,7 @@ def emit_matmul_qkt_w8a16(cg: "CodeGenerator", node: "IRNode") -> None:
                 "__zero_pad__", f"zeroing int8 K padding rows for '{node.name}'"
             )
             cg._emit_dma_load(
-                BUF_ABUF,
+                k_cache_alloc.buf_id,
                 k_cache_alloc.offset_units + (loaded_rows * K_pad) // UNIT,
                 (N_pad - loaded_rows) * K_pad,
                 3,
@@ -278,21 +280,20 @@ def emit_matmul_qkt_w8a16(cg: "CodeGenerator", node: "IRNode") -> None:
         cg._emit(SyncInsn(resource_mask=0b100))
         k_int8_off = k_int8_alloc.offset_units
 
-    # ----- Stage 3: BUF_COPY transpose K_int8 (ABUF) → K^T (WBUF) -----
-    # Same mechanism as the INT8 _emit_qkt path: 1-byte/elem transpose,
-    # source has N_pad // TILE row-tiles of TILE rows each.
-    length_units = (N_pad * K_pad) // UNIT
-    kt_wbuf = cg.mem.wbuf.alloc(f"kt_head{head_idx}_{node.name}", K_pad * N_pad)
-    cg._emit(
-        BufCopyInsn(
+    # Stage 3. Vector execution consumes the original token-major WBUF load.
+    # The array requires the transposed copy of ABUF.
+    if vector:
+        key_wbuf = k_cache_alloc
+    else:
+        key_wbuf = cg.mem.wbuf.alloc(f"kt_head{head_idx}_{node.name}", K_pad * N_pad)
+        cg._emit(BufCopyInsn(
             src_buf=BUF_ABUF, src_off=k_int8_off,
-            dst_buf=BUF_WBUF, dst_off=kt_wbuf.offset_units,
-            length=length_units,
+            dst_buf=BUF_WBUF, dst_off=key_wbuf.offset_units,
+            length=(N_pad * K_pad) // UNIT,
             src_rows=N_pad // TILE,
             transpose=1,
-        )
-    )
-    cg._emit(SyncInsn(resource_mask=0b001))
+        ))
+        cg._emit(SyncInsn(resource_mask=0b001))
 
     # M4-debug: free the FP32 K (k_loaded) and K_int8 ABUF regions now —
     # the K^T is in WBUF for the MATMUL, and K's last_use is this QKT
@@ -337,10 +338,8 @@ def emit_matmul_qkt_w8a16(cg: "CodeGenerator", node: "IRNode") -> None:
     for s in range(num_strips):
         # CONFIG_TILE for one Q strip: M=1 tile (16 rows), N=full N_pad, K=full K_pad.
         # Lever C: m_exact = the real query rows landing in THIS strip
-        # (clamped to the 16-row tile). The systolic MATMUL ignores it and
-        # still fills all 16 rows (junk in the pad rows); the DEQUANT that
-        # reuses this CONFIG walks only the real rows, so the QKT output's
-        # pad rows stay stale — masked-softmax downstream reads real rows only.
+        # The array fills all 16 rows. The vector unit writes only row 0.
+        # DEQUANT reuses this CONFIG and reads only the live rows.
         strip_rows = max(0, min(query_len - s * TILE, TILE))
         cg._emit(ConfigTileInsn(
             M=0, N=n_tiles - 1, K=k_tiles - 1,
@@ -350,9 +349,9 @@ def emit_matmul_qkt_w8a16(cg: "CodeGenerator", node: "IRNode") -> None:
         cg._emit(
             MatmulInsn(
                 src1_buf=BUF_ABUF, src1_off=q_strip_off,
-                src2_buf=BUF_WBUF, src2_off=kt_wbuf.offset_units,
+                src2_buf=BUF_WBUF, src2_off=key_wbuf.offset_units,
                 dst_buf=BUF_ACCUM, dst_off=0,
-                flags=0,
+                flags=0, vector=vector,
             )
         )
         cg._emit(SyncInsn(resource_mask=0b010))
@@ -374,7 +373,7 @@ def emit_matmul_qkt_w8a16(cg: "CodeGenerator", node: "IRNode") -> None:
     # inside generate(); idempotent free here for unit tests.
     cg.mem.abuf.free(f"{node.name}__q_int8")
     cg.mem.abuf.free(f"{node.name}__k_int8")
-    cg.mem.wbuf.free(f"kt_head{head_idx}_{node.name}")
+    cg.mem.wbuf.free(key_wbuf.name)
     cg.mem.wbuf.free(f"_qkt_pc_{node.name}")
 
     # Trace event: FP32 scores tile. The recorded scale is the composite

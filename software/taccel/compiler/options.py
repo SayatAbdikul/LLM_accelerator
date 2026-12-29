@@ -12,6 +12,9 @@ class CompilerOptions:
     reuse_fc2_quantization: bool = False
     shared_data_layout: bool = False
     deduplicate_data: bool = False
+    # Target has the optional one-query MATMUL extension. Older RTL faults
+    # on its escape encoding, so enabling it must be an explicit choice.
+    qkt_vector: bool = False
 
 
 COMPILER_TARGETS = frozenset({"rtl-gen2", "research-golden"})

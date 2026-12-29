@@ -3,7 +3,7 @@
 **Decision locked:** 2026-05-15
 **Contract status:** effective and implemented for the causal W8A16 target
 **Last documentation reconciliation:** 2026-09-03; tiny-model conformance
-wording, implementation status and revision log amended 2026-12-28
+wording, implementation status and revision log amended 2026-12-29
 
 This record freezes the maintained hardware-target ISA generation and records later compatible
 amendments. The exact current field layout and support matrix live in
@@ -145,8 +145,17 @@ The 2026-07-10 `m_exact` amendment assigns `CONFIG_TILE[27:16]`:
 - zero preserves the original padded `(M+1)×16` row count;
 - nonzero gives the exact SFU row count.
 
-MATMUL and helper engines continue to use padded tile geometry. The default
+Ordinary MATMUL and helper engines use padded tile geometry. The default
 zero encoding preserves old words byte-for-byte.
+
+### Optional vector MATMUL
+
+The 2026-12-29 amendment assigns the previously illegal MATMUL combination
+`src2_buf=3` and `sreg=15` to [MATMUL.V](isa_spec.md#vector-matmul).
+The extension reads one signed INT8 query and token-major keys.
+It requires `m_exact=1` and overwrites only the corresponding INT32 score row.
+It shares the array's SYNC bit and serializes with DMA. Every previously legal
+encoding retains its meaning. The default compiler target uses ordinary MATMUL.
 
 ### Transposed LOAD
 
@@ -158,9 +167,8 @@ both fields as zero.
 ### INT4 research extension
 
 Python assigns `CONFIG_TILE[28]` to `weight_int4` and implements packing plus
-golden execution. This is not frozen hardware functionality: RTL does not
-decode bit 28. Hardware-target bundles must leave it zero until a separate
-hardware revision is approved.
+golden execution for ordinary MATMUL. Hardware-target bundles must leave it
+zero. The array ignores this bit and MATMUL.V rejects it.
 
 ## Conformance policy
 
@@ -283,6 +291,7 @@ Remaining work is not a generation-freeze blocker:
 | 2026-12-28 | RTL: the six retired generation-1 SFU opcodes fault with `FAULT_ILLEGAL_OP` as specified; they had reported `FAULT_BAD_BUF` (`a3252ca`) |
 | 2026-12-28 | RTL: as-synthesized SFU corrected (`584e33c`). With `SFU_SYNTH_NO_DPI` DEQUANT did not capture ACCUM and the scale registers were read as raw FP16 bits. Same commit: a -0.0, infinite or NaN scale register is decoded exactly, and INT32 to FP32 at the DEQUANT capture rounds to nearest-even. The golden model, its pin and every band are unchanged; no frozen fixture changed |
 | 2026-12-28 | Verification of the four entries above: the Verilator and co-simulation gates recorded in `docs/project_status.md`. The synthesis gates of change-procedure step 7 were not run for any of them |
+| 2026-12-29 | Added optional MATMUL.V and updated six dependency hashes. The simulator blob remains `cc1bc64f34bf7b5a53a5760bcd500dca10cb8080`. An isolated regeneration of all ten generation-2 cases reproduced all 44 raw payloads byte for byte. Only the generating commit in each regenerated metadata file differed. The original fixture pins remain in force. |
 
 ## Change procedure
 

@@ -56,6 +56,11 @@ module decode_unit
   // Overlapping field positions are read directly from insn_data so the check
   // remains format-local and does not depend on downstream aliases.
   // -------------------------------------------------------------------------
+  // The vector escape uses an otherwise illegal buffer ID. Old cores
+  // therefore fault instead of treating token-major keys as a dense B tile.
+  logic gemv;
+  assign gemv = (opcode_raw == OP_MATMUL) && (insn_data[40:39] == 2'b11) &&
+                (insn_data[4:1] == 4'hf);
   logic illegal_buf;
   always_comb begin
     illegal_buf = 1'b0;
@@ -71,7 +76,7 @@ module decode_unit
         5'h17, 5'h18, 5'h19, 5'h1A, 5'h1B,
         5'h1D, 5'h1E, 5'h1F: begin
           if (insn_data[58:57] == 2'b11 ||
-              insn_data[40:39] == 2'b11 ||
+              (insn_data[40:39] == 2'b11 && !gemv) ||
               insn_data[22:21] == 2'b11)
             illegal_buf = 1'b1;
         end
@@ -125,9 +130,10 @@ module decode_unit
     insn.illegal = illegal_opcode || illegal_buf || illegal_attn_reserved;
 
     // R-type fields
+    insn.gemv     = gemv;
     insn.src1_buf = insn_data[58:57];
     insn.src1_off = insn_data[56:41];
-    insn.src2_buf = insn_data[40:39];
+    insn.src2_buf = gemv ? BUF_WBUF : insn_data[40:39];
     insn.src2_off = insn_data[38:23];
     insn.dst_buf  = insn_data[22:21];
     insn.dst_off  = insn_data[20:5];
@@ -161,6 +167,7 @@ module decode_unit
     insn.c_tile_m = insn_data[58:49];
     insn.c_tile_n = insn_data[48:39];
     insn.c_tile_k = insn_data[38:29];
+    insn.c_weight_int4 = insn_data[28];
     // m_exact (freeze §6 rev 2026-07-10): exact SFU row count; 0 = full
     // tiles (legacy). Pre-existing bundles carry zeros in [27:16] (the
     // bits were ignored), so decode stays backward byte-compatible.

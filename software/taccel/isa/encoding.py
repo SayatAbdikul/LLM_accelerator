@@ -2,6 +2,7 @@
 import struct
 from .opcodes import (
     Opcode, InsnFormat, OPCODE_FORMAT, RETIRED_OPCODES,
+    BUF_WBUF, MATMUL_VECTOR_ESCAPE,
     OPCODE_SHIFT, OPCODE_MASK,
     R_SRC1_BUF_SHIFT, R_SRC1_OFF_SHIFT, R_SRC2_BUF_SHIFT, R_SRC2_OFF_SHIFT,
     R_DST_BUF_SHIFT, R_DST_OFF_SHIFT, R_SREG_SHIFT, R_FLAGS_SHIFT,
@@ -66,13 +67,16 @@ def encode(insn: Instruction) -> bytes:
     fmt = OPCODE_FORMAT[insn.opcode]
 
     if fmt == InsnFormat.R_TYPE:
+        src2_buf, sreg = insn.src2_buf, insn.sreg
+        if isinstance(insn, MatmulInsn) and insn.vector:
+            src2_buf, sreg = MATMUL_VECTOR_ESCAPE
         word |= (insn.src1_buf & MASK_2BIT) << R_SRC1_BUF_SHIFT
         word |= (insn.src1_off & MASK_16BIT) << R_SRC1_OFF_SHIFT
-        word |= (insn.src2_buf & MASK_2BIT) << R_SRC2_BUF_SHIFT
+        word |= (src2_buf & MASK_2BIT) << R_SRC2_BUF_SHIFT
         word |= (insn.src2_off & MASK_16BIT) << R_SRC2_OFF_SHIFT
         word |= (insn.dst_buf & MASK_2BIT) << R_DST_BUF_SHIFT
         word |= (insn.dst_off & MASK_16BIT) << R_DST_OFF_SHIFT
-        word |= (insn.sreg & MASK_4BIT) << R_SREG_SHIFT
+        word |= (sreg & MASK_4BIT) << R_SREG_SHIFT
         word |= (insn.flags & 0x1) << R_FLAGS_SHIFT
 
     elif fmt == InsnFormat.M_TYPE:
@@ -140,15 +144,19 @@ def decode(data: bytes) -> Instruction:
 
     if fmt == InsnFormat.R_TYPE:
         cls = _R_TYPE_CLASSES[opcode]
+        src2_buf = (word >> R_SRC2_BUF_SHIFT) & MASK_2BIT
+        sreg = (word >> R_SREG_SHIFT) & MASK_4BIT
+        vector = opcode == Opcode.MATMUL and (src2_buf, sreg) == MATMUL_VECTOR_ESCAPE
         return cls(
             src1_buf=(word >> R_SRC1_BUF_SHIFT) & MASK_2BIT,
             src1_off=(word >> R_SRC1_OFF_SHIFT) & MASK_16BIT,
-            src2_buf=(word >> R_SRC2_BUF_SHIFT) & MASK_2BIT,
+            src2_buf=BUF_WBUF if vector else src2_buf,
             src2_off=(word >> R_SRC2_OFF_SHIFT) & MASK_16BIT,
             dst_buf=(word >> R_DST_BUF_SHIFT) & MASK_2BIT,
             dst_off=(word >> R_DST_OFF_SHIFT) & MASK_16BIT,
-            sreg=(word >> R_SREG_SHIFT) & MASK_4BIT,
+            sreg=0 if vector else sreg,
             flags=(word >> R_FLAGS_SHIFT) & 0x1,
+            **({"vector": True} if vector else {}),
         )
 
     elif fmt == InsnFormat.M_TYPE:

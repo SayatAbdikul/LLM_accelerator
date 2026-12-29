@@ -18,10 +18,11 @@ integer compatibility helpers at 0x0B, 0x0C, 0x0D, 0x11, and 0x13 remain
 implemented.
 
 Current extensions inside formerly reserved fields are:
+  - MATMUL src2_buf=3 plus sreg=15 for a single query against rows of keys;
   - M-type [6:3] ``cols_log2`` and [0] ``transpose`` for transposed LOAD;
-  - CONFIG_TILE [27:16] ``m_exact`` for the exact SFU row count;
-  - CONFIG_TILE [28] ``weight_int4`` in Python only. RTL ignores bit [28], so
-    hardware-target programs must leave it zero.
+  - CONFIG_TILE [27:16] ``m_exact`` for the exact SFU row count and vector check;
+  - CONFIG_TILE [28] ``weight_int4`` in Python only. Hardware-target programs
+    must leave it zero. Vector MATMUL rejects INT4.
 
 See ``software/docs/isa_spec.md`` for the complete support and field matrix.
 """
@@ -123,7 +124,7 @@ OPCODE_FORMAT = {
 BUF_ABUF = 0b00      # Activation buffer (128 KB, INT8)
 BUF_WBUF = 0b01      # Weight buffer     (256 KB, INT8)
 BUF_ACCUM = 0b10     # Accumulator       ( 64 KB, INT32, little-endian)
-BUF_RESERVED = 0b11  # Reserved — raises illegal-buffer fault
+BUF_RESERVED = 0b11  # Illegal buffer ID. Also used in the vector escape below.
 
 BUFFER_NAMES = {BUF_ABUF: "ABUF", BUF_WBUF: "WBUF", BUF_ACCUM: "ACCUM"}
 
@@ -160,6 +161,11 @@ R_DST_BUF_SHIFT = 21
 R_DST_OFF_SHIFT = 5
 R_SREG_SHIFT = 1
 R_FLAGS_SHIFT = 0
+# This pair has no legal buffer interpretation on earlier hardware. S15
+# on its own remains a valid (ignored) field on ordinary MATMUL.
+MATMUL_VECTOR_ESCAPE = (BUF_RESERVED, 0xF)  # wire (src2_buf, sreg)
+MATMUL_VECTOR_WIDTHS = (16, 32, 64)
+MATMUL_VECTOR_MAX_KEYS = 960
 
 # M-type fields (LOAD / STORE)
 # Effective DRAM byte address = addr_regs[ADDR_REG] + DRAM_OFF × 16
@@ -200,8 +206,7 @@ C_WEIGHT_INT4_SHIFT = 28
 # m_exact (freeze §6 rev 2026-07-10). Bits [27:16] of CONFIG_TILE carry an
 # exact SFU row count: 0 = full tiles ((M+1)*16 rows, legacy — every
 # pre-existing bundle encodes 0), k>0 = the SFU row loops walk exactly k
-# rows. Consumed ONLY by the SFU engine (RTL: sfu_engine dispatch_m_rows_w
-# mux; golden: the SFU _exec_* row bounds). Systolic MATMUL and the helper
+# rows. Vector MATMUL requires m_exact=1. Systolic MATMUL and the helper
 # engine keep the tile-quantized (M+1)*16. Encoder-additive inside the free
 # C-type bits — default 0 keeps every existing CONFIG_TILE bit-identical.
 C_M_EXACT_SHIFT = 16

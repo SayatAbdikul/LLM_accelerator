@@ -26,6 +26,7 @@ MNEMONIC_MAP = {
     "STORE": Opcode.STORE,
     "BUF_COPY": Opcode.BUF_COPY,
     "MATMUL": Opcode.MATMUL,
+    "MATMUL.V": Opcode.MATMUL,
     "REQUANT": Opcode.REQUANT,
     "REQUANT_PC": Opcode.REQUANT_PC,
     "SCALE_MUL": Opcode.SCALE_MUL,
@@ -112,11 +113,15 @@ def parse_line(line: str) -> Tuple[Optional[str], Optional[Instruction]]:
         for part in args_str.split(','):
             k, v = part.strip().split('=')
             params[k.strip().upper()] = parse_int(v.strip())
+        if params.get('WEIGHT_INT4', 0) not in (0, 1):
+            raise SyntaxError("weight_int4 must be 0 or 1")
         # Subtract 1 for encoding (tile_count → 0-based)
         return label, ConfigTileInsn(
             M=params['M'] - 1,
             N=params['N'] - 1,
             K=params['K'] - 1,
+            m_exact=params.get('M_EXACT', 0),
+            weight_int4=bool(params.get('WEIGHT_INT4', 0)),
         )
 
     elif opcode == Opcode.CONFIG_ATTN:
@@ -168,8 +173,22 @@ def parse_line(line: str) -> Tuple[Optional[str], Optional[Instruction]]:
         params = _parse_kv_or_positional_bufcopy(args_str)
         return label, BufCopyInsn(**params)
 
+    elif mnemonic == "MATMUL.V":
+        # A distinct mnemonic prevents an old assembler from silently
+        # ignoring a mode option and emitting an ordinary MATMUL.
+        parts = [p.strip() for p in args_str.split(',')]
+        if len(parts) != 3 or not all(BUF_REF_RE.fullmatch(p) for p in parts):
+            raise SyntaxError("MATMUL.V expects ABUF[offset], WBUF[offset], ACCUM[offset]")
+        src1, src2, dst = map(parse_buf_ref, parts)
+        return label, MatmulInsn(
+            src1_buf=src1[0], src1_off=src1[1], src2_buf=src2[0], src2_off=src2[1],
+            dst_buf=dst[0], dst_off=dst[1], vector=True,
+        )
+
     elif opcode in (Opcode.MATMUL, Opcode.REQUANT, Opcode.REQUANT_PC,
                     Opcode.SCALE_MUL, Opcode.VADD, Opcode.DEQUANT_ADD):
+        if opcode == Opcode.MATMUL and re.search(r'\bvector\s*=', args_str, re.I):
+            raise SyntaxError("Use the MATMUL.V mnemonic for vector execution")
         return label, _parse_r_type(opcode, args_str)
 
     raise SyntaxError(f"Unhandled mnemonic: {mnemonic}")

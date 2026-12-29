@@ -21,6 +21,7 @@ struct SystolicWindowTraceRecord {
   uint64_t retire_pc = 0;
   int retire_opcode = 0;
   bool sys_busy = false;
+  bool vector_busy = false;
   bool dma_busy = false;
   bool helper_busy = false;
   bool sfu_busy = false;
@@ -87,7 +88,8 @@ inline SystolicWindowTraceRecord capture_systolic_window_record(
   rec.retire_valid = retire_valid;
   rec.retire_pc = retire_pc;
   rec.retire_opcode = retire_opcode;
-  rec.sys_busy = (root->taccel_top__DOT__u_systolic__DOT__state != SYSTOLIC_TRACE_ST_IDLE);
+  rec.sys_busy = root->taccel_top__DOT__sys_busy;
+  rec.vector_busy = root->taccel_top__DOT__gemv_busy;
   rec.dma_busy = (root->taccel_top__DOT__u_dma__DOT__state != 0);
   rec.helper_busy = root->taccel_top__DOT__helper_busy;
   rec.sfu_busy = root->taccel_top__DOT__sfu_busy;
@@ -145,8 +147,7 @@ class SystolicWindowCollector {
     if (retire_valid && retire_pc == end_pc_) {
       saw_end_retire_ = true;
     }
-    if (saw_end_retire_ &&
-        root->taccel_top__DOT__u_systolic__DOT__state == SYSTOLIC_TRACE_ST_IDLE) {
+    if (saw_end_retire_ && !root->taccel_top__DOT__sys_busy) {
       completed_ = true;
       active_ = false;
       trace_.completed = true;
@@ -201,6 +202,7 @@ inline std::string systolic_window_trace_to_json(const SystolicWindowTrace& trac
       oss << "      \"retire_opcode\": null,\n";
     }
     oss << "      \"sys_busy\": " << (rec.sys_busy ? "true" : "false") << ",\n";
+    oss << "      \"vector_busy\": " << (rec.vector_busy ? "true" : "false") << ",\n";
     oss << "      \"dma_busy\": " << (rec.dma_busy ? "true" : "false") << ",\n";
     oss << "      \"helper_busy\": " << (rec.helper_busy ? "true" : "false") << ",\n";
     oss << "      \"sfu_busy\": " << (rec.sfu_busy ? "true" : "false") << ",\n";

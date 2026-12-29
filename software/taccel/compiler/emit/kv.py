@@ -198,6 +198,25 @@ def emit_kv_store(cg: "CodeGenerator", node: IRNode) -> None:
     cg._emit(SyncInsn(resource_mask=0b001))
 
 
+def direct_vector_key(cg: "CodeGenerator", load: IRNode, consumer: IRNode) -> bool:
+    """Redirect only an adjacent, single-use full-cache load. Keep explicit bindings."""
+    from ..qkt_selection import select_qkt_vector
+
+    attrs = load.attrs
+    tokens = int(attrs.get("tokens", 1))
+    if (attrs.get("kind") != "key" or attrs.get("dtype") != "int8"
+            or not attrs.get("decode") or attrs.get("kv_prefetched")
+            or any(k in attrs for k in ("dst", "dst_buf", "dst_off_units", "xfer_bytes"))
+            or consumer.op != "matmul_qkt" or len(consumer.inputs) != 2
+            or consumer.inputs[1] != load.name or consumer.inputs[0] == load.name
+            or cg.last_uses.get(load.name) != cg.current_node_idx + 1
+            or tokens <= 1 or tokens != consumer.attrs.get("key_len")
+            or tuple(load.output_shape) != (tokens, cg.config.d_head)
+            or tuple(consumer.output_shape) != (1, tokens)):
+        return False
+    return select_qkt_vector(cg, consumer, source="raw")
+
+
 def emit_kv_load(cg: "CodeGenerator", node: IRNode) -> None:
     # Item-1 KV prefetch: this V tile was already streamed into WBUF (and its
     # alloc registered under this node's name) by the PREVIOUS head's AV MATMUL
@@ -214,7 +233,7 @@ def emit_kv_load(cg: "CodeGenerator", node: IRNode) -> None:
     # Lever A2: `dst="wbuf"` loads the tile straight into WBUF (the
     # MATMUL src2 home), skipping the ABUF staging + helper BUF_COPY.
     # Precedent: the pc_scale vectors already DMA-load into WBUF.
-    if str(node.attrs.get("dst", "")) == "wbuf":
+    if str(node.attrs.get("dst", "")) == "wbuf" or node.name in cg.vector_key_loads:
         dst_buf = BUF_WBUF
     tokens = int(node.attrs.get("tokens", 1))
     dtype_int8 = str(node.attrs.get("dtype", "")) == "int8"

@@ -123,6 +123,9 @@ module taccel_sva
   input logic                   helper_dispatch,
   input logic                   dma_busy,
   input logic                   sys_busy,
+  input logic                   gemv_busy,
+  input logic                   array_busy,
+  input logic                   insn_gemv,
   input logic                   sfu_busy,
   input logic                   helper_busy,
   input logic                   scale_we,
@@ -615,6 +618,17 @@ module taccel_sva
       sfu_busy |-> !(dma_busy || sys_busy || helper_busy))
     else `TACCEL_SVA_CTRL_MSG;
 
+  // The two MATMUL datapaths share the systolic slot. Only an ordinary
+  // array operation may overlap DMA, even when SYS_DMA_OVERLAP is set.
+  a_gemv_exclusive: assert property (@(posedge clk) disable iff (!sva_en_q)
+      gemv_busy |-> (sys_busy && !array_busy && !dma_busy && !dma_dispatch))
+    else `TACCEL_SVA_CTRL_MSG;
+
+  a_matmul_owner: assert property (@(posedge clk) disable iff (!sva_en_q)
+      sys_dispatch |=> (sys_busy && (gemv_busy == $past(insn_gemv)) &&
+                         (array_busy != gemv_busy)))
+    else `TACCEL_SVA_CTRL_MSG;
+
   // With SYS_DMA_OVERLAP=0 (serialized control build) the DMA and the systolic
   // controller are never busy together.
   a_no_dma_sys_overlap_when_serialized: assert property (@(posedge clk) disable iff (!sva_en_q)
@@ -755,6 +769,9 @@ bind taccel_top taccel_sva #(
   .helper_dispatch        (helper_dispatch),
   .dma_busy               (dma_busy),
   .sys_busy               (sys_busy),
+  .gemv_busy              (gemv_busy),
+  .array_busy             (array_busy),
+  .insn_gemv              (insn.gemv),
   .sfu_busy               (sfu_busy),
   .helper_busy            (helper_busy),
   .scale_we               (scale_we),

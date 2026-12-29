@@ -5,10 +5,16 @@ a Python compiler/runtime stack. The maintained compute path is GPT-2-class
 decoder inference with INT8 weights, FP16 activation storage, INT32 systolic
 accumulation, and FP32 internal special-function arithmetic.
 
-The hardware contains a 16×16 INT8 systolic array, DMA engine, blocking helper
-engine, synthesizable SFU, three on-chip SRAMs, and an in-order issue unit. The
+The hardware contains a 16×16 INT8 systolic array, an optional 16-lane vector
+unit, a DMA engine, a blocking helper engine, a synthesizable SFU, three
+on-chip SRAMs, and an in-order issue unit. The
 software provides the ISA, assembler, model frontends, quantization, compiler,
 golden simulator, host runtime, fixtures, and RTL co-simulation tools.
+
+The compiler uses the array by default. On a core with `GEMV_ENABLE=1`,
+`CompilerOptions(qkt_vector=True)` allows [single-query attention](experiments/attention/README.md#integrated-vector-execution)
+to read cached keys in token order. The option leaves prefill, projections
+and feed-forward layers on their existing paths.
 
 > **Documentation state:** October 13 numerical changes against `ffd71e8`;
 > current validation is tracked in [the numerical report](docs/numerical_quality_results.md).
@@ -258,6 +264,9 @@ results without naming the preset.
   The exact rules are in `software/docs/isa_spec.md`.
 - `systolic/` implements the chained 16×16 INT8 array and INT32 tiled
   accumulation.
+- `gemv_controller.svh` implements [MATMUL.V](software/docs/isa_spec.md#vector-matmul).
+  The vector unit shares the array's issue slot, memory ports and SYNC bit.
+  The controller serializes this operation with DMA.
 - `blocking_helper_engine.sv` implements the retained generation-1 helper
   operations: REQUANT, REQUANT_PC, SCALE_MUL, VADD, and DEQUANT_ADD.
 - `sfu_engine.sv` implements the active generation-2 W8A16 path. Long

@@ -35,6 +35,7 @@
 `define TACCEL_TOP_SV
 
 `include "taccel_pkg.sv"
+`include "gemv_controller.svh"
 
 module taccel_top
   import taccel_pkg::*;
@@ -54,7 +55,9 @@ module taccel_top
   // Allow DMA || Systolic concurrency (the weight-prefetch lever). Separate
   // A/S channels permit accesses to different physical buffers; simultaneous
   // same-buffer requests fault. Set 0 for the serialized measurement control.
-  parameter bit SYS_DMA_OVERLAP = 1'b1
+  parameter bit SYS_DMA_OVERLAP = 1'b1,
+  // Removing the optional single-query datapath makes its escape fault.
+  parameter bit GEMV_ENABLE = 1'b1
 )
 (
   input  logic        clk,
@@ -257,7 +260,7 @@ module taccel_top
   logic [9:0]  tile_m_in, tile_n_in, tile_k_in;
   logic [11:0] m_exact_in;
   logic [9:0]  tile_m, tile_n, tile_k;
-  logic [11:0] m_exact;   // exact SFU row count (0 = full tiles); SFU-only
+  logic [11:0] m_exact;   // SFU rows (0 = full tiles). GEMV also requires 1.
   logic        tile_valid;
   logic        attn_we;
   logic [11:0] attn_query_row_base_in;
@@ -308,6 +311,8 @@ module taccel_top
   // reading (the snapshot anchor PC can retire mid-drain). Pure Verilator
   // pragma — no RTL/synthesis semantic change (taccel_top house style).
   logic sys_busy /* verilator public_flat_rd */;
+  logic gemv_busy /* verilator public_flat_rd */;
+  logic array_busy;
   logic sfu_busy /* verilator public_flat_rd */, helper_busy /* verilator public_flat_rd */;
 
   // -----------------------------------------------------------------------
@@ -866,6 +871,8 @@ module taccel_top
         obs_sfu_issue_opcode_q <= insn.opcode;
       end
 
+      if (gemv_busy && (dma_busy || array_busy))
+        obs_forbidden_overlap_violation_q <= 1'b1;
       if (helper_busy && (dma_busy || sys_busy || sfu_busy))
         obs_forbidden_overlap_violation_q <= 1'b1;
       if (sfu_busy && (dma_busy || sys_busy || helper_busy))
@@ -975,7 +982,8 @@ module taccel_top
   );
 
   control_unit #(
-    .SYS_DMA_OVERLAP(SYS_DMA_OVERLAP)
+    .SYS_DMA_OVERLAP(SYS_DMA_OVERLAP),
+    .GEMV_ENABLE    (GEMV_ENABLE)
   ) u_ctrl (
     .clk            (clk),
     .rst_n          (rst_n),
@@ -1012,6 +1020,7 @@ module taccel_top
     .helper_dispatch(helper_dispatch),
     .dma_busy       (dma_busy),
     .sys_busy       (sys_busy),
+    .gemv_busy      (gemv_busy),
     .sfu_busy       (sfu_busy),
     .helper_busy    (helper_busy),
     .ext_fault      (ext_fault_w),
@@ -1213,12 +1222,70 @@ module taccel_top
     .dma_b_ready     (m_axi_b_ready)
   );
 
+  // MATMUL shares one issue slot, one SYNC bit and the existing SRAM ports.
+  // Select the owner by its latched busy state, never by the current opcode.
+  logic array_a_en, array_a_we, array_b_en, array_w_en, array_step;
+  logic [1:0] array_a_buf, array_b_buf;
+  logic [15:0] array_a_row, array_b_row, array_w_row;
+  logic [127:0] array_a_wdata;
+  logic [2:0] array_phase, gemv_phase;
+  logic gemv_read, gemv_write;
+  logic [15:0] gemv_query_row, gemv_key_row, gemv_score_row;
+  logic [127:0] gemv_score_data;
+
+  assign sys_busy = array_busy || gemv_busy;
+  assign sys_sram_a_en    = gemv_busy ? gemv_write      : array_a_en;
+  assign sys_sram_a_we    = gemv_busy ? gemv_write      : array_a_we;
+  assign sys_sram_a_buf   = gemv_busy ? BUF_ACCUM       : array_a_buf;
+  assign sys_sram_a_row   = gemv_busy ? gemv_score_row  : array_a_row;
+  assign sys_sram_a_wdata = gemv_busy ? gemv_score_data : array_a_wdata;
+  assign sys_sram_b_en    = gemv_busy ? gemv_read       : array_b_en;
+  assign sys_sram_b_buf   = gemv_busy ? BUF_ABUF        : array_b_buf;
+  assign sys_sram_b_row   = gemv_busy ? gemv_query_row  : array_b_row;
+  assign sys_sram_w_en    = gemv_busy ? gemv_read       : array_w_en;
+  assign sys_sram_w_row   = gemv_busy ? gemv_key_row    : array_w_row;
+  assign sys_obs_phase_w  = gemv_busy ? gemv_phase      : array_phase;
+  assign sys_obs_step_enable_w = gemv_busy ? ((gemv_phase == 2) || (gemv_phase == 4))
+                                           : array_step;
+
+  if (GEMV_ENABLE) begin : g_gemv
+    gemv_controller u_gemv (
+      .clk        (clk),
+      .rst_n      (rst_n),
+      .dispatch   (sys_dispatch && insn.gemv),
+      .tile_n     (tile_n[5:0]),
+      .tile_k     (tile_k[1:0]),
+      .query_base (insn.src1_off),
+      .key_base   (insn.src2_off),
+      .score_base (insn.dst_off),
+      .busy       (gemv_busy),
+      .read_en    (gemv_read),
+      .query_row  (gemv_query_row),
+      .key_row    (gemv_key_row),
+      .query_data (sys_sram_b_rdata),
+      .key_data   (sys_sram_w_rdata),
+      .write_en   (gemv_write),
+      .score_row  (gemv_score_row),
+      .score_data (gemv_score_data),
+      .obs_phase  (gemv_phase)
+    );
+  end else begin : g_no_gemv
+    assign gemv_busy       = 1'b0;
+    assign gemv_read       = 1'b0;
+    assign gemv_write      = 1'b0;
+    assign gemv_query_row  = '0;
+    assign gemv_key_row    = '0;
+    assign gemv_score_row  = '0;
+    assign gemv_score_data = '0;
+    assign gemv_phase      = '0;
+  end
+
   systolic_controller #(
     .SYSTOLIC_ARCH_MODE(SYSTOLIC_ARCH_MODE)
   ) u_systolic (
     .clk             (clk),
     .rst_n           (rst_n),
-    .dispatch        (sys_dispatch),
+    .dispatch        (sys_dispatch && !insn.gemv),
     .tile_m          (tile_m),
     .tile_n          (tile_n),
     .tile_k          (tile_k),
@@ -1229,23 +1296,23 @@ module taccel_top
     .dst_buf         (insn.dst_buf),
     .dst_off         (insn.dst_off),
     .flags_accumulate(insn.flags),
-    .sys_busy        (sys_busy),
-    .sram_a_en       (sys_sram_a_en),
-    .sram_a_we       (sys_sram_a_we),
-    .sram_a_buf      (sys_sram_a_buf),
-    .sram_a_row      (sys_sram_a_row),
-    .sram_a_wdata    (sys_sram_a_wdata),
+    .sys_busy        (array_busy),
+    .sram_a_en       (array_a_en),
+    .sram_a_we       (array_a_we),
+    .sram_a_buf      (array_a_buf),
+    .sram_a_row      (array_a_row),
+    .sram_a_wdata    (array_a_wdata),
     .sram_a_rdata    (sys_sram_a_rdata),
-    .sram_b_en       (sys_sram_b_en),
-    .sram_b_buf      (sys_sram_b_buf),
-    .sram_b_row      (sys_sram_b_row),
+    .sram_b_en       (array_b_en),
+    .sram_b_buf      (array_b_buf),
+    .sram_b_row      (array_b_row),
     .sram_b_rdata    (sys_sram_b_rdata),
-    .sram_w_en       (sys_sram_w_en),
-    .sram_w_row      (sys_sram_w_row),
+    .sram_w_en       (array_w_en),
+    .sram_w_row      (array_w_row),
     .sram_w_rdata    (sys_sram_w_rdata),
     .obs_a_preclear  (sys_a_preclear_w),
-    .obs_phase       (sys_obs_phase_w),
-    .obs_step_enable (sys_obs_step_enable_w)
+    .obs_phase       (array_phase),
+    .obs_step_enable (array_step)
   );
 
   sram_subsystem u_sram (
