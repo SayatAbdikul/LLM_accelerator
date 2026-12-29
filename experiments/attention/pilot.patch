@@ -1,0 +1,136 @@
+--- a/rtl/common/src/systolic/systolic_controller.sv
++++ b/rtl/common/src/systolic/systolic_controller.sv
+@@ -24,6 +24,7 @@
+   input  logic                 clk,
+   input  logic                 rst_n,
+   input  logic                 dispatch,
++  input  logic [3:0]           pilot_rows,
+
+   input  logic [9:0]           tile_m,
+   input  logic [9:0]           tile_n,
+@@ -101,6 +102,18 @@
+   } state_t;
+
+   state_t state;
++  logic [4:0] active_q;
++  always_ff @(posedge clk or negedge rst_n) begin
++    if (!rst_n) active_q <= 5'd16;
++    else if ((state == ST_IDLE) && dispatch) begin
++      if (pilot_rows != 0) begin
++        assert (tile_m == 0 && !flags_accumulate && src1_buf == BUF_ABUF &&
++                src2_buf == BUF_WBUF && dst_buf == BUF_ACCUM && dst_off == 0);
++        $display("PILOT_ROWS %0d", pilot_rows);
++      end
++      active_q <= pilot_rows == 0 ? 5'd16 : {1'b0, pilot_rows};
++    end
++  end
+
+   logic [1:0]  src1_buf_q, src2_buf_q, dst_buf_q;
+   logic [15:0] src1_off_q, src2_off_q, dst_off_q;
+@@ -340,7 +353,7 @@
+           for (int col_idx = 0; col_idx < SYS_DIM; col_idx = col_idx + 1)
+             a_tile_scratch[a_buf_sel_q][a_load_row_q[3:0]][col_idx] <= sram_b_rdata[(col_idx * 8) +: 8];
+
+-          if (a_load_row_q == 5'd15) begin
++          if (a_load_row_q == active_q - 5'd1) begin
+             lane_q <= 6'd0;
+             state <= ST_READ_REQ;
+           end else begin
+@@ -388,7 +401,7 @@
+           end else begin
+             // Last K-tile: stream the 16 data lanes followed by the full skew
+             // flush (chained: 30 zero-injection lanes), then drain the tile.
+-            if (int'(lane_q) == ((SYSTOLIC_ARCH_MODE == SYS_MODE_CHAINED) ? (CHAIN_TOTAL_STEPS - 1) : (SYS_DIM - 1))) begin
++            if (int'(lane_q) == ((SYSTOLIC_ARCH_MODE == SYS_MODE_CHAINED) ? (CHAIN_TOTAL_STEPS - SYS_DIM + int'(active_q) - 1) : (SYS_DIM - 1))) begin
+               lane_q      <= 6'd0;
+               drain_row_q <= 5'd0;
+               drain_grp_q <= 2'd0;
+@@ -426,7 +439,7 @@
+         ST_DRAIN_WR: begin
+           if (drain_grp_q == 2'd3) begin
+             drain_grp_q <= 2'd0;
+-            if (drain_row_q == 5'd15) begin
++            if (drain_row_q == active_q - 5'd1) begin
+               // Tile complete. Move to next n/m tile.
+               ktile_q <= 11'd0;
+               if (ntile_q + 11'd1 < n_tiles_q) begin
+@@ -518,7 +531,7 @@
+         // Read-ahead for the next scratch row (ld_row_w == a_load_row_q + 1)
+         // while latching the current one. Skip once the last row (15) is being
+         // latched — there is no row 16 to fetch.
+-        if (ld_row_w <= 5'd15) begin
++        if (ld_row_w < active_q) begin
+           sram_b_en = 1'b1;
+           sram_b_buf = src1_buf_q;
+           sram_b_row = src1_load_row_addr[15:0];
+--- a/rtl/common/src/taccel_top.sv
++++ b/rtl/common/src/taccel_top.sv
+@@ -1219,6 +1219,7 @@
+     .clk             (clk),
+     .rst_n           (rst_n),
+     .dispatch        (sys_dispatch),
++    .pilot_rows      (insn.sreg),
+     .tile_m          (tile_m),
+     .tile_n          (tile_n),
+     .tile_k          (tile_k),
+--- a/software/taccel/compiler/frontend/nanogpt_adapter.py
++++ b/software/taccel/compiler/frontend/nanogpt_adapter.py
+@@ -491,7 +491,12 @@
+     g_wbuf = max(1, WBUF_SIZE // (shape.d_head * npad))         # group's K_all^T
+     group = max(1, min(shape.n_head, g_wbuf))
+
+-    if group >= 2:
++    import os
++    pilot = os.environ.get("PILOT_MAP", "stock")
++    assert pilot in ("stock", "separate", "packed")
++    if pilot == "separate":
++        group = 1
++    if group >= 2 or pilot != "stock":
+         head_stream_outs = [[None] * n_streams for _ in range(shape.n_head)]
+         # ACCUM layout per group: [0 : 16*N_pad) INT32 holds the packed QK^T
+         # scores (all `group` head rows). Each head's AV output is parked just
+@@ -551,8 +556,8 @@
+                     v_s = _add(graph, "kv_load", f"{pfx}_vload", [], (key_len, shape.d_head),
+                                layer=block_idx, kind="value", head=h, tokens=key_len,
+                                stream=s, decode=True, dtype="int8", dst="wbuf",
+-                               kv_prefetched=(j > 0))
+-                    nh = heads[j + 1] if j + 1 < len(heads) else None
++                               kv_prefetched=(j > 0 and pilot == "stock"))
++                    nh = heads[j + 1] if pilot == "stock" and j + 1 < len(heads) else None
+                     attn_v = _add(graph, "matmul_attn_v", f"{pfx}_attnv", [sm, v_s], (1, shape.d_head),
+                                   block_idx=block_idx, head_idx=h, query_len=1, key_len=key_len,
+                                   v_int8_from_cache=True, av_accum_off=av_accum_units,
+--- a/software/taccel/compiler/w8a16_emit/packed_attn.py
++++ b/software/taccel/compiler/w8a16_emit/packed_attn.py
+@@ -67,7 +67,11 @@
+     """
+     from ..emit.kv import kv_int8_full_rows  # lazy: import cycle w/ emit.kv
+
++    import os
+     n_head = int(node.attrs["n_head"])
++    active = os.environ.get("PILOT_ACTIVE") == "1"
++    if active:
++        assert os.environ.get("PILOT_MAP") in ("separate","packed") and 1 <= n_head <= 16
+     d_head = int(node.attrs["d_head"])
+     d_model = int(node.attrs["d_model"])
+     key_len = int(node.attrs["key_len"])
+@@ -104,8 +108,9 @@
+     zero_dram = cg._dram_offset_required(
+         "__zero_pad__", f"zeroing Q_pack for '{node.name}'"
+     )
+-    cg._emit_dma_load(BUF_ABUF, qpack.offset_units, M_pad * d_model, 3, zero_dram)
+-    cg._emit(SyncInsn(resource_mask=0b001))
++    if n_head > 1 or os.environ.get("PILOT_NO_SINGLE_ZERO") != "1":
++        cg._emit_dma_load(BUF_ABUF, qpack.offset_units, M_pad * d_model, 3, zero_dram)
++        cg._emit(SyncInsn(resource_mask=0b001))
+
+     for h in range(n_head):
+         q_scale = float(cg.calibration_scales.get(q_scale_keys[h], DEFAULT_ACT_SCALE))
+@@ -229,6 +234,6 @@
+         src1_buf=BUF_ABUF, src1_off=qpack.offset_units,
+         src2_buf=BUF_WBUF, src2_off=kt_wbuf.offset_units,
+         dst_buf=BUF_ACCUM, dst_off=0,
+-        flags=0,
++        flags=0, sreg=(n_head % 16 if active else 0),
+     ))
+     cg._emit(SyncInsn(resource_mask=0b010))
