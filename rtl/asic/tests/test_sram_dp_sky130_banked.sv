@@ -17,7 +17,10 @@ module sram_bank_equivalence_case #(
   reg [ADDR_W-1:0] a_addr = 0, b_addr = 0;
   reg [DATA_W-1:0] a_wdata = 0;
   wire [DATA_W-1:0] a_rdata, b_rdata, ref_a_rdata, ref_b_rdata;
+  reg [DATA_W-1:0] consumer_a_q, consumer_b_q;
+  reg [DATA_W-1:0] ref_consumer_a_q, ref_consumer_b_q;
   integer checks = 0, collisions = 0, commit_forwards = 0;
+  integer consumer_checks = 0;
   integer a_forwards = 0, b_forwards = 0, deferred = 0;
   integer i, aa, ba;
   reg [31:0] rng = 32'h1874abcd ^ DATA_W ^ DEPTH ^ STARTUP;
@@ -27,6 +30,17 @@ module sram_bank_equivalence_case #(
     .clk(clk), .a_en(a_en), .a_we(a_we), .a_addr(a_addr), .a_wdata(a_wdata),
     .a_rdata(ref_a_rdata), .b_en(b_en), .b_addr(b_addr), .b_rdata(ref_b_rdata)
   );
+
+  // Real core-style consumers sample the PRE-EDGE memory outputs: a request
+  // at rising edge N is consumed at rising edge N+1, before the adapter's
+  // request/forwarding registers update and the vendor model poisons outputs.
+  // These consumer flops intentionally have no reset or initialized value.
+  always @(posedge clk) begin
+    consumer_a_q <= a_rdata;
+    consumer_b_q <= b_rdata;
+    ref_consumer_a_q <= ref_a_rdata;
+    ref_consumer_b_q <= ref_b_rdata;
+  end
 
   function automatic [DATA_W-1:0] pattern(input integer row, input integer epoch);
     integer lane;
@@ -86,6 +100,18 @@ module sram_bank_equivalence_case #(
       if (b_rdata !== ref_b_rdata)
         $fatal(1, "%0dx%0d startup%0d cycle%0d B addr%0d got %h expected %h",
                DATA_W, DEPTH, STARTUP, checks, addr_b, b_rdata, ref_b_rdata);
+      // Skip only the initial capture of unspecified power-up outputs. Every
+      // later edge compares both registered consumers, including held outputs
+      // and logical old-data collisions; no timing/model delay is adjusted.
+      if (checks > 0) begin
+        if (consumer_a_q !== ref_consumer_a_q)
+          $fatal(1, "%0dx%0d startup%0d cycle%0d next-edge A got %h expected %h",
+                 DATA_W, DEPTH, STARTUP, checks, consumer_a_q, ref_consumer_a_q);
+        if (consumer_b_q !== ref_consumer_b_q)
+          $fatal(1, "%0dx%0d startup%0d cycle%0d next-edge B got %h expected %h",
+                 DATA_W, DEPTH, STARTUP, checks, consumer_b_q, ref_consumer_b_q);
+        consumer_checks = consumer_checks + 1;
+      end
       if (ae && !we && (dut.pending_valid_q !== saved_valid ||
                        dut.pending_addr_q !== saved_addr ||
                        dut.pending_data_q !== saved_data))
@@ -170,15 +196,17 @@ module sram_bank_equivalence_case #(
     if (collisions < 100 || commit_forwards < 100 ||
         a_forwards < 100 || b_forwards < 100 || deferred < 128)
       $fatal(1, "insufficient pending/collision/defer coverage");
-    $display("PASS: SKY130 %0dx%0d startup%0d: %0d equivalent cycles; logical collisions=%0d commit+B forwards=%0d A/B forwards=%0d/%0d deferred=%0d",
-             DATA_W, DEPTH, STARTUP, checks, collisions, commit_forwards,
+    if (consumer_checks != checks - 1)
+      $fatal(1, "incomplete next-rising-edge consumer coverage");
+    $display("PASS: SKY130 %0dx%0d startup%0d: %0d equivalent cycles; next-edge consumers=%0d logical collisions=%0d commit+B forwards=%0d A/B forwards=%0d/%0d deferred=%0d",
+             DATA_W, DEPTH, STARTUP, checks, consumer_checks, collisions, commit_forwards,
              a_forwards, b_forwards, deferred);
     done = 1;
   end
 endmodule
 
 module test_sram_dp_sky130_banked;
-  wire [7:0] done;
+  wire [10:0] done;
   sram_bank_equivalence_case #(.DATA_W(32), .DEPTH(512), .STARTUP(0)) c0(done[0]);
   sram_bank_equivalence_case #(.DATA_W(128), .DEPTH(1024), .STARTUP(0)) c1(done[1]);
   sram_bank_equivalence_case #(.DATA_W(128), .DEPTH(1024), .STARTUP(1)) c2(done[2]);
@@ -187,9 +215,25 @@ module test_sram_dp_sky130_banked;
   sram_bank_equivalence_case #(.DATA_W(128), .DEPTH(1024), .STARTUP(3)) c5(done[5]);
   sram_bank_equivalence_case #(.DATA_W(32), .DEPTH(512), .STARTUP(4)) c6(done[6]);
   sram_bank_equivalence_case #(.DATA_W(32), .DEPTH(512), .STARTUP(5)) c7(done[7]);
+  // Exact unchanged logical capacities, with the same initialization, random
+  // traffic, collisions, bank boundaries and exhaustive final readback as the
+  // representative cases. These are functional tests, not physical closure.
+  sram_bank_equivalence_case #(.DATA_W(128), .DEPTH(4096), .STARTUP(0)) accum(done[8]);
+  sram_bank_equivalence_case #(.DATA_W(128), .DEPTH(8192), .STARTUP(0)) abuf(done[9]);
+  sram_bank_equivalence_case #(.DATA_W(128), .DEPTH(16384), .STARTUP(0)) wbuf(done[10]);
+  initial begin
+    wait (&done[7:0]);
+    $display("PASS: original eight representative geometry/startup cases, including next-rising-edge consumers");
+  end
+  initial begin
+    wait (&done[10:8]);
+    $display("PASS: exact ACCUM 64KiB, ABUF 128KiB and WBUF 256KiB functional geometries, including next-rising-edge consumers");
+  end
   initial begin
     wait (&done);
-    $display("PASS: all eight SRAM adapter geometries/startup cases preserve inferred old-data semantics; zero physical collisions");
+    // Let both scope-specific completion messages run before ending simulation.
+    #0;
+    $display("PASS: all eleven SRAM adapter cases preserve inferred old-data semantics; zero physical collisions; no physical timing claim");
     $finish;
   end
   initial begin

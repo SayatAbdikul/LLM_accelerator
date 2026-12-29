@@ -7,6 +7,9 @@ rtl/asic/results/
 rtl/asic/build/*.vvp
 rtl/asic/build/test-sram-*.log
 build/optimization-*/
+build/physical-*/
+/b3v32check.log
+rtl/asic/build/.block-flow.lock
 
 # rtl/asic/build/synth_blocks/ holds BOTH the hand-written sky130 synth/STA flow
 # (*.sh / *.tcl — ~17 KB, the scripts that produce every fmax number this project

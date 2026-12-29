@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+import fcntl
 import hashlib
 import json
 import math
+import os
 import platform
 import re
 import signal
@@ -66,42 +68,204 @@ def version(command: list[str]) -> str:
     return result.stdout.strip()
 
 
-def run(command: list[str], output: Path, timeout: int) -> dict:
-    started = time.monotonic()
-    timed = (["/usr/bin/time", "-l"] if platform.system() == "Darwin" else
-             ["/usr/bin/time", "-v"])
-    with output.open("w") as stream:
-        process = subprocess.Popen(timed + command, stdout=stream, stderr=subprocess.STDOUT,
-                                   start_new_session=True, cwd=ROOT)
+def process_snapshot() -> dict:
+    """Fail closed if ps is unavailable/denied; RSS is KiB on Linux/macOS.
+
+    Start identity prevents a formerly owned PID from matching a reused PID.
+    This samples resident memory, not instantaneous/OS-enforced peak memory.
+    """
+    result = subprocess.run(["ps", "-axo", "pid=,ppid=,pgid=,rss=,lstart="],
+                            text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            timeout=10, check=True)
+    rows = {}
+    for line in result.stdout.splitlines():
+        fields = line.strip().split(None, 4)
+        if len(fields) != 5:
+            raise RuntimeError("malformed ps output; cannot enforce sampled RSS guard")
+        pid, ppid, pgid, rss = map(int, fields[:4])
+        if pid <= 0 or min(ppid, pgid, rss) < 0 or pid in rows:
+            raise RuntimeError("invalid ps process identity/RSS")
+        rows[pid] = {"ppid": ppid, "pgid": pgid, "rss_bytes": rss * 1024,
+                     "start": fields[4]}
+    if not rows or os.getpid() not in rows:
+        raise RuntimeError("ps did not include this process; cannot enforce sampled RSS guard")
+    return rows
+
+
+def owned_processes(snapshot: dict, leader: int, observed: dict) -> dict:
+    """Own the new process group and observed descendants, even after reparenting."""
+    owned = {pid: row for pid, row in snapshot.items()
+             if row["pgid"] == leader or (pid in observed and row["start"] == observed[pid])}
+    while True:
+        added = {pid: row for pid, row in snapshot.items()
+                 if row["ppid"] in owned and pid not in owned}
+        if not added:
+            break
+        owned.update(added)
+    if os.getpid() in owned or leader <= 1 or leader == os.getpgrp():
+        raise RuntimeError("unsafe process-group ownership")
+    observed.update({pid: row["start"] for pid, row in owned.items()})
+    return owned
+
+
+def terminate_job(process, observed: dict, stream, container_id_file=None) -> list:
+    """Always finish group cleanup, including when the group leader exited first."""
+    errors = []
+    leader = process.pid
+    if leader <= 1 or leader == os.getpgrp():
+        return ["refused unsafe process-group cleanup"]
+
+    def send(sig):
         try:
-            code = process.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            os_group = process.pid
-            # Kill the whole mapping process group, including ABC descendants.
-            # A disconnected Docker client also needs explicit container cleanup.
-            import os
-            os.killpg(os_group, signal.SIGTERM)
+            os.killpg(leader, sig)
+        except ProcessLookupError:
+            pass
+        except OSError as exc:
+            errors.append(f"group {sig.name}: {exc}")
+        try:
+            live = owned_processes(process_snapshot(), leader, observed)
+            for pid, row in live.items():
+                if row["pgid"] != leader:
+                    try:
+                        os.kill(pid, sig)
+                    except ProcessLookupError:
+                        pass
+        except Exception as exc:
+            errors.append(f"descendant {sig.name}: {type(exc).__name__}: {exc}")
+
+    send(signal.SIGTERM)
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        try:
+            if not owned_processes(process_snapshot(), leader, observed):
+                break
+        except Exception:
+            break
+        time.sleep(.05)
+    # Do not condition this on process.wait(): /usr/bin/time may exit before ABC.
+    send(signal.SIGKILL)
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        errors.append("leader did not exit after SIGKILL")
+    if container_id_file is not None and container_id_file.exists():
+        # A CID written by this invocation proves ownership; a reused name does not.
+        cid = container_id_file.read_text().strip()
+        if not re.fullmatch(r"[0-9a-f]{64}", cid):
+            errors.append("invalid owned Docker container ID")
+        else:
             try:
-                process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                os.killpg(os_group, signal.SIGKILL)
-                process.wait()
-            if command[:2] == ["docker", "run"] and "--name" in command:
-                name = command[command.index("--name") + 1]
-                subprocess.run(["docker", "rm", "-f", name], stdout=stream,
-                               stderr=subprocess.STDOUT, check=False, timeout=30)
-            raise RuntimeError(f"command timed out after {timeout}s; see {output}")
-    log = output.read_text(errors="replace")
-    if platform.system() == "Darwin":
-        rss = re.search(r"(\d+)\s+maximum resident set size", log)
-        rss_bytes = int(rss[1]) if rss else None
-    else:
-        rss = re.search(r"Maximum resident set size \(kbytes\): (\d+)", log)
-        rss_bytes = int(rss[1]) * 1024 if rss else None
-    metrics = {"command": command, "exit_code": code,
-               "wall_seconds": time.monotonic() - started, "peak_rss_bytes": rss_bytes}
-    if code:
-        raise RuntimeError(f"command failed ({code}); see {output}")
+                result = subprocess.run(["docker", "rm", "-f", cid], stdout=stream,
+                                        stderr=subprocess.STDOUT, check=False, timeout=30)
+                if result.returncode:
+                    errors.append(f"Docker cleanup returned {result.returncode}")
+            except Exception as exc:
+                errors.append(f"Docker cleanup: {type(exc).__name__}: {exc}")
+    return errors
+
+
+def run(command: list[str], output: Path, timeout: int, *, max_rss_bytes=8 * 2**30,
+        min_free_bytes=20 * 2**30, poll_seconds=.25) -> dict:
+    """Serial, sampled aggregate-RSS/disk/time gate with durable stage evidence."""
+    limits = (timeout, max_rss_bytes, min_free_bytes, poll_seconds)
+    if (any(isinstance(value, bool) or not math.isfinite(value) for value in limits)
+            or timeout <= 0 or max_rss_bytes <= 0 or min_free_bytes < 0 or poll_seconds <= 0):
+        raise ValueError("invalid resource limits")
+    command = list(command)
+    started, process, observed, lock = time.monotonic(), None, {}, None
+    lock_acquired = False
+    container_id_file = None
+    metrics = {"command": command, "exit_code": None, "status": "error",
+               "peak_rss_bytes": None, "peak_sampled_aggregate_rss_bytes": 0,
+               "minimum_sampled_free_disk_bytes": None, "samples": 0,
+               "limits": {"max_aggregate_rss_bytes": max_rss_bytes, "min_free_disk_bytes": min_free_bytes,
+                          "timeout_seconds": timeout, "poll_seconds": poll_seconds},
+               "scope": "sampled native process group plus observed descendants; not an instantaneous OS memory cap; Docker daemon/container memory excluded",
+               "output_filesystem_path": str(output.parent.resolve())}
+    timed = (["/usr/bin/time", "-l"] if platform.system() == "Darwin" else ["/usr/bin/time", "-v"])
+    # Opening in append mode does not truncate another invocation's active log
+    # before the shared lock has been acquired.
+    with output.open("a") as stream:
+        try:
+            lock_path = ROOT / "rtl/asic/build/.block-flow.lock"
+            lock_path.parent.mkdir(parents=True, exist_ok=True)
+            lock = lock_path.open("a")
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            lock_acquired = True
+            stream.seek(0)
+            stream.truncate()
+            process_snapshot()  # Verify monitoring permissions BEFORE launching tools.
+            free = shutil.disk_usage(output.parent).free
+            metrics["minimum_sampled_free_disk_bytes"] = free
+            if free < min_free_bytes:
+                raise RuntimeError("free disk below configured guardrail before launch")
+            if command[:2] == ["docker", "run"]:
+                if "--cidfile" in command:
+                    raise ValueError("run owns --cidfile for safe Docker cleanup")
+                container_id_file = output.parent / f"{output.stem}-{time.time_ns()}.cid"
+                if container_id_file.exists():
+                    raise RuntimeError("Docker CID file already exists")
+                command[2:2] = ["--cidfile", str(container_id_file)]
+                metrics["container_id_file"] = str(container_id_file)
+            process = subprocess.Popen(timed + command, stdout=stream, stderr=subprocess.STDOUT,
+                                       start_new_session=True, cwd=ROOT)
+            while True:
+                live = owned_processes(process_snapshot(), process.pid, observed)
+                rss = sum(row["rss_bytes"] for row in live.values())
+                free = shutil.disk_usage(output.parent).free
+                metrics["samples"] += 1
+                metrics["peak_sampled_aggregate_rss_bytes"] = max(metrics["peak_sampled_aggregate_rss_bytes"], rss)
+                metrics["minimum_sampled_free_disk_bytes"] = min(metrics["minimum_sampled_free_disk_bytes"], free)
+                if rss > max_rss_bytes:
+                    raise RuntimeError("aggregate native RSS exceeded configured guardrail")
+                if free < min_free_bytes:
+                    raise RuntimeError("free disk dropped below configured guardrail")
+                if time.monotonic() - started > timeout:
+                    raise RuntimeError(f"command timed out after {timeout}s")
+                code = process.poll()
+                if code is not None:
+                    metrics["exit_code"] = code
+                    if code:
+                        raise RuntimeError(f"command failed ({code})")
+                    # poll() reaps the leader; the preceding ps may include its
+                    # zero-RSS zombie. Refresh before checking for survivors.
+                    remaining = owned_processes(process_snapshot(), process.pid, observed)
+                    remaining.pop(process.pid, None)
+                    if remaining:
+                        raise RuntimeError("command leader exited while owned descendants remain")
+                    break
+                time.sleep(poll_seconds)
+            metrics["status"] = "passed"
+        except BaseException as exc:
+            metrics["error"] = {"type": type(exc).__name__, "message": str(exc)}
+            if process is not None:
+                metrics["cleanup_errors"] = terminate_job(process, observed, stream, container_id_file)
+                metrics["exit_code"] = process.poll()
+            raise
+        finally:
+            stream.flush()
+            # Only the resource footer is needed; avoid copying large Yosys logs.
+            with output.open("rb") as captured:
+                captured.seek(max(0, output.stat().st_size - 65536))
+                log = captured.read().decode(errors="replace")
+            expression = (r"(\d+)\s+maximum resident set size" if platform.system() == "Darwin"
+                          else r"Maximum resident set size \(kbytes\): (\d+)")
+            match = re.search(expression, log)
+            if match:
+                metrics["peak_rss_bytes"] = int(match[1]) * (1 if platform.system() == "Darwin" else 1024)
+            metrics["wall_seconds"] = time.monotonic() - started
+            resource_path = (output.with_suffix(".resources.json") if lock_acquired else
+                             output.with_name(f"{output.stem}.rejected-{time.time_ns()}.resources.json"))
+            metrics["resource_report"] = str(resource_path)
+            try:
+                with resource_path.open("w") as record:
+                    json.dump(metrics, record, indent=2, allow_nan=False)
+                    record.write("\n")
+                    record.flush()
+                    os.fsync(record.fileno())
+            finally:
+                if lock is not None:
+                    lock.close()
     return metrics
 
 
@@ -124,6 +288,8 @@ def main() -> int:
     ap.add_argument("--fetch-buffer", type=int, choices=(0, 1), default=1)
     ap.add_argument("--timeout-seconds", type=int, default=1800)
     ap.add_argument("--min-free-gib", type=float, default=20)
+    ap.add_argument("--max-rss-gib", type=float, default=8,
+                    help="sampled aggregate native RSS limit; not an OS-enforced instantaneous cap")
     ap.add_argument("--sta", action="store_true")
     ap.add_argument("--docker-image", help="existing pinned image containing OpenSTA; never pulls")
     ap.add_argument("--docker-sta-path", default="/OpenROAD-flow-scripts/tools/install/OpenROAD/bin/sta")
@@ -172,10 +338,10 @@ def main() -> int:
                  "timing": "unvalidated macro input max_transition/characterization; no timing-closure claim"}
     out = args.out.resolve()
     if not all(math.isfinite(value) for value in (
-            args.clock_period_ns, args.io_delay_fraction, args.output_load_pf, args.min_free_gib)):
-        ap.error("timing and disk constraints must be finite")
-    if args.min_free_gib < 0 or args.timeout_seconds <= 0:
-        ap.error("disk guardrail must be nonnegative and timeout positive")
+            args.clock_period_ns, args.io_delay_fraction, args.output_load_pf, args.min_free_gib, args.max_rss_gib)):
+        ap.error("timing and resource constraints must be finite")
+    if args.min_free_gib < 0 or args.max_rss_gib <= 0 or args.timeout_seconds <= 0:
+        ap.error("disk guardrail must be nonnegative; RSS limit and timeout must be positive")
     if args.clock_period_ns <= 0 or args.abc_delay_ps <= 0 or args.output_load_pf < 0:
         ap.error("timing constraints must be positive (load may be zero)")
     if not 0 <= args.io_delay_fraction < 0.5:
@@ -208,6 +374,9 @@ def main() -> int:
                         "yosys": version(["yosys", "-V"])},
               "unavailable": ["routed parasitics", "DRC/LVS", "power/activity",
                               "full-chip memory coverage", "post-layout achieved frequency"]}
+    resource_limits = {"max_rss_bytes": int(args.max_rss_gib * 2**30),
+                       "min_free_bytes": int(args.min_free_gib * 2**30)}
+    report["resource_limits"] = resource_limits
     if args.docker_image:
         identity = json.loads(subprocess.check_output(
             ["docker", "image", "inspect", args.docker_image], timeout=30))[0]
@@ -215,7 +384,7 @@ def main() -> int:
     converted = out / "source.v"
     report["sv2v"] = run(["sv2v", "-DSFU_SYNTH_NO_DPI", *(["-DSYNTHESIS"] if bank else []), f"--top={args.block}",
                           "-I", str(SRC / "include"), *map(str, sources),
-                          "-w", str(converted)], out / "sv2v.log", args.timeout_seconds)
+                          "-w", str(converted)], out / "sv2v.log", args.timeout_seconds, **resource_limits)
     params = (f"chparam -set FETCH_BUFFER_ENABLE {args.fetch_buffer} {args.block};"
               if args.block == "fetch_unit" else
               f"chparam -set DATA_W 128 -set DEPTH {args.sram_depth} {args.block};" if bank else "")
@@ -237,7 +406,7 @@ stat -liberty {quoted(lib)}{macro_stat}
 write_verilog -noattr -noexpr {quoted(out / 'mapped.v')}
 write_json {quoted(out / 'mapped.json')}
 """)
-    report["mapping"] = run(["yosys", "-s", str(script)], out / "map.log", args.timeout_seconds)
+    report["mapping"] = run(["yosys", "-s", str(script)], out / "map.log", args.timeout_seconds, **resource_limits)
     log = (out / "map.log").read_text()
     areas = re.findall(r"Chip area[^:]*:\s*([0-9.]+)", log)
     if not areas:
@@ -314,14 +483,15 @@ exit
         if args.docker_image:
             command = ["docker", "run", "--rm", "--pull=never", "--platform", "linux/amd64",
                        "--name", "taccel-block-sta-" + hashlib.sha256(str(out).encode()).hexdigest()[:12],
-                       "--memory", "8g", "--cpus", "2", "--mount", f"type=bind,source={ROOT},target=/work",
+                       "--memory", "8g", "--memory-swap", "8g", "--cpus", "2",
+                       "--mount", f"type=bind,source={ROOT},target=/work",
                        "--entrypoint", "/usr/bin/time", args.docker_image,
                        "-v", args.docker_sta_path, "-no_splash", "-exit", str(container(sta))]
             report["tools"]["sta_container_image"] = args.docker_image
         else:
             command = ["sta", "-no_splash", "-exit", str(sta)]
             report["tools"]["sta"] = version(["sta", "-version"])
-        report["sta"] = run(command, out / "sta.log", args.timeout_seconds)
+        report["sta"] = run(command, out / "sta.log", args.timeout_seconds, **resource_limits)
         sta_log = (out / "sta.log").read_text()
         if re.search(r"(^|\n)Error:", sta_log):
             raise RuntimeError("OpenSTA reported errors; see sta.log")

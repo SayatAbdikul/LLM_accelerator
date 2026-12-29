@@ -7,6 +7,7 @@ from contextlib import ExitStack, redirect_stderr, redirect_stdout
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import signal
 import subprocess
@@ -21,13 +22,14 @@ SPEC = importlib.util.spec_from_file_location("tested_block_flow", FLOW_PATH)
 flow = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(flow)
 RUN_WITH_RESOURCES = flow.run
+PROCESS_SNAPSHOT = flow.process_snapshot
 
 
 class BlockFlowTests(unittest.TestCase):
     def setUp(self):
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
-        self.root = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        self.root = Path(self.stack.enter_context(tempfile.TemporaryDirectory())).resolve()
         self.src = self.root / "rtl" / "common" / "src"
         self.src.mkdir(parents=True)
         (self.src / "pe.sv").write_text("module systolic_pe(input clk); endmodule\n")
@@ -54,6 +56,7 @@ class BlockFlowTests(unittest.TestCase):
             "systolic_pe": ["pe.sv"], "sram_dp_sky130_banked": []}))
         self.stack.enter_context(patch.object(flow, "version", return_value="mock tool 1.0"))
         self.stack.enter_context(patch.object(flow, "run", side_effect=self.fake_run))
+        self.stack.enter_context(patch.object(flow, "process_snapshot", return_value={}))
         self.stack.enter_context(patch.object(flow.shutil, "disk_usage",
                                               return_value=SimpleNamespace(free=100 * 2**30)))
         # A new production-code subprocess path must be deliberately mocked;
@@ -82,7 +85,8 @@ class BlockFlowTests(unittest.TestCase):
             "END LIBRARY\n"
         )
 
-    def fake_run(self, command, output, timeout):
+    def fake_run(self, command, output, timeout, **limits):
+        self.assertEqual(limits, {"max_rss_bytes": 8 * 2**30, "min_free_bytes": 20 * 2**30})
         self.commands.append(command)
         tool = command[0]
         if tool == self.fail_stage:
@@ -97,7 +101,7 @@ class BlockFlowTests(unittest.TestCase):
             (output.parent / "mapped.json").write_text(json.dumps(
                 {"modules": {self.top: {"cells": self.cells}}}))
             output.write_text(self.mapping_log)
-        elif tool == "sta":
+        elif tool in ("sta", "docker"):
             output.write_text(self.sta_log)
         else:
             self.fail(f"unexpected mocked tool: {command}")
@@ -142,7 +146,7 @@ class BlockFlowTests(unittest.TestCase):
                 self.assert_rejected(option)
 
     def test_nonfinite_timing_constraints_are_rejected(self):
-        for option in ("--clock-period-ns", "--output-load-pf", "--io-delay-fraction"):
+        for option in ("--clock-period-ns", "--output-load-pf", "--io-delay-fraction", "--max-rss-gib", "--min-free-gib"):
             for value in ("nan", "inf", "-inf"):
                 with self.subTest(option=option, value=value):
                     self.assert_rejected(f"{option}={value}")
@@ -150,7 +154,8 @@ class BlockFlowTests(unittest.TestCase):
     def test_out_of_range_timing_constraints_are_rejected(self):
         for option, value in (("--clock-period-ns", "0"), ("--clock-period-ns", "-1"),
                               ("--abc-delay-ps", "0"), ("--output-load-pf", "-1"),
-                              ("--io-delay-fraction", "-.01"), ("--io-delay-fraction", ".5")):
+                              ("--io-delay-fraction", "-.01"), ("--io-delay-fraction", ".5"),
+                              ("--max-rss-gib", "0"), ("--max-rss-gib", "-1"), ("--min-free-gib", "-1")):
             with self.subTest(option=option, value=value):
                 self.assert_rejected(f"{option}={value}")
 
@@ -355,6 +360,20 @@ class BlockFlowTests(unittest.TestCase):
             self.invoke("--sta")
         self.assertFalse((self.out / "report.json").exists())
 
+    def test_docker_sta_command_bounds_memory_plus_swap_without_pulling(self):
+        image = "sha256:" + "f" * 64
+        with patch.object(flow.subprocess, "check_output", return_value=json.dumps([{"Id": image}]).encode()) as inspect:
+            self.assertEqual(self.invoke("--sta", "--docker-image", image), 0)
+        inspect.assert_called_once_with(["docker", "image", "inspect", image], timeout=30)
+        command = self.commands[-1]
+        self.assertEqual(command[:2], ["docker", "run"])
+        self.assertEqual(command[command.index("--memory") + 1], "8g")
+        self.assertEqual(command[command.index("--memory-swap") + 1], "8g")
+        self.assertEqual(command[command.index("--cpus") + 1], "2")
+        self.assertIn("--pull=never", command)
+        self.assertIn(image, command)
+        self.assertEqual(self.report()["sta"]["command"], command)
+
     def test_resource_rss_units_match_host_time_format(self):
         for host, resource_line, expected in (
             ("Darwin", "4096  maximum resident set size\n", 4096),
@@ -362,7 +381,7 @@ class BlockFlowTests(unittest.TestCase):
             ("Linux", "resource measurement unavailable\n", None),
         ):
             with self.subTest(host=host, resource_line=resource_line):
-                process = SimpleNamespace(pid=12345, wait=Mock(return_value=0))
+                process = SimpleNamespace(pid=12345, poll=Mock(return_value=0), wait=Mock(return_value=0))
 
                 def launch(command, *, stdout, **kwargs):
                     self.assertTrue(kwargs["start_new_session"])
@@ -374,34 +393,190 @@ class BlockFlowTests(unittest.TestCase):
                     metrics = RUN_WITH_RESOURCES(["mock-tool"], self.root / "resource.log", 1)
                 self.assertEqual(metrics["peak_rss_bytes"], expected)
                 self.assertEqual(metrics["exit_code"], 0)
+                self.assertEqual(metrics["status"], "passed")
+                self.assertEqual(metrics["limits"]["max_aggregate_rss_bytes"], 8 * 2**30)
+                self.assertEqual(json.loads((self.root / "resource.resources.json").read_text()), metrics)
 
     def test_nonzero_tool_exit_is_not_a_successful_measurement(self):
-        process = SimpleNamespace(pid=12345, wait=Mock(return_value=7))
-        with patch.object(flow.subprocess, "Popen", return_value=process):
+        process = SimpleNamespace(pid=12345, poll=Mock(return_value=7), wait=Mock(return_value=7))
+        with patch.object(flow.subprocess, "Popen", return_value=process), patch.object(flow.os, "killpg"):
             with self.assertRaisesRegex(RuntimeError, "command failed.*7"):
                 RUN_WITH_RESOURCES(["mock-tool"], self.root / "failed.log", 1)
+        report = json.loads((self.root / "failed.resources.json").read_text())
+        self.assertEqual(report["status"], "error")
+        self.assertEqual(report["exit_code"], 7)
 
-    def test_timeout_terminates_process_group_and_named_container(self):
-        process = SimpleNamespace(pid=12345, wait=Mock(side_effect=[
-            subprocess.TimeoutExpired("mock-tool", 1), 0]))
-        command = ["docker", "run", "--name", "mock-container", "mock-image"]
+    @staticmethod
+    def row(ppid, pgid, rss, start="first"):
+        return {"ppid": ppid, "pgid": pgid, "rss_bytes": rss, "start": start}
+
+    def test_ps_parser_converts_kib_and_retains_start_identity(self):
+        text = f"{os.getpid()} 1 77 23 Tue Oct 13 12:00:00 2026\n"
+        with patch.object(flow.subprocess, "run", return_value=SimpleNamespace(stdout=text)) as invoked:
+            snapshot = PROCESS_SNAPSHOT()
+        self.assertEqual(snapshot[os.getpid()]["rss_bytes"], 23 * 1024)
+        self.assertEqual(snapshot[os.getpid()]["start"], "Tue Oct 13 12:00:00 2026")
+        self.assertEqual(invoked.call_args.kwargs["timeout"], 10)
+
+    def test_ps_parser_rejects_empty_malformed_negative_and_missing_self(self):
+        for text in ("", "garbage\n", "999999 1 1 10 day\n", f"{os.getpid()} 1 1 -3 day\n"):
+            with self.subTest(text=text), patch.object(flow.subprocess, "run", return_value=SimpleNamespace(stdout=text)):
+                with self.assertRaises((RuntimeError, ValueError)):
+                    PROCESS_SNAPSHOT()
+
+    def test_monitor_denial_prevents_any_child_launch(self):
+        with patch.object(flow, "process_snapshot", side_effect=PermissionError("ps denied")), \
+             patch.object(flow.subprocess, "Popen") as launch:
+            with self.assertRaisesRegex(PermissionError, "ps denied"):
+                RUN_WITH_RESOURCES(["mock-tool"], self.root / "denied.log", 10)
+        launch.assert_not_called()
+        report = json.loads((self.root / "denied.resources.json").read_text())
+        self.assertEqual(report["error"]["type"], "PermissionError")
+
+    def test_low_actual_output_filesystem_space_prevents_launch(self):
+        with patch.object(flow.shutil, "disk_usage", return_value=SimpleNamespace(free=100)) as disk, \
+             patch.object(flow.subprocess, "Popen") as launch:
+            with self.assertRaisesRegex(RuntimeError, "before launch"):
+                RUN_WITH_RESOURCES(["mock-tool"], self.root / "disk.log", 10)
+        launch.assert_not_called()
+        disk.assert_called_with(self.root)
+
+    def test_native_aggregate_limit_counts_group_and_detached_descendants_once(self):
+        snapshot = {12345: self.row(1, 12345, 20), 12346: self.row(12345, 12345, 30),
+                    12347: self.row(12346, 22222, 60), 44444: self.row(1, 44444, 10000)}
+        observed = {}
+        owned = flow.owned_processes(snapshot, 12345, observed)
+        self.assertEqual(sum(row["rss_bytes"] for row in owned.values()), 110)
+        # A detached observed descendant remains owned after its parent exits.
+        self.assertIn(12347, flow.owned_processes({12347: self.row(1, 22222, 60)}, 12345, observed))
+        self.assertNotIn(12347, flow.owned_processes({12347: self.row(1, 22222, 60, "reused")}, 12345, observed))
+
+    def test_unsafe_own_group_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "unsafe process-group"):
+            flow.owned_processes({}, os.getpgrp(), {})
+
+    def test_nonfinite_or_boolean_run_limits_fail_before_launch(self):
+        for keyword in ("max_rss_bytes", "min_free_bytes", "poll_seconds"):
+            for value in (float("nan"), float("inf"), True):
+                with self.subTest(keyword=keyword, value=value), patch.object(flow.subprocess, "Popen") as launch:
+                    with self.assertRaises(ValueError):
+                        RUN_WITH_RESOURCES(["mock-tool"], self.root / "invalid.log", 10, **{keyword: value})
+                    launch.assert_not_called()
+
+    def test_cleanup_kills_detached_observed_descendant_after_leader_exit(self):
+        process = SimpleNamespace(pid=12345, wait=Mock(return_value=0))
+        child = {12346: self.row(1, 22222, 70)}
+        with patch.object(flow, "process_snapshot", return_value=child), \
+             patch.object(flow.time, "monotonic", side_effect=[0, 6]), \
+             patch.object(flow.os, "killpg") as kill_group, patch.object(flow.os, "kill") as kill_pid:
+            errors = flow.terminate_job(process, {12346: "first"}, io.StringIO())
+        self.assertEqual(errors, [])
+        kill_group.assert_any_call(12345, signal.SIGKILL)
+        kill_pid.assert_any_call(12346, signal.SIGTERM)
+        kill_pid.assert_any_call(12346, signal.SIGKILL)
+
+    def test_cleanup_never_signals_reused_detached_pid(self):
+        process = SimpleNamespace(pid=12345, wait=Mock(return_value=0))
+        with patch.object(flow, "process_snapshot", return_value={12346: self.row(1, 22222, 70, "new")}), \
+             patch.object(flow.os, "killpg"), patch.object(flow.os, "kill") as kill_pid:
+            self.assertEqual(flow.terminate_job(process, {12346: "old"}, io.StringIO()), [])
+        kill_pid.assert_not_called()
+
+    def test_live_rss_breach_terminates_and_records_peak(self):
+        process = SimpleNamespace(pid=12345, poll=Mock(return_value=None), wait=Mock(return_value=-9))
+        snapshot = {12345: self.row(1, 12345, 60), 12346: self.row(12345, 12345, 60)}
+        with patch.object(flow, "process_snapshot", side_effect=[{}, snapshot, {}, {}, {}]), \
+             patch.object(flow.subprocess, "Popen", return_value=process), patch.object(flow.os, "killpg") as kill:
+            with self.assertRaisesRegex(RuntimeError, "aggregate native RSS"):
+                RUN_WITH_RESOURCES(["mock-tool"], self.root / "rss.log", 10, max_rss_bytes=100)
+        self.assertEqual(kill.call_args_list, [unittest.mock.call(12345, signal.SIGTERM), unittest.mock.call(12345, signal.SIGKILL)])
+        report = json.loads((self.root / "rss.resources.json").read_text())
+        self.assertEqual(report["peak_sampled_aggregate_rss_bytes"], 120)
+        self.assertEqual(report["status"], "error")
+
+    def test_disk_drop_during_child_terminates(self):
+        process = SimpleNamespace(pid=12345, poll=Mock(return_value=None), wait=Mock(return_value=-9))
+        with patch.object(flow.shutil, "disk_usage", side_effect=[SimpleNamespace(free=30 * 2**30), SimpleNamespace(free=19 * 2**30)]), \
+             patch.object(flow.subprocess, "Popen", return_value=process), patch.object(flow.os, "killpg") as kill:
+            with self.assertRaisesRegex(RuntimeError, "disk dropped"):
+                RUN_WITH_RESOURCES(["mock-tool"], self.root / "drop.log", 10)
+        kill.assert_any_call(12345, signal.SIGKILL)
+        self.assertEqual(json.loads((self.root / "drop.resources.json").read_text())["minimum_sampled_free_disk_bytes"], 19 * 2**30)
+
+    def test_timeout_terminates_even_when_group_leader_already_exited(self):
+        process = SimpleNamespace(pid=12345, poll=Mock(return_value=0), wait=Mock(return_value=0))
         with patch.object(flow.subprocess, "Popen", return_value=process), \
-             patch("os.killpg") as kill_group, \
+             patch.object(flow.time, "monotonic", side_effect=[0, 2, 2, 2, 2]), patch.object(flow.os, "killpg") as kill:
+            with self.assertRaisesRegex(RuntimeError, "timed out"):
+                RUN_WITH_RESOURCES(["mock-tool"], self.root / "timeout.log", 1)
+        kill.assert_any_call(12345, signal.SIGTERM)
+        kill.assert_any_call(12345, signal.SIGKILL)
+
+    def test_interrupt_and_monitor_failure_clean_up_before_reraising(self):
+        for error in (KeyboardInterrupt(), RuntimeError("ps lost")):
+            process = SimpleNamespace(pid=12345, poll=Mock(return_value=-9), wait=Mock(return_value=-9))
+            with self.subTest(error=error), patch.object(flow, "process_snapshot", side_effect=[{}, error, {}, {}, {}]), \
+                 patch.object(flow.subprocess, "Popen", return_value=process), patch.object(flow.os, "killpg") as kill:
+                with self.assertRaises(type(error)):
+                    RUN_WITH_RESOURCES(["mock-tool"], self.root / "interrupt.log", 10)
+                kill.assert_any_call(12345, signal.SIGTERM)
+                kill.assert_any_call(12345, signal.SIGKILL)
+            self.assertEqual(json.loads((self.root / "interrupt.resources.json").read_text())["error"]["type"], type(error).__name__)
+
+    def test_successful_leader_with_live_children_is_not_success(self):
+        process = SimpleNamespace(pid=12345, poll=Mock(return_value=0), wait=Mock(return_value=0))
+        child = {12346: self.row(1, 12345, 99)}
+        with patch.object(flow, "process_snapshot", side_effect=[{}, child, child, {}, {}, {}]), \
+             patch.object(flow.subprocess, "Popen", return_value=process), patch.object(flow.os, "killpg") as kill:
+            with self.assertRaisesRegex(RuntimeError, "descendants remain"):
+                RUN_WITH_RESOURCES(["mock-tool"], self.root / "orphan.log", 10)
+        kill.assert_any_call(12345, signal.SIGKILL)
+
+    def test_zombie_leader_does_not_turn_success_into_failure(self):
+        process = SimpleNamespace(pid=12345, poll=Mock(return_value=0), wait=Mock(return_value=0))
+        with patch.object(flow, "process_snapshot", side_effect=[{}, {12345: self.row(1, 12345, 0)}, {}]), \
+             patch.object(flow.subprocess, "Popen", return_value=process):
+            self.assertEqual(RUN_WITH_RESOURCES(["mock-tool"], self.root / "zombie.log", 10)["status"], "passed")
+
+    def test_second_mapping_job_is_rejected_before_spawn(self):
+        (self.root / "lock.log").write_text("active job log\n")
+        (self.root / "lock.resources.json").write_text("active job resources\n")
+        with patch.object(flow.fcntl, "flock", side_effect=BlockingIOError("another mapping job owns lock")), \
+             patch.object(flow.subprocess, "Popen") as launch:
+            with self.assertRaises(BlockingIOError):
+                RUN_WITH_RESOURCES(["mock-tool"], self.root / "lock.log", 10)
+        launch.assert_not_called()
+        self.assertEqual((self.root / "lock.log").read_text(), "active job log\n")
+        self.assertEqual((self.root / "lock.resources.json").read_text(), "active job resources\n")
+        rejected = list(self.root.glob("lock.rejected-*.resources.json"))
+        self.assertEqual(len(rejected), 1)
+        self.assertEqual(json.loads(rejected[0].read_text())["status"], "error")
+
+    def test_timeout_container_cleanup_uses_owned_cid_not_name(self):
+        process = SimpleNamespace(pid=12345, poll=Mock(return_value=-9), wait=Mock(return_value=-9))
+        cid = "a" * 64
+        def launch(command, **kwargs):
+            Path(command[command.index("--cidfile") + 1]).write_text(cid)
+            return process
+        with patch.object(flow.subprocess, "Popen", side_effect=launch), \
+             patch.object(flow.time, "monotonic", side_effect=[0, 2, 2, 2, 2]), \
+             patch.object(flow.os, "killpg"), \
              patch.object(flow.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as cleanup:
             with self.assertRaisesRegex(RuntimeError, "timed out"):
-                RUN_WITH_RESOURCES(command, self.root / "timeout.log", 1)
-        kill_group.assert_any_call(12345, signal.SIGTERM)
-        self.assertEqual(cleanup.call_args.args[0], ["docker", "rm", "-f", "mock-container"])
+                RUN_WITH_RESOURCES(["docker", "run", "--name", "reused-name", "image"], self.root / "container.log", 1)
+        self.assertEqual(cleanup.call_args.args[0], ["docker", "rm", "-f", cid])
 
-    def test_timeout_escalates_if_process_does_not_exit(self):
-        process = SimpleNamespace(pid=12345, wait=Mock(side_effect=[
-            subprocess.TimeoutExpired("mock-tool", 1),
-            subprocess.TimeoutExpired("mock-tool", 5), 0]))
-        with patch.object(flow.subprocess, "Popen", return_value=process), patch("os.killpg") as kill_group:
-            with self.assertRaisesRegex(RuntimeError, "timed out"):
-                RUN_WITH_RESOURCES(["mock-tool"], self.root / "timeout-kill.log", 1)
-        kill_group.assert_any_call(12345, signal.SIGTERM)
-        kill_group.assert_any_call(12345, signal.SIGKILL)
+    def test_container_cleanup_without_ownership_never_removes_by_name(self):
+        process = SimpleNamespace(pid=12345, wait=Mock(return_value=0))
+        cidfile = self.root / "unowned.cid"
+        for content in (None, "not-a-container-id"):
+            if content is not None:
+                cidfile.write_text(content)
+            with self.subTest(content=content), patch.object(flow.os, "killpg"), \
+                 patch.object(flow.subprocess, "run") as cleanup:
+                errors = flow.terminate_job(process, {}, io.StringIO(), cidfile)
+            cleanup.assert_not_called()
+            self.assertEqual(bool(errors), content is not None)
 
 
 if __name__ == "__main__":

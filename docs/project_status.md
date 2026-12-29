@@ -3,6 +3,7 @@
 **Audited:** 2026-10-13; verification sections added 2026-12-28
 **Code basis:** `ffd71e8` plus the numerical-quality implementation working
 tree for the October sections; `584e33c` for the December sections
+**Physical-gate audit:** 2026-10-15 on `94cc802` plus the physical-gate implementation working tree
 **Primary target:** GPT-2 124M W8A16 causal-decoder inference
 
 This file is the current state-of-truth for project capability and measured
@@ -523,6 +524,24 @@ counts are superseded by
 [the December section](#december-verification-hardening-2026-12-28). Its RTL
 results were obtained on builds without `SFU_SYNTH_NO_DPI` (defect 2 above),
 and its mandatory tiny co-simulation ran all-zero transformer weights.
+
+The physical target is now a SKY130 hard macro with AXI pins, unchanged
+448 KiB main SRAM and a 30 ns research objective; pads and packaging are
+outside this scope. Expanded bank tests pass the exact buffer capacities and
+next-rising-edge consumers. Independent capacity mappings verify 224 macros
+and 63.877219 mm² of memory/periphery instance area, not die area. Live native
+RSS/disk guards and serial execution now protect mapping. The small unplaced
+timing diagnostic still violates SRAM input-slew limits, and pinned upstream
+timing provenance is analytical rather than SPICE/PEX. SRAM timing and
+full-core routing/extraction/DRC/LVS/power therefore remain open. The October 15
+partial control/interconnect mapping passes with 30,432 physical standard
+cells while explicitly excluding six compute/memory boundaries. Fresh macro
+DRC reports one floating-metal-2 marker and has a documented SRAM rule-coverage
+gap; it is not a pass. Parser A/B tests cover all 49 exact primitive parameter
+sets, but the full SRAM transistor pilot has not yet completed. Fresh
+connectivity extraction preserves all 125 top pins; unresolved input-purpose
+omissions and a timed-out full LVS comparison prevent qualification. See the
+[physical-gate status](physical_gate_status.md) for scope and evidence.
 
 The [numerical-quality results](numerical_quality_results.md) supersede the
 earlier finite-only quality characterization for the named active W8A16

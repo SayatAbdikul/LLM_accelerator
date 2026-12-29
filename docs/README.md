@@ -14,6 +14,7 @@ not mistaken for the current architecture.
 | [Accelerator optimization roadmap](optimization_roadmap.md) | Proposed milestones, dependencies, measurement gates, and laptop-aware compiler/RTL/physical optimization plan |
 | [Optimization implementation and results](optimization_results.md) | Implemented candidates, attributable measurements, verification scope, and unmet acceptance gates |
 | [W8A16 numerical quality results](numerical_quality_results.md) | Current numerical evidence, shared-input software evaluation, hardware replay status, and unchanged acceptance criteria |
+| [SKY130 physical gate status](physical_gate_status.md) | Selected AXI hard-macro scope, resource-bounded SRAM evidence, and physical acceptance blockers |
 | [SFU storage inventory](sfu_storage_inventory.md) | Opcode port/lifetime requirements and risks before scratch-bank changes |
 | [Software codebase](../software/CODEBASE.md) | Current Python package map and data flow |
 | [ISA specification](../software/docs/isa_spec.md) | Current software/RTL encoding and implementation matrix |

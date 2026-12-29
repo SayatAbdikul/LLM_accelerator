@@ -1,12 +1,19 @@
 # ASIC build path
 
-**Audited:** 2026-10-11
+**Audited:** 2026-10-15
 **Research PDK:** SKY130A / `sky130_fd_sc_hd`
 **Status:** wrapper elaboration and per-block research flows exist; full-chip
 physical closure does not
 
 The ASIC directory is the project's measured physical-design path. It is not
 a tape-out-ready project.
+
+The selected target is a SKY130 hard macro with AXI pins, the unchanged
+448 KiB memory capacity, a 30 ns research clock target, and no imposed die-area
+limit. Pads and packaging are outside this selected scope, not unresolved
+prerequisites for the hard macro. The clock target is not an achieved frequency.
+See the [physical-gate status](../../docs/physical_gate_status.md) for acceptance
+criteria and the remaining blockers.
 
 ## What is implemented
 
@@ -20,8 +27,14 @@ a tape-out-ready project.
 - `build/openroad/`: direct per-block OpenROAD placement/timing scripts.
 - `tools/block_flow.py`: portable, resource-bounded leaf mapping and optional
   zero-wire OpenSTA, with source/library hashes and physical-area verification.
-- `src/sram_dp_sky130_banked.sv`: isolated experimental 16 KiB bank using eight
-  pinned OpenRAM 2 KiB macros; not the default memory binding.
+- `tools/sram_spice_pilot.py`: bounded, untrimmed 2 KiB SRAM functional SPICE
+  pilot with explicit model-syntax adaptation; not timing characterization.
+- [tools/hierarchical_shell.py](tools/hierarchical_shell.py): bounded core
+  control/interconnect mapping with six explicit unimplemented boundaries;
+  not complete accelerator mapping.
+- `src/sram_dp_sky130_banked.sv`: isolated experimental bank adapter using pinned
+  OpenRAM 2 KiB macros, tested and mapped at the exact logical buffer depths;
+  not the default memory binding.
 
 The `openlane/` and `libs/` directories are placeholders. The Makefile
 `openlane` target intentionally exits nonzero.
@@ -75,8 +88,9 @@ The macro replacement must preserve:
 - the independent logical channels used for systolic Port S routing.
 
 The complete 448 KiB logical capacity is much larger than a small
-Caravel-style SRAM budget. Banking, capacity reduction, or a different
-integration substrate must be decided before physical closure.
+Caravel-style SRAM budget. The selected standalone hard-macro scope retains
+that capacity; capacity reduction and Caravel integration are not the current
+plan. A physically validated bank implementation is still required.
 
 ### Representative macro-bank experiment
 
@@ -100,15 +114,28 @@ the inferred SRAM. Arbitrary pending state overlays arbitrary macro contents;
 software/test logic must initialize known rows through logical A writes, not
 by preloading only the physical macros. No initial idle cycle is required.
 
-The test compares the actual inferred SRAM over **96,804 cycles** across eight
+The historical October 11 test compared the actual inferred SRAM over
+**96,804 cycles** across eight
 geometry/startup cases (32×512, 64×1,024, 128×1,024 and 128×2,048), including
 80,000 deterministic randomized cycles and 2,518 logical same-row collisions.
 It checks consecutive writes, both-port pending reads, long deferred commits,
 disabled-output holds, bank/lane routing, startup, and exhaustive final readback.
 Pin-level assertions observe zero undefined physical macro collisions.
 Incorrect-forwarding and missing-collision-suppression negative controls fail.
-This supports functional equivalence for tested requests, not timing or formal
-signoff. The adapter remains absent from `core.f` and the default wrapper.
+
+The October 13 extension adds the exact 128-bit × 4,096-, 8,192-, and
+16,384-row geometries. It passes **184,835 settled-cycle comparisons** and
+**184,824 next-rising-edge consumer comparisons**, including 3,520 logical
+same-row collisions and zero physical macro collisions. These are distinct
+observations, not additive test cycles. This supports functional equivalence
+for the tested requests and consumer timing convention, not physical timing or
+formal signoff. The adapter remains absent from `core.f` and the default wrapper.
+
+All eleven functional cases report PASS in 60.50 s. The enclosing
+`/usr/bin/time -l` subsequently fails on sandboxed `sysctl kern.clockrate`, so
+peak RSS is unavailable and the wrapper is not a successful resource-qualified
+run. The proposed resource rerun was canceled before launch; no second result
+is claimed. The original temporary log is no longer available.
 
 The selected 2 KiB macro footprint is 683.1 × 416.54 µm. Replicating it for
 448 KiB requires 224 macros, totaling 63.737 mm² of macro footprints alone,
@@ -122,6 +149,86 @@ unchanged.
 The macro input transition constraint also has a
 [known integration issue](https://github.com/VLSIDA/OpenRAM/issues/298);
 the flow does not silently relax it or claim sign-off.
+
+The [generation log at the pinned upstream revision](https://github.com/VLSIDA/sky130_sram_macros/blob/965df150c754fe2b3f93a0bd1f9883eb114279b2/sky130_sram_2kbyte_1rw1r_32x512_8/sky130_sram_2kbyte_1rw1r_32x512_8.log)
+records analytical timing at nominal TT only and zero PEX
+runs. It does not establish extracted SPICE timing over the integration slew
+range. [OpenRAM PR 306](https://github.com/VLSIDA/OpenRAM/pull/306) proposes a
+`max_transition` metadata change without extending the timing-table axes;
+it is not evidence that this macro's timing is fixed.
+
+The retained October 13 OpenROAD diagnostic in
+`build/physical-20261013/preflight/sram-slew-v3/` left **144 macro address-pin
+slew violations** after inserting 379 repair buffers, with the pinned 40 ps
+limits unchanged. It took 7.968 s and 184.371 MiB peak container RSS under a
+1 GiB/one-CPU bound. This was an unplaced, zero-wire diagnostic: the tool's
+zero exit status is **not a physical-gate pass**. The macro remains experimental,
+and the maintained bank flow still refuses STA.
+
+The bounded actual-SPICE pilot is implemented. Its explicit syntax adapter
+rewrites exactly one call in a derived TT model, preserving the original
+170-file model dependency closure unchanged. The recorded rewrite moves the
+callee before named parameters without changing the node or parameter-expression
+sequence; it does not alter the original model files.
+
+A tiny comparison using the full TT model closure passes for the adapted alias
+and direct callee at W = 0.14 µm, L = 0.15 µm, 1.8 V and 25 °C: a single
+20 ns transient has zero maximum output difference, taking 1.707 s and
+50.281 MiB peak RSS. Evidence is retained in
+`build/physical-20261013/device-syntax-v3/results-full-tt/`. This validates only
+that bounded comparison, not general analog equivalence, SRAM timing or
+physical signoff.
+
+The subsequent full, untrimmed 2 KiB V3 pilot hit its **600-second timeout
+without producing measurements**, at 2.312 GiB sampled aggregate RSS, below
+the 8 GiB guard. Its terminal condition was a timeout, not RAM exhaustion;
+the retained report is
+[`build/physical-20261013/sram-spice-pilot-v3/report.json`](../../build/physical-20261013/sram-spice-pilot-v3/report.json).
+Separate October 15 CPU samples show early front-end parameter sorting/token
+scanning and later instance-parameter dictionary copying and hash-table
+resizing during subcircuit expansion. These samples identify work in progress,
+not the complete cause of the timeout. They are retained under
+`build/physical-20261015/sram-profile-v3/` and
+`build/physical-20261015/sram-profile-late-v1/`.
+
+The [parser A/B fixture](../../build/physical-20261015/parser-ab-v3/report.json)
+replays all 49 distinct primitive call/parameter streams against the full TT
+model closure, comparing default parsing with `no_auto_braces`. Its canonical
+expanded deck/model text and complete finite waveform data are identical,
+with all 98 logic-margin measurements agreeing. This is a 1,000 ns fixture
+comparison, not a 30 ns timing test or a full-SRAM equivalence result.
+
+The subsequent full, untrimmed SRAM run with `no_auto_braces` also hit the
+600-second timeout with no measurements: 605.273 s including supervision and
+cleanup, and 2,417,147,904 bytes sampled aggregate RSS. The
+[retained failed pilot](../../build/physical-20261015/sram-no-auto-v1/report.json)
+does not establish SRAM functionality, timing or a parser performance fix.
+
+The [fresh macro-GDS DRC diagnostic](../../build/physical-20261015/macro-drc-v1/report.json)
+completed with **one `m2.x` marker**, in the macro's `control_logic_r` cell;
+it is not a clean DRC result. The unchanged public deck unconditionally excludes
+SRAM from its `nwell.6` enclosure check even with `sram_exclude=false`, and has
+no density or antenna checks. These coverage gaps prevent final signoff even
+if the reported marker is resolved. LVS, extraction and qualified timing remain
+separate requirements for the macro and integrated hard macro.
+
+A hierarchy-aware geometry probe confirms no connecting M2/via, label or LEF
+pin at the marked strip; it is not supported as a hierarchy-clipping false
+positive. Intended circuit function is still unproven, and the original GDS
+is unchanged. Native Magic 8.3.685 and Netgen-LVS 1.5.324 are now built into
+isolated project-local prefixes using existing dependencies. Headless SKY130
+startup, positive matching and deliberate device-width/connectivity mismatch
+fixtures pass. These are tool-readiness checks, not macro LVS or PEX. See the
+[physical-gate status](../../docs/physical_gate_status.md) for pinned sources,
+resource measurements and retained reports.
+
+The explicit LVS-only connectivity extraction now completes in 146.955 s
+at 1.106 GiB tool peak RSS, preserving the 125-port top interface and emitting
+126 subcircuit definitions. The original inputs remain unchanged. It disables
+only parasitic/path calculations, not electrical connectivity, and is not PEX.
+All 167,751 reported extraction warnings remain retained; unmapped mask-purpose
+geometry prevents promoting extraction or a later scoped comparison into a
+qualified SRAM physical-verification result.
 
 ## Technology-mapped research scripts
 
@@ -171,15 +278,26 @@ python3 rtl/asic/tools/block_flow.py \
 Supported leaves: `systolic_pe`, `dma_engine`, `fetch_unit`, `fp32_div_p6`,
 and `fp32_sqrt_p6`. Supply each PDK's pinned Liberty and LEF explicitly.
 `--sta` uses native OpenSTA; `--docker-image` may select an existing pinned
-image and never pulls. Container jobs are bounded to 8 GiB/two CPUs, and the
-default guardrail retains 20 GiB of free disk. Mapping jobs are serial.
+image and never pulls. The default native guard samples the process group and
+observed descendants against an 8 GiB aggregate RSS budget; it is not an
+instantaneous OS memory cap. A live check retains 20 GiB free on the output's
+actual filesystem, and an advisory lock serializes participating jobs.
+Container jobs separately cap both RAM and total RAM-plus-swap at 8 GiB, with
+two CPUs. Native sampling does not include Docker daemon/container memory.
 
 The report distinguishes raw Liberty area from µm². It claims µm² only after
 every mapped cell's area agrees with its physical LEF size. It records source,
 netlist, library and LEF hashes, tool versions, parameters, timing constraints,
 runtime, peak RSS and output disk use. Existing reports are not overwritten
-unless `--rerun` explicitly archives them. Timeout cleanup terminates mapping
-descendants and the named STA container.
+unless `--rerun` explicitly archives them. Failure/timeout cleanup terminates
+owned process groups, observed descendants, and the named STA container;
+durable resource sidecars retain the outcome. The October 13 suite passed 101
+portable ASIC unit checks covering orchestration, static checks and mocks,
+including the pilot's contracts; these are not physical executions. The earlier
+56-check flow-contract result remains historical evidence. The October 15
+expanded suite passes **144 tests with 183 subtest observations**, including
+the partial-shell contracts; these counts likewise do not represent physical
+executions.
 
 The separate `sram_dp_sky130_banked` experiment is mapping-only and requires
 SKY130HD periphery, the pinned macro Liberty/LEF, and an explicit physical cell
@@ -199,6 +317,20 @@ macro footprint, and reports any Liberty/LEF area discrepancy explicitly.
 Mixed-process macro/periphery combinations and `--sta` are refused for this
 experiment. `check -assert` makes structural check failures fatal.
 
+The October 13 serial, exact-capacity mappings use the unchanged adapter and
+pinned macro views:
+
+| Buffer | 128-bit rows | 2 KiB macros | Retained report under `rtl/asic/results/physical-20261013/` |
+|---|---:|---:|---|
+| ACCUM | 4,096 | 32 | `accum-4096-v1/report.json` |
+| ABUF | 8,192 | 64 | `abuf-8192-v1/report.json` |
+| WBUF | 16,384 | 128 | `wbuf-16384-v1/report.json` |
+
+Together they contain 224 macros and **63.877219 mm² of physical instance
+area**, including 140,601.0976 µm² of standard-cell periphery. This is the
+sum of verified macro footprints and mapped cells, not die area, a routed
+floorplan, or timing closure. It does not include the rest of the accelerator.
+
 STA uses ideal inputs, explicit IO delay/output load, and no extracted wire
 parasitics. The register-to-register setup bound is clock period minus worst
 register setup slack; a missing path remains unavailable. It is not an
@@ -211,6 +343,38 @@ For ICSprout55 use the official
 and matching cell views. Smaller mapped logic is not sufficient to select a
 new primary backend: SRAM availability and DRC/LVS/extraction coverage remain
 separate gates.
+
+### Maintained partial core shell flow
+
+```sh
+python3 rtl/asic/tools/hierarchical_shell.py \
+  --liberty /absolute/path/sky130hd-tt.lib --cell-lef /absolute/path/sky130hd.lef \
+  --corner tt_025C_1v80 --fetch-buffer 0 --dram-size 16777216 \
+  --abc-delay-ps 30000 --out build/physical-20261015/my-control-shell-run
+```
+
+The [shell tool](tools/hierarchical_shell.py) requires a fresh output directory
+and uses the same serial 8 GiB sampled-RSS/20 GiB free-disk guard. It elaborates
+the unchanged `core.f` with actual `SFU_SYNTH_MODE=1` and
+`HELPER_SYNTH_MODE=1`, then abstracts exactly the SFU, helper, systolic controller
+and three specialized `sram_dp` instances in a generated copy. The real
+`sram_subsystem` routing remains. The memory boundaries retain 128-bit widths
+and 8,192/16,384/4,096 rows, totaling 458,752 bytes; this does not instantiate
+or qualify the banked macro implementation. Explicit `flatten -noscopeinfo`
+avoids Yosys metadata cells without weakening rejection of unknown or generic
+mapped cells. Lowered structural checks and boundary-interface checks are fatal.
+
+The October 15 V2 run passed these checks with actual fetch buffering disabled
+and `DRAM_SIZE=16 MiB`. It mapped **30,432 standard cells totaling
+401,417.4912 µm² (0.4014174912 mm²)**, excluding all six boundary areas.
+Elaboration took 69.570 s with about 1.107 GiB peak tool RSS; mapping took
+78.709 s with about 1.105 GiB. Input/source hashes remained unchanged.
+The [retained report](../../build/physical-20261015/control-shell-v2/report.json)
+records `passed_partial_mapping_only`: the result is control/interconnect
+standard-cell area, not functional equivalence, complete-chip area, timing,
+placement/routing or physical signoff. The earlier V1 report remains retained
+as a failed admission of Yosys `$scopeinfo` metadata, not a physical failure
+waiver.
 
 ## OpenROAD block flow
 
@@ -259,12 +423,16 @@ current end-to-end fmax is still open. See
 
 ## Work required for physical closure
 
-1. Extend the portable leaf evidence to partitions without exceeding resources.
-2. Resolve the SRAM cross-port contract and integrate a verified macro strategy.
-3. Choose the integration target and replace the pad stub with real IO.
-4. Create maintained timing constraints and power intent.
-5. Run full-SFU and then full-chip mapping, placement, CTS, routing, and STA.
-6. Close DRC/LVS and validate memory timing/behavior.
+1. Validate SRAM timing views over the required slew/load/PVT range; a metadata
+   relaxation or extrapolated table does not close this gate.
+2. Integrate the validated bank strategy at the unchanged 448 KiB capacity,
+   preserving the tested logical cross-port contract.
+3. Define maintained AXI hard-macro boundary timing, clock/reset constraints,
+   power intent, and power distribution; pads/package remain out of scope.
+4. Extend leaf evidence to partitions, then perform complete hard-macro mapping,
+   floorplanning, placement, CTS, routing, extraction, and STA within resources.
+5. Close DRC/LVS with the actual macro views and validate memory timing/behavior.
+6. Measure activity-based power rather than inferring watts from area or cycles.
 7. Re-measure performance using the achieved clock and a named memory model.
 
 The shared core source list remains
