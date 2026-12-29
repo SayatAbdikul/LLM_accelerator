@@ -9,6 +9,7 @@ not mistaken for the current architecture.
 | Document | Authority |
 |---|---|
 | [Top-level README](../README.md) | Setup, architecture summary, supported commands, and known gaps |
+| [Small Llama and Qwen2 decoders](../software/docs/modern_decoder.md) | Model limits, prompt and decode APIs, grouped cache layout and hardware checks |
 | [Current project status](project_status.md) | Latest verified state, measurements, limitations, and recent cleanup |
 | [Code exploration roadmap](code_exploration_roadmap.md) | Ordered ISA, RTL, software-reference, verification, and performance architecture tour |
 | [Accelerator optimization roadmap](optimization_roadmap.md) | Proposed milestones, dependencies, measurement gates, and laptop-aware compiler/RTL/physical optimization plan |

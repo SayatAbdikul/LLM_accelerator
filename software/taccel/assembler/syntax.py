@@ -6,6 +6,7 @@ from ..isa.instructions import (
     MatmulInsn, RequantInsn, RequantPcInsn, ScaleMulInsn, VaddInsn, DequantAddInsn,
     LoadInsn, StoreInsn, BufCopyInsn, SetAddrLoInsn, SetAddrHiInsn,
     ConfigTileInsn, ConfigAttnInsn, SetScaleInsn, SyncInsn, NopInsn, HaltInsn, Instruction,
+    DECODER_ROW_CLASSES,
 )
 
 BUFFER_NAME_TO_ID = {"ABUF": BUF_ABUF, "WBUF": BUF_WBUF, "ACCUM": BUF_ACCUM}
@@ -14,6 +15,7 @@ BUFFER_NAME_TO_ID = {"ABUF": BUF_ABUF, "WBUF": BUF_WBUF, "ACCUM": BUF_ACCUM}
 BUF_REF_RE = re.compile(r'(ABUF|WBUF|ACCUM)\[(?:0x)?([0-9a-fA-F]+)\]')
 
 # Mnemonic aliases
+ROW_MNEMONICS = {cls.mnemonic: cls for cls in DECODER_ROW_CLASSES.values()}
 MNEMONIC_MAP = {
     "NOP": Opcode.NOP,
     "HALT": Opcode.HALT,
@@ -27,6 +29,7 @@ MNEMONIC_MAP = {
     "BUF_COPY": Opcode.BUF_COPY,
     "MATMUL": Opcode.MATMUL,
     "MATMUL.V": Opcode.MATMUL,
+    **dict.fromkeys(ROW_MNEMONICS, Opcode.GELU_FP32),
     "REQUANT": Opcode.REQUANT,
     "REQUANT_PC": Opcode.REQUANT_PC,
     "SCALE_MUL": Opcode.SCALE_MUL,
@@ -173,16 +176,17 @@ def parse_line(line: str) -> Tuple[Optional[str], Optional[Instruction]]:
         params = _parse_kv_or_positional_bufcopy(args_str)
         return label, BufCopyInsn(**params)
 
-    elif mnemonic == "MATMUL.V":
+    elif mnemonic == "MATMUL.V" or mnemonic in ROW_MNEMONICS:
         # A distinct mnemonic prevents an old assembler from silently
         # ignoring a mode option and emitting an ordinary MATMUL.
         parts = [p.strip() for p in args_str.split(',')]
         if len(parts) != 3 or not all(BUF_REF_RE.fullmatch(p) for p in parts):
-            raise SyntaxError("MATMUL.V expects ABUF[offset], WBUF[offset], ACCUM[offset]")
+            raise SyntaxError(f"{mnemonic} expects three buffer references")
         src1, src2, dst = map(parse_buf_ref, parts)
-        return label, MatmulInsn(
+        cls = ROW_MNEMONICS.get(mnemonic, MatmulInsn)
+        return label, cls(
             src1_buf=src1[0], src1_off=src1[1], src2_buf=src2[0], src2_off=src2[1],
-            dst_buf=dst[0], dst_off=dst[1], vector=True,
+            dst_buf=dst[0], dst_off=dst[1], **({"vector": True} if cls is MatmulInsn else {}),
         )
 
     elif opcode in (Opcode.MATMUL, Opcode.REQUANT, Opcode.REQUANT_PC,

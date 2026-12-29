@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from .ir import IRNode
 
 
-def _service_cycles(heads: int, width: int, keys: int, packed: bool) -> tuple[int, int]:
+def qkt_service_cycles(heads: int, width: int, keys: int, packed: bool) -> tuple[int, int]:
     """Compare the implemented full-row array and serial vector schedule.
 
     Use the controller phases in experiments/attention/design/model.py.
@@ -64,7 +64,7 @@ def select_qkt_vector(cg: CodeGenerator, node: IRNode, *, heads: int = 1,
           or width * (1 if packed else TILE) > cg.mem.abuf.largest_free_bytes):
         reason = "insufficient contiguous scratch space"
     else:
-        array_cost, vector_cost = _service_cycles(heads, width, keys, packed)
+        array_cost, vector_cost = qkt_service_cycles(heads, width, keys, packed)
         event.update(array_cost=array_cost, vector_cost=vector_cost)
         vector = vector_cost < array_cost
         reason = "lower modeled cost" if vector else "array cheaper or tied"

@@ -2,7 +2,7 @@
 import struct
 from .opcodes import (
     Opcode, InsnFormat, OPCODE_FORMAT, RETIRED_OPCODES,
-    BUF_WBUF, MATMUL_VECTOR_ESCAPE,
+    BUF_ABUF, BUF_WBUF, BUF_RESERVED, MATMUL_VECTOR_ESCAPE,
     OPCODE_SHIFT, OPCODE_MASK,
     R_SRC1_BUF_SHIFT, R_SRC1_OFF_SHIFT, R_SRC2_BUF_SHIFT, R_SRC2_OFF_SHIFT,
     R_DST_BUF_SHIFT, R_DST_OFF_SHIFT, R_SREG_SHIFT, R_FLAGS_SHIFT,
@@ -19,6 +19,7 @@ from .opcodes import (
 )
 from .instructions import (
     Instruction, RTypeInsn, MTypeInsn, BufCopyInsn, ATypeInsn, ConfigTileInsn,
+    DecoderRowInsn, DECODER_ROW_CLASSES,
     ConfigAttnInsn, SetScaleInsn, SyncInsn, NopInsn, HaltInsn,
     MatmulInsn, RequantInsn, RequantPcInsn, ScaleMulInsn, VaddInsn, DequantAddInsn,
     LoadInsn, StoreInsn, SetAddrLoInsn, SetAddrHiInsn,
@@ -70,7 +71,8 @@ def encode(insn: Instruction) -> bytes:
         src2_buf, sreg = insn.src2_buf, insn.sreg
         if isinstance(insn, MatmulInsn) and insn.vector:
             src2_buf, sreg = MATMUL_VECTOR_ESCAPE
-        word |= (insn.src1_buf & MASK_2BIT) << R_SRC1_BUF_SHIFT
+        src1_buf = BUF_RESERVED if isinstance(insn, DecoderRowInsn) else insn.src1_buf
+        word |= (src1_buf & MASK_2BIT) << R_SRC1_BUF_SHIFT
         word |= (insn.src1_off & MASK_16BIT) << R_SRC1_OFF_SHIFT
         word |= (src2_buf & MASK_2BIT) << R_SRC2_BUF_SHIFT
         word |= (insn.src2_off & MASK_16BIT) << R_SRC2_OFF_SHIFT
@@ -144,11 +146,15 @@ def decode(data: bytes) -> Instruction:
 
     if fmt == InsnFormat.R_TYPE:
         cls = _R_TYPE_CLASSES[opcode]
+        src1_buf = (word >> R_SRC1_BUF_SHIFT) & MASK_2BIT
         src2_buf = (word >> R_SRC2_BUF_SHIFT) & MASK_2BIT
         sreg = (word >> R_SREG_SHIFT) & MASK_4BIT
+        if opcode == Opcode.GELU_FP32 and src1_buf == BUF_RESERVED and sreg in DECODER_ROW_CLASSES:
+            cls = DECODER_ROW_CLASSES[sreg]
+            src1_buf = BUF_ABUF
         vector = opcode == Opcode.MATMUL and (src2_buf, sreg) == MATMUL_VECTOR_ESCAPE
         return cls(
-            src1_buf=(word >> R_SRC1_BUF_SHIFT) & MASK_2BIT,
+            src1_buf=src1_buf,
             src1_off=(word >> R_SRC1_OFF_SHIFT) & MASK_16BIT,
             src2_buf=BUF_WBUF if vector else src2_buf,
             src2_off=(word >> R_SRC2_OFF_SHIFT) & MASK_16BIT,

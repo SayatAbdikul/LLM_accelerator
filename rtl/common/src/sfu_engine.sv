@@ -23,10 +23,10 @@
 `define SFU_ENGINE_SV
 
 `include "taccel_pkg.sv"
+`include "sfu_decoder_row.svh"
 // Synthesizable fp32 primitives (fp32_add, fp32_to_fp16, fp16_to_fp32) are
 // added to CONTROL_SV in the Makefile so they elaborate alongside this
-// module. They're used by the SFU_SYNTH_MODE=1 op paths; in mode=0 they
-// remain present but their outputs are never sampled (synth folds them).
+// module. The single-row operations use them in both SFU modes.
 
 module sfu_engine
   import taccel_pkg::*;
@@ -697,7 +697,32 @@ module sfu_engine
     else        ln_fin_vld_q <= {ln_fin_vld_q[0], ln_coll_en_w};
   end
 
+  logic row_select, row_busy, row_fault;
+  logic [3:0] row_fault_code;
+  logic row_rd, row_wr;
+  logic [1:0] row_read_buf;
+  logic [15:0] row_read_addr, row_write_addr;
+  logic [127:0] row_write_data;
+  logic [31:0] row_sqrt_arg, row_exp_arg, row_dividend, row_divisor;
 `include "sfu_synth_datapath.svh"
+  // The escape never enters the ordinary GELU sequencer. After dispatch
+  // use the latched busy state for every shared resource, even if another
+  // CONFIG_TILE instruction changes the live inputs.
+  assign row_select = (opcode == OP_GELU_FP32) && (src1_buf == 2'b11);
+  sfu_decoder_row u_decoder_row (
+    .clk(clk), .rst_n(rst_n), .dispatch(dispatch && row_select), .op(sreg),
+    .tile_m(tile_m), .tile_n(tile_n), .tile_k(tile_k), .m_exact(m_exact),
+    .src2_buf(src2_buf), .dst_buf(dst_buf),
+    .src1_off(src1_off), .src2_off(src2_off), .dst_off(dst_off),
+    .busy(row_busy), .fault(row_fault), .fault_code(row_fault_code),
+    .read_en(row_rd), .write_en(row_wr), .read_buf(row_read_buf),
+    .read_addr(row_read_addr), .write_addr(row_write_addr),
+    .write_data(row_write_data), .read_data(sram_b_rdata),
+    .read_fault(sram_b_fault), .write_fault(sram_a_fault),
+    .exp_arg(row_exp_arg), .sqrt_arg(row_sqrt_arg),
+    .dividend(row_dividend), .divisor(row_divisor),
+    .exp_value(sm_exp_w), .sqrt_value(ln_denom_w), .quotient(sm_norm_w)
+  );
   // ===================================================================
 
   // ===================================================================
@@ -1023,7 +1048,7 @@ module sfu_engine
     end else begin
       case (state)
         F_IDLE: begin
-          if (dispatch) begin
+          if (dispatch && !row_select) begin
             opcode_q        <= opcode;
             src1_buf_q      <= src1_buf;
             src2_buf_q      <= src2_buf;
@@ -1918,9 +1943,9 @@ module sfu_engine
   end
 
   always_comb begin
-    sfu_busy       = (state != F_IDLE) && (state != F_FAULT);
-    sfu_fault      = (state == F_FAULT);
-    sfu_fault_code = fault_code_r;
+    sfu_busy       = row_busy || ((state != F_IDLE) && (state != F_FAULT));
+    sfu_fault      = row_fault || (state == F_FAULT);
+    sfu_fault_code = row_fault ? row_fault_code : fault_code_r;
 
     sram_a_en    = 1'b0;
     sram_a_we    = 1'b0;
@@ -1936,7 +1961,16 @@ module sfu_engine
     sfu_scale_waddr = 4'h0;
     sfu_scale_wdata = 16'h0;
 
-    case (state)
+    if (row_busy) begin
+      sram_a_en    = row_wr;
+      sram_a_we    = row_wr;
+      sram_a_buf   = BUF_ABUF;
+      sram_a_row   = row_write_addr;
+      sram_a_wdata = row_write_data;
+      sram_b_en    = row_rd;
+      sram_b_buf   = row_read_buf;
+      sram_b_row   = row_read_addr;
+    end else case (state)
       // 2026-05-23 Phase B: gen-1 SRAM-port arbiter arms stripped
       // (F_LN_PARAM_REQ, F_ROW_I8_REQ, F_ROW_I32_REQ, F_GELU_I8_REQ/WRITE,
       // F_GELU_I32_REQ/WRITE, F_ATTN_QKT_REQ, F_ATTN_V_REQ, F_ATTN_WRITE).

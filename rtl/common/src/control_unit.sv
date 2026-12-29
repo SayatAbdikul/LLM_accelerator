@@ -270,6 +270,11 @@ module control_unit
   // Check the vector shape once on CONFIG_TILE, in lockstep with the
   // register file. Other operations keep their existing CONFIG semantics.
   logic gemv_shape_ok_q;
+  logic tile_int4_q;
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) tile_int4_q <= 1'b0;
+    else if (tile_we) tile_int4_q <= insn.c_weight_int4;
+  end
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n)
       gemv_shape_ok_q <= 1'b0;
@@ -305,6 +310,8 @@ module control_unit
 
   logic unsupported_now;
   assign unsupported_now = unsupported_op(insn.opcode, insn.s_src_mode, insn.flags) ||
+                           (tile_valid && tile_int4_q && insn.opcode == OP_GELU_FP32 &&
+                            insn.src1_buf == 2'b11) ||
                            matmul_unsupported_now;
 
   // Retirement and dispatch MUST use the same readiness checks. Otherwise

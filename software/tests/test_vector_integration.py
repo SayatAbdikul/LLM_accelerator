@@ -37,7 +37,7 @@ def runner():
     return binary
 
 
-def run(runner, work, ops, data=b"", *, interval=1, expected_fault=0):
+def run(runner, work, ops, data=b"", *, interval=1, expected_fault=0, fault_opcode=0x0A):
     words = [op if isinstance(op, bytes) else encode(op) for op in [*ops, HaltInsn()]]
     program = ProgramBinary(instructions=b"".join(words), insn_count=len(words),
                             data=bytes(data), data_base=BASE)
@@ -52,7 +52,7 @@ def run(runner, work, ops, data=b"", *, interval=1, expected_fault=0):
     result = json.loads((work / "summary.json").read_text())
     if expected_fault:
         assert result["status"] == "fault" and result["fault_code"] == expected_fault
-        assert result["fault_context"]["opcode"] == 0x0A
+        assert result["fault_context"]["opcode"] == fault_opcode
         assert not result["vector_dispatches"] and not result["busy_cycles"]["systolic"]
         return
     validate_runner_summary(result)

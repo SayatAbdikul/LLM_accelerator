@@ -30,7 +30,7 @@ from ..isa.instructions import (
     NopInsn, HaltInsn, SyncInsn, ConfigTileInsn, SetScaleInsn,
     SetAddrLoInsn, SetAddrHiInsn, LoadInsn, StoreInsn, BufCopyInsn,
     MatmulInsn, RequantInsn, RequantPcInsn, ScaleMulInsn, VaddInsn,
-    ConfigAttnInsn, DequantAddInsn,
+    ConfigAttnInsn, DequantAddInsn, DecoderRowInsn,
     # W8A32 extension (M1)
     DequantAccumFp32Insn, QuantFp32Int8Insn, VaddFp32Insn,
     LayernormFp32Insn, GeluFp32Insn, SoftmaxFp32Insn, MaskedSoftmaxFp32Insn,
@@ -40,6 +40,7 @@ from ..isa.instructions import (
 from .state import MachineState
 from . import memory as mem
 from .systolic import execute_matmul
+from .decoder_row import execute_decoder_row
 from .dma import execute_load, execute_store, execute_buf_copy
 from ..utils.int8_ops import clip_int8, clip_int32
 
@@ -524,6 +525,8 @@ class Simulator:
             self._exec_vadd_fp32(insn)
         elif op == Opcode.LAYERNORM_FP32:
             self._exec_layernorm_fp32(insn)
+        elif isinstance(insn, DecoderRowInsn):
+            execute_decoder_row(self.state, insn)
         elif op == Opcode.GELU_FP32:
             self._exec_gelu_fp32(insn)
         elif op == Opcode.SOFTMAX_FP32:

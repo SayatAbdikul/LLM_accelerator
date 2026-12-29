@@ -61,6 +61,10 @@ module decode_unit
   logic gemv;
   assign gemv = (opcode_raw == OP_MATMUL) && (insn_data[40:39] == 2'b11) &&
                 (insn_data[4:1] == 4'hf);
+  // The single-row SFU instructions use a different escape. Preserve the
+  // marker until SFU dispatch. Its logical first operand always uses ABUF.
+  logic row_sfu;
+  assign row_sfu = (opcode_raw == OP_GELU_FP32) && (insn_data[4:1] >= 4'd13);
   logic illegal_buf;
   always_comb begin
     illegal_buf = 1'b0;
@@ -75,7 +79,7 @@ module decode_unit
         // gen-2 FP32 R-type ops (0x1C excluded — illegal_opcode handles it)
         5'h17, 5'h18, 5'h19, 5'h1A, 5'h1B,
         5'h1D, 5'h1E, 5'h1F: begin
-          if (insn_data[58:57] == 2'b11 ||
+          if ((insn_data[58:57] == 2'b11 && !row_sfu) ||
               (insn_data[40:39] == 2'b11 && !gemv) ||
               insn_data[22:21] == 2'b11)
             illegal_buf = 1'b1;

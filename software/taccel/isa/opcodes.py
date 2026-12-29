@@ -19,6 +19,7 @@ implemented.
 
 Current extensions inside formerly reserved fields are:
   - MATMUL src2_buf=3 plus sreg=15 for a single query against rows of keys;
+  - GELU_FP32 src1_buf=3 plus sreg=13..15 for single-row decoder operations;
   - M-type [6:3] ``cols_log2`` and [0] ``transpose`` for transposed LOAD;
   - CONFIG_TILE [27:16] ``m_exact`` for the exact SFU row count and vector check;
   - CONFIG_TILE [28] ``weight_int4`` in Python only. Hardware-target programs
@@ -124,7 +125,7 @@ OPCODE_FORMAT = {
 BUF_ABUF = 0b00      # Activation buffer (128 KB, INT8)
 BUF_WBUF = 0b01      # Weight buffer     (256 KB, INT8)
 BUF_ACCUM = 0b10     # Accumulator       ( 64 KB, INT32, little-endian)
-BUF_RESERVED = 0b11  # Illegal buffer ID. Also used in the vector escape below.
+BUF_RESERVED = 0b11  # Illegal buffer ID outside the vector and decoder row escapes.
 
 BUFFER_NAMES = {BUF_ABUF: "ABUF", BUF_WBUF: "WBUF", BUF_ACCUM: "ACCUM"}
 

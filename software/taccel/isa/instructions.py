@@ -146,6 +146,44 @@ class GeluFp32Insn(RTypeInsn):
 
 
 @dataclass
+class DecoderRowInsn(RTypeInsn):
+    """One row of FP16 values. The wire sreg selects an operation, never a scale."""
+    opcode: Opcode = field(default=Opcode.GELU_FP32, init=False)
+    src2_buf: int = BUF_WBUF
+    flags: int = 1
+
+    def __post_init__(self):
+        super().__post_init__()
+        if DECODER_ROW_CLASSES.get(self.sreg) is not type(self):
+            raise ValueError("Invalid decoder row operation selector")
+        if (self.src1_buf != BUF_ABUF or self.src2_buf != type(self).src2_buf
+                or self.dst_buf != BUF_ABUF or self.flags != 1):
+            raise ValueError(f"{self.mnemonic} requires its fixed buffer placement and flags=1")
+
+
+@dataclass
+class RmsNormInsn(DecoderRowInsn):
+    mnemonic = "RMSNORM"
+    sreg: int = 13
+
+
+@dataclass
+class RopeInsn(DecoderRowInsn):
+    mnemonic = "ROPE"
+    sreg: int = 14
+
+
+@dataclass
+class SwiGluInsn(DecoderRowInsn):
+    mnemonic = "SWIGLU"
+    sreg: int = 15
+    src2_buf: int = BUF_ABUF
+
+
+DECODER_ROW_CLASSES = {cls.sreg: cls for cls in (RmsNormInsn, RopeInsn, SwiGluInsn)}
+
+
+@dataclass
 class SoftmaxFp32Insn(RTypeInsn):
     opcode: Opcode = field(default=Opcode.SOFTMAX_FP32, init=False)
 
@@ -281,14 +319,15 @@ class ConfigTileInsn(Instruction):
     K: int = 0
     # Python research extension. False (default) selects INT8 weights. True
     # selects packed INT4 in bundle/golden execution. Hardware-target
-    # programs must leave this false. Vector MATMUL rejects INT4.
+    # programs must leave this false. Vector MATMUL and single-row SFU
+    # instructions reject INT4.
     weight_int4: bool = False
     # m_exact (freeze §6 rev 2026-07-10): exact SFU row count at bits
     # [27:16] (see `C_M_EXACT_SHIFT`). 0 = full tiles ((M+1)*16 rows,
     # legacy behaviour — default keeps every existing CONFIG_TILE
     # bit-identical); k>0 = SFU row loops walk exactly k rows. Ignored
     # by ordinary systolic MATMUL and the helper engine. Vector MATMUL
-    # requires m_exact=1.
+    # and single-row SFU instructions require m_exact=1.
     m_exact: int = 0
 
     def __post_init__(self):

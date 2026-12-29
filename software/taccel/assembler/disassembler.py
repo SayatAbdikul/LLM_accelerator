@@ -2,7 +2,7 @@
 from ..isa.encoding import decode
 from ..isa.opcodes import Opcode, BUFFER_NAMES, BUF_ABUF, BUF_WBUF, BUF_ACCUM
 from ..isa.instructions import (
-    RTypeInsn, MTypeInsn, BufCopyInsn, ATypeInsn, ConfigTileInsn,
+    RTypeInsn, DecoderRowInsn, MTypeInsn, BufCopyInsn, ATypeInsn, ConfigTileInsn,
     ConfigAttnInsn, SetScaleInsn, SyncInsn, NopInsn, HaltInsn,
 )
 from .assembler import ProgramBinary
@@ -91,6 +91,8 @@ class Disassembler:
             src1 = _buf_ref(insn.src1_buf, insn.src1_off)
             src2 = _buf_ref(insn.src2_buf, insn.src2_off)
             dst = _buf_ref(insn.dst_buf, insn.dst_off)
+            if isinstance(insn, DecoderRowInsn):
+                return f"{insn.mnemonic} {src1}, {src2}, {dst}"
             parts = [src1, src2, dst]
             if insn.sreg > 0 or op in (Opcode.REQUANT, Opcode.SCALE_MUL,
                                         Opcode.DEQUANT_ADD):

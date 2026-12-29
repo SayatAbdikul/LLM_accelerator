@@ -398,6 +398,27 @@ int main(int argc, char** argv) {
     CHK(gemv,    0);
     end_test();
 
+    // Only the first source of GELU with S13, S14 or S15 can select a
+    // single-row SFU operation. Ordinary GELU ignores those register IDs.
+    begin_test("decode_row_sfu_escape");
+    for (uint64_t reg = 0; reg < 16; ++reg) {
+        const uint64_t word = (uint64_t(0x1B) << OPCODE_SHIFT) |
+                              (reg << R_SREG_SHIFT) | 1;
+        apply(word);
+        CHK(illegal, 0);
+        CHK(src1_buf, 0);
+        apply(word | (uint64_t(3) << R_SRC1_BUF_SHIFT));
+        CHK(illegal, reg < 13);
+        CHK(src1_buf, 3);
+        CHK(sreg, reg);
+        CHK(gemv, 0);
+        apply(word | (uint64_t(3) << R_SRC2_BUF_SHIFT));
+        CHK(illegal, 1);
+        apply(word | (uint64_t(3) << R_DST_BUF_SHIFT));
+        CHK(illegal, 1);
+    }
+    end_test();
+
     // Only the pair (reserved source 2, S15) on MATMUL selects vector.
     // S15 by itself has always been legal on an ordinary array multiply.
     begin_test("decode_vector_escape");

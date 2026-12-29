@@ -16,6 +16,11 @@ The compiler uses the array by default. On a core with `GEMV_ENABLE=1`,
 to read cached keys in token order. The option leaves prefill, projections
 and feed-forward layers on their existing paths.
 
+The [small Llama and Qwen2 decoder](software/docs/modern_decoder.md) adds
+grouped-query attention, rotary position encoding, RMS normalization and a
+gated feed-forward layer. It compiles local model tensors into complete
+prefill and decode programs. The examples use generated weights.
+
 > **Documentation state:** October 13 numerical changes against `ffd71e8`;
 > current validation is tracked in [the numerical report](docs/numerical_quality_results.md).
 > October 11–12 performance evidence remains in [the milestone report](docs/optimization_results.md).
@@ -31,8 +36,9 @@ and feed-forward layers on their existing paths.
 | Area | Current state |
 |---|---|
 | Primary workload | GPT-2 124M / nanoGPT-format causal decoder; the older DeiT frontend remains available but is not the active optimization target. |
+| Additional decoders | Small dense Llama and Qwen2 models with shared key/value heads. See [supported shapes and validation](software/docs/modern_decoder.md). |
 | Numeric path | W8A16: INT8 weights, FP16 activation storage, INT32 accumulators, FP32 SFU internals. The KV cache is stored as INT8. |
-| RTL | The full mode-1 shared-core hierarchy resolved through `sv2v + yosys` when last run in October; pre-process checks are diagnostic, not structural sign-off. FPGA and ASIC wrapper elaboration targets are also provided. These are not mapped synthesis or physical sign-off, and none has been re-run since the SFU change of 2026-12-28 (`584e33c`). Elaboration does not show function: until that commit the SFU as synthesis builds it dequantized zeros while every simulation passed. |
+| RTL | Both SFU modes passed lint after the decoder extension. The FPGA and ASIC wrappers passed `sv2v` conversion. The new row controller passed a Yosys structural check. The last full mode-1 hierarchy check predates these changes. Whole-chip synthesis and physical timing remain open. |
 | ISA | Fixed 64-bit, big-endian instructions. Six generation-1 SFU opcodes are retired. The RTL implements the causal generation-2 path; `SOFTMAX_FP32` (`0x1C`) remains software/golden-only and is illegal in RTL. |
 | Verification | `make -C rtl/verilator verify` runs every native bench and the required software and RTL-versus-golden profile. Since 2026-12-28 the mandatory co-simulation runs the design as synthesis builds it, on non-zero and locally trained weights as well as the zero-weight default fixture, with a simulation-only assertion checker bound in. Measured counts, the RTL defects this found, and what is still open or was not run (any timing analysis of the SFU fix; decisions on several findings) are in [the project status](docs/project_status.md#december-verification-hardening-2026-12-28). |
 | Numerical quality | The selected QuaRot W8A16 preset passes the 5% FP32-relative limit on 256 software targets (+2.494%). The agreed three-step RTL continuation produces exact logits/whole KV. This is not corpus-wide or full-window RTL quality proof. |
@@ -267,6 +273,8 @@ results without naming the preset.
 - `gemv_controller.svh` implements [MATMUL.V](software/docs/isa_spec.md#vector-matmul).
   The vector unit shares the array's issue slot, memory ports and SYNC bit.
   The controller serializes this operation with DMA.
+- `sfu_decoder_row.svh` implements [RMSNORM, ROPE and SWIGLU](software/docs/isa_spec.md#single-row-decoder-operations).
+  It shares the special-function unit's exponent, square root and divider pipelines.
 - `blocking_helper_engine.sv` implements the retained generation-1 helper
   operations: REQUANT, REQUANT_PC, SCALE_MUL, VADD, and DEQUANT_ADD.
 - `sfu_engine.sv` implements the active generation-2 W8A16 path. Long
@@ -341,9 +349,9 @@ fixed-total GB/s memory controller.
 - `SOFTMAX_FP32` (`0x1C`) is accepted by Python encoding/golden execution but
   rejected by RTL. Supported causal decoder graphs use
   `MASKED_SOFTMAX_FP32`; the noncausal contract still needs a product decision.
-- Python supports packed INT4 metadata and golden-model execution, but RTL
-  does not consume `CONFIG_TILE.weight_int4`. Hardware-target compilation
-  rejects W4 and noncausal `SOFTMAX_FP32`; research-golden stays explicit.
+- Python supports packed INT4 weights for ordinary MATMUL. The array uses
+  INT8 weights. MATMUL.V and single-row decoder operations reject the INT4
+  bit. Hardware-target compilation rejects W4 and noncausal `SOFTMAX_FP32`.
 - The verification work of 2026-12-28 leaves open items: the as-synthesized
   SFU fix has had no timing analysis, and
   several findings need a decision (masked-softmax accuracy off its

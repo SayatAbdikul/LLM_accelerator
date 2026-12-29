@@ -1,8 +1,12 @@
 """Deterministic decoder KV-cache layout helpers."""
 from dataclasses import dataclass
-from typing import Dict, Iterable, List, Tuple
+from typing import TYPE_CHECKING, Dict, Iterable, List, Tuple, Union
 
 from .model_config import ModelConfig
+from .tiler import pad_dim
+
+if TYPE_CHECKING:
+    from .frontend.modern import ModernConfig
 
 
 M_DRAM_OFF_REACH_BYTES = 0xFFFF * 16
@@ -92,19 +96,24 @@ class KVCacheLayout:
 
 
 def build_kv_cache_layout(
-    config: ModelConfig,
+    config: Union[ModelConfig, "ModernConfig"],
     max_seq_len: int = None,
     *,
     elem_bytes: int = 1,
     n_streams: int = 1,
+    pad_streams: bool = False,
 ) -> KVCacheLayout:
-    """Build the Stage 3 deterministic per-head KV-cache layout.
+    """Build the deterministic per-head KV-cache layout.
+
+    Grouped-query decoders use one entry per physical key/value head.
+    Set pad_streams to round the space for each stream up to 16 positions
+    without changing the logical context length or the next stream's data.
 
     `elem_bytes` (M4-B + M2-W8A16): 1 for INT8 K/V (legacy W8A8 path),
     2 for FP16 K/V (W8A16 default), 4 for FP32 K/V (W8A32 legacy). All
     byte-stride math scales by this factor: each head's row stride per
     token is `d_head * elem_bytes`, each head's total span is
-    `seq_len * d_head * elem_bytes`, and `kv_cache_size = n_layer * 2 *
+    `n_streams * stream_span`, and `kv_cache_size = n_layer * 2 *
     n_head * head_span`. The bank-reach check
     `M_DRAM_OFF_REACH_BYTES = 0xFFFF * 16` is applied to the resulting
     (scaled) byte offsets — so W8A32 banks will split sooner than W8A16
@@ -128,9 +137,14 @@ def build_kv_cache_layout(
     # Each stream owns a `stream_span`-byte cache; a head entry holds
     # `n_streams` of them back to back. `n_streams=1` collapses to the
     # original single-stream `head_span` (byte-identical layout).
-    stream_span = seq_len * config.d_head * elem_bytes
+    # Grouped-query attention allocates one entry per physical KV head.
+    # The logical context limit excludes the optional last tile's padding.
+    kv_heads = getattr(config, "n_kv_head", config.n_head)
+    if kv_heads <= 0 or config.n_head % kv_heads:
+        raise ValueError("KV heads must evenly divide the query heads")
+    stream_span = (pad_dim(seq_len) if pad_streams else seq_len) * config.d_head * elem_bytes
     head_span = n_streams * stream_span
-    kv_cache_size = config.n_layer * len(KV_KINDS) * config.n_head * head_span
+    kv_cache_size = config.n_layer * len(KV_KINDS) * kv_heads * head_span
 
     banks: List[KVCacheBank] = []
     entries: List[KVCacheEntry] = []
@@ -157,10 +171,10 @@ def build_kv_cache_layout(
     # per-head layout exactly (span == head_span, stream 0 only).
     for layer in range(config.n_layer):
         for kind_idx, kind in enumerate(KV_KINDS):
-            for head in range(config.n_head):
+            for head in range(kv_heads):
                 for stream in range(n_streams):
                     absolute_offset = (
-                        (((layer * len(KV_KINDS) + kind_idx) * config.n_head + head)
+                        (((layer * len(KV_KINDS) + kind_idx) * kv_heads + head)
                          * n_streams + stream) * stream_span
                     )
                     if current_bank_id < 0:
@@ -196,7 +210,7 @@ def build_kv_cache_layout(
         max_seq_len=seq_len,
         d_head=config.d_head,
         n_layer=config.n_layer,
-        n_head=config.n_head,
+        n_head=kv_heads,
         kv_cache_size=kv_cache_size,
         banks=tuple(banks),
         entries=tuple(entries),

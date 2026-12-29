@@ -1,7 +1,7 @@
 # TACCEL ISA specification
 
 **Revision:** 2026-12-29
-**Applies to:** the Python and RTL tree with the optional MATMUL.V extension
+**Applies to:** the Python and RTL tree with MATMUL.V and the single-row decoder operations
 **Instruction width:** 64 bits, serialized big-endian
 
 This is the current implementation reference. The older
@@ -16,7 +16,7 @@ TACCEL has an in-order control plane and four execution resources:
 |---|---|---|
 | DMA | DRAM/SRAM LOAD and STORE, transposed LOAD | Asynchronous; synchronized with `SYNC[0]` |
 | Systolic | 16×16 INT8 matrix multiply or one query against token-major keys | Asynchronous with `SYNC[1]` |
-| SFU | Generation-2 W8A16 dequant, quant, residual, LayerNorm, GELU, and causal softmax | Asynchronous; synchronized with `SYNC[2]` |
+| SFU | W8A16 dequant, quant, residual, LayerNorm, GELU, causal softmax, RMSNorm, RoPE and SwiGLU | Asynchronous with `SYNC[2]` |
 | Helper | BUF_COPY and retained generation-1 integer helpers | Blocking in the current control path |
 
 The scheduler permits DMA to overlap ordinary array work. Vector MATMUL,
@@ -29,7 +29,7 @@ SFU and helper operations each run alone.
 | ABUF | `0b00` | 128 KiB | 16 bytes | INT8 or FP16/FP32 bytes selected by instruction contract |
 | WBUF | `0b01` | 256 KiB | 16 bytes | INT8 weights, packed metadata/parameters |
 | ACCUM | `0b10` | 64 KiB | 16 bytes | Four little-endian INT32 values per row |
-| Reserved | `0b11` | — | — | Illegal buffer fault except in the MATMUL.V encoding |
+| Reserved | `0b11` | — | — | Illegal buffer fault outside the MATMUL.V and decoder row encodings |
 
 All SRAM offsets and transfer lengths are expressed in 16-byte units. DRAM
 addresses are byte addresses formed from one of four 56-bit address registers
@@ -75,7 +75,7 @@ The opcode field is instruction bits `[63:59]`.
 | 18 | QUANT_FP32_INT8 | R | Yes | W8A16 only | FP16/FP32 activation storage to INT8 |
 | 19 | VADD_FP32 | R | Yes | W8A16 only | Elementwise residual add with FP32 internal sum |
 | 1A | LAYERNORM_FP32 | R | Yes | W8A16 only | LayerNorm with FP32 internals |
-| 1B | GELU_FP32 | R | Yes | W8A16 only | GELU with FP32 internals |
+| 1B | GELU_FP32 | R | Yes | W8A16 only | GELU or [single-row decoder operations](#single-row-decoder-operations) |
 | 1C | SOFTMAX_FP32 | R | Yes | Illegal | Noncausal softmax; no supported RTL consumer |
 | 1D | MASKED_SOFTMAX_FP32 | R | Yes | W8A16 only | Causal softmax using `CONFIG_ATTN` |
 | 1E | DEQUANT_ACCUM_FP32_SCALED | R | Yes | W8A16 only | Per-channel dequant × activation scale + optional folded bias |
@@ -116,12 +116,14 @@ Used by MATMUL, retained helper operations, and generation-2 operations.
   with existing ACCUM data.
 - Generation-2 `0x17..0x1F`: `0` selects FP32 activation storage in Python;
   `1` selects FP16 activation storage and is the only RTL-supported mode.
+  The single-row decoder operations require `1` in both implementations.
 - Retained helper operations: encode zero unless a helper's implementation
   explicitly defines otherwise.
 
 Offsets are validated against each selected buffer's capacity before Python
-encoding. RTL rejects buffer ID `0b11` except for the paired field encoding
-of [MATMUL.V](#vector-matmul).
+encoding. RTL rejects buffer ID `0b11` outside the paired field encodings
+of [MATMUL.V](#vector-matmul) and the
+[single-row decoder operations](#single-row-decoder-operations).
 
 ### M-type
 
@@ -234,11 +236,12 @@ are `(field + 1) × 16`.
 - nonzero: process exactly `m_exact` rows.
 
 Ordinary array MATMUL and helper operations use the padded tile count.
-MATMUL.V requires `m_exact=1`.
+MATMUL.V and the single-row decoder operations require `m_exact=1`.
 
 `weight_int4=1` tells Python bundle/golden code to interpret packed WBUF
 weights as signed INT4 nibbles for ordinary MATMUL. The array hardware ignores
-bit 28 and uses INT8 weights. MATMUL.V rejects this bit in both Python and RTL.
+bit 28 and uses INT8 weights. MATMUL.V and the single-row decoder operations
+reject this bit in both Python and RTL.
 Keep it zero for hardware targets.
 
 Bits `[15:0]` are currently ignored rather than fault-checked; canonical
@@ -440,6 +443,51 @@ LayerNorm variance, GELU, softmax, and scaling arithmetic use FP32 internals.
 The exact approximation bands and freeze rationale are preserved in
 [the freeze record](isa_generation_freeze.md).
 
+#### Single-row decoder operations
+
+Opcode `0x1B` with `src1_buf=0b11` uses bits `[4:1]` to select one of
+three operations. The logical first operand and destination are in ABUF.
+The selector does not read or write a scale register. Ordinary GELU retains
+its encoding and behavior, including when these selector values occur with
+`src1_buf=0b00`. Older hardware rejects the reserved first buffer.
+
+| Selector | Mnemonic | Python class | Second operand |
+|---:|---|---|---|
+| 13 | RMSNORM | `RmsNormInsn` | WBUF, D FP16 weights and one extra word |
+| 14 | ROPE | `RopeInsn` | WBUF, D/2 FP16 cosines followed by D/2 FP16 sines |
+| 15 | SWIGLU | `SwiGluInsn` | ABUF, D FP16 elements from the up projection |
+
+The encoded tile fields must be `M=0`, `K=0`, `N=0..63`, `m_exact=1`
+and `weight_int4=0`. Set `flags=1`. The width D is `16 × (N+1)`.
+The first input and output each span D/8 words of 16 bytes. The destination
+must be disjoint from both inputs. These operations share the SFU slot and
+the SFU synchronization bit. For example, this program fragment rotates one
+64-element query using a preloaded table for the current position.
+
+```text
+CONFIG_TILE M=1, N=4, K=1, m_exact=1
+ROPE ABUF[0], WBUF[0], ABUF[8]
+SYNC 0b100
+```
+
+The SFU promotes FP16 inputs to FP32. Each primitive rounds to FP32.
+One conversion to FP16 follows the last operation on each output.
+
+- RMSNORM reads epsilon from the first four little-endian bytes of the extra
+  word after the weights. The remaining bytes are ignored. Epsilon must be
+  positive and finite. Add the squares in element order from positive zero.
+  Compute `inv = 1 / sqrt(sum / D + epsilon)` and `(x * inv) * weight`.
+- ROPE pairs the first and second halves of the row. For pair `x, y` and
+  table entries `c, s`, write `x*c - y*s` and `y*c + x*s` to those halves.
+- SWIGLU treats the first operand as the gate. Compute
+  `(gate * (1 / (1 + exp(-gate)))) * up` with the hardware exponential.
+
+The SFU checks the complete spans, including the extra RMSNORM word.
+Invalid shapes, flags, placements, overlaps or epsilon give
+`FAULT_UNSUPPORTED_OP`. A span beyond SRAM gives `FAULT_SRAM_OOB`.
+Missing configuration gives `FAULT_NO_CONFIG`. The reserved field outside
+the three assigned selectors gives `FAULT_BAD_BUF`.
+
 ## Fault behavior
 
 RTL halts in a fault state and exposes a four-bit code:
@@ -451,7 +499,7 @@ RTL halts in a fault state and exposes a four-bit code:
 | 2 | FAULT_DRAM_OOB | DRAM transfer outside modeled range |
 | 3 | FAULT_SRAM_OOB | SRAM access outside selected buffer; also a same-cycle, same-buffer Port A / Port S collision (DMA, SFU, or helper against the systolic engine) |
 | 4 | FAULT_NO_CONFIG | Required tile or attention context is absent/inconsistent |
-| 5 | FAULT_BAD_BUF | Buffer ID `0b11` outside the MATMUL.V encoding |
+| 5 | FAULT_BAD_BUF | Buffer ID `0b11` outside the MATMUL.V and decoder row encodings |
 | 6 | FAULT_UNSUPPORTED_OP | Legal software operation/parameter not implemented in RTL |
 
 Examples of unsupported RTL forms are generation-2 `flags=0`, non-immediate
@@ -481,6 +529,7 @@ The current conformance surfaces are:
 
 - `software/tests/test_isa_encoding.py`;
 - `software/tests/test_vector_isa.py`;
+- `software/tests/test_modern_isa.py` and `software/tests/test_modern_rows.py`;
 - `software/tests/test_assembler.py`;
 - `rtl/verilator/test_decode.cpp`;
 - `rtl/verilator/test_control.cpp`;

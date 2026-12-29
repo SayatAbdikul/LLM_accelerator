@@ -12,8 +12,8 @@
 //   * Phase-3.B ATTN V_LATCH parallel 16-lane synth datapath
 //   * Phase-2 synth-mode shared latch lanes + 0x1F MAX_ABS_REDUCE
 //
-// Always elaborated; outputs are unsampled when SFU_SYNTH_MODE=0
-// (synth folds the dead logic).
+// Always elaborated. Decoder row operations use the shared square root,
+// exponential and divider in both modes.
 
 // ---- G2/LN/SM/GELU-g1/ATTN/MAR synth primitives (was sfu_engine.sv L531-L984) ----
   // ===================================================================
@@ -490,7 +490,7 @@
   // in F_G2_LN_DENOM_PRE_S); ln_denom_w (= sqrt y) is valid in F_G2_LN_DENOM_S,
   // 6 cycles after F_G2_LN_DENOM presents it. valid_in tied high; valid_out unused.
   fp32_sqrt_p6 u_ln_sqrt (.clk(clk), .rst_n(rst_n), .valid_in(1'b1),
-                          .a(ln_var_eps_q),
+                          .a(row_busy ? row_sqrt_arg : ln_var_eps_q),
                           .valid_out(ln_sqrt_vo), .y(ln_denom_w));
   // 2026-07-12 (lever E): 6-stage pipelined divider (LATENCY=6, fp32_div_p6).
   // Consumes the registered ln_diff_q in the software-pipelined F_G2_LN_OUT_DIFF
@@ -573,7 +573,7 @@
   assign sm_neg_max = sm_row_max_q ^ 32'h8000_0000;
   fp32_add     u_sm_diff   (.a(synth_a_bits), .b(sm_neg_max),    .y(sm_diff_w));
   fp32_exp_p18 u_sm_exp    (.clk(clk), .rst_n(rst_n), .valid_in(1'b1),
-                            .a(sm_diff_q),
+                            .a(row_busy ? row_exp_arg : sm_diff_q),
                             .valid_out(sm_exp_vo), .y(sm_exp_w));
   fp32_add     u_sm_sum_add(.a(sm_exp_sum_q), .b(sm_exp_q),       .y(sm_sum_add_w));
   // 2026-07-12 (lever E): 6-stage pipelined divider (LATENCY=6, fp32_div_p6).
@@ -582,7 +582,8 @@
   // iter_idx_q - 26 (1 sm_diff_q + 18 exp_p18 + 1 sm_exp_q + 6 div stages);
   // f2h reads sm_norm_w directly.
   fp32_div_p6  u_sm_div    (.clk(clk), .rst_n(rst_n), .valid_in(1'b1),
-                            .a(sm_exp_q),     .b(sm_exp_sum_q),
+                            .a(row_busy ? row_dividend : sm_exp_q),
+                            .b(row_busy ? row_divisor : sm_exp_sum_q),
                             .valid_out(sm_div_vo), .y(sm_norm_w));
   fp32_to_fp16 u_sm_out_h  (.a(sm_norm_w),                        .y(sm_out_h_w));
   // SOFTMAX max-update predicate: `diff` MSB (=sign): 1 -> row < max

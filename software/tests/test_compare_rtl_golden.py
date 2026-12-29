@@ -60,7 +60,7 @@ GOLDEN_MODEL_PATH = REPO_ROOT / "software" / "taccel" / "golden_model" / "simula
 # 2026-05-23. Supported gen-2 semantics are unchanged: regeneration changed
 # zero raw payloads (only meta.json source stamps). The blob hash remains the
 # authoritative enforced pin; the commit SHA is filled by the external commit.
-FROZEN_GOLDEN_BLOB_SHA = "cc1bc64f34bf7b5a53a5760bcd500dca10cb8080"
+FROZEN_GOLDEN_BLOB_SHA = "4c18fe4a89a2ff1e1d940a4ea8be4b595bdad0ae"
 
 # freeze §4.5: the conformance bundle is the GPT-2 W8A16 weight_only_int8_quarot
 # generation. Its FP32 sub-layer ops are the gen-2 ISA this freeze covers.
@@ -125,7 +125,7 @@ def test_frozen_golden_sha_pin():
     actual = _git_blob_sha1(GOLDEN_MODEL_PATH)
     assert actual == FROZEN_GOLDEN_BLOB_SHA, (
         "FROZEN GOLDEN DRIFT — gen-2 conformance is undefined.\n"
-        f"  expected blob {FROZEN_GOLDEN_BLOB_SHA} (freeze §6 rev 2026-09-02)\n"
+        f"  expected blob {FROZEN_GOLDEN_BLOB_SHA} (see ISA freeze §6)\n"
         f"  actual   blob {actual}\n"
         f"  file: {GOLDEN_MODEL_PATH}\n"
         "simulator.py changed since the freeze. Per freeze §6 this REQUIRES "

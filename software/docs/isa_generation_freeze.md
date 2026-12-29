@@ -157,6 +157,14 @@ It requires `m_exact=1` and overwrites only the corresponding INT32 score row.
 It shares the array's SYNC bit and serializes with DMA. Every previously legal
 encoding retains its meaning. The default compiler target uses ordinary MATMUL.
 
+### Single-row decoder operations
+
+The 2026-12-29 amendment adds [RMSNORM, ROPE and SWIGLU](isa_spec.md#single-row-decoder-operations).
+Opcode `0x1B` uses the previously illegal first buffer ID `3` together with
+selectors `13..15`. These operations process one FP16 row of 16 to 1,024
+elements with FP32 arithmetic. They share the SFU synchronization bit.
+All existing GELU words retain their meaning.
+
 ### Transposed LOAD
 
 The DMA transpose amendment assigns M-type `cols_log2[6:3]` and
@@ -168,7 +176,7 @@ both fields as zero.
 
 Python assigns `CONFIG_TILE[28]` to `weight_int4` and implements packing plus
 golden execution for ordinary MATMUL. Hardware-target bundles must leave it
-zero. The array ignores this bit and MATMUL.V rejects it.
+zero. The array ignores this bit. MATMUL.V and the decoder row operations reject it.
 
 ## Conformance policy
 
@@ -178,7 +186,7 @@ The authoritative content hash of
 `software/taccel/golden_model/simulator.py` is:
 
 ```text
-cc1bc64f34bf7b5a53a5760bcd500dca10cb8080
+4c18fe4a89a2ff1e1d940a4ea8be4b595bdad0ae
 ```
 
 `software/tests/test_compare_rtl_golden.py::test_frozen_golden_sha_pin`
@@ -292,6 +300,7 @@ Remaining work is not a generation-freeze blocker:
 | 2026-12-28 | RTL: as-synthesized SFU corrected (`584e33c`). With `SFU_SYNTH_NO_DPI` DEQUANT did not capture ACCUM and the scale registers were read as raw FP16 bits. Same commit: a -0.0, infinite or NaN scale register is decoded exactly, and INT32 to FP32 at the DEQUANT capture rounds to nearest-even. The golden model, its pin and every band are unchanged; no frozen fixture changed |
 | 2026-12-28 | Verification of the four entries above: the Verilator and co-simulation gates recorded in `docs/project_status.md`. The synthesis gates of change-procedure step 7 were not run for any of them |
 | 2026-12-29 | Added optional MATMUL.V and updated six dependency hashes. The simulator blob remains `cc1bc64f34bf7b5a53a5760bcd500dca10cb8080`. An isolated regeneration of all ten generation-2 cases reproduced all 44 raw payloads byte for byte. Only the generating commit in each regenerated metadata file differed. The original fixture pins remain in force. |
+| 2026-12-29 | Added dispatch for RMSNORM, ROPE and SWIGLU. The simulator blob changed to `4c18fe4a89a2ff1e1d940a4ea8be4b595bdad0ae`. Isolated regeneration of all ten original cases matched all 44 raw payloads. Only the generating commit in the metadata changed. The original fixture pins remain in force. |
 
 ## Change procedure
 

@@ -445,6 +445,8 @@ REQUIRED_RTL_TESTS = {
     "test_batched_decode": 4,       # b16/b32 x zero/non-zero weights
     "test_multi_token_prefill": 2,  # 16-row chunk x zero/non-zero weights
     "test_vector_integration": 28,   # spans, interlocks, array handoff, faults and decoders
+    "test_modern_rows": 35,        # normalization, rotation, gating and invalid operands
+    "test_modern_integration": 2,  # full Llama and Qwen2 prompt and continuation
 }
 
 
@@ -519,7 +521,7 @@ def test_required_profile_keeps_its_rtl_executing_tests():
     rtl_node_ids = _required_profile_node_ids("rtl")
     assert set(rtl_node_ids) <= set(_required_profile_node_ids())
     assert _rtl_shortfalls(rtl_node_ids, REQUIRED_RTL_TESTS) == []
-    assert len(rtl_node_ids) >= sum(REQUIRED_RTL_TESTS.values()) == 41
+    assert len(rtl_node_ids) >= sum(REQUIRED_RTL_TESTS.values()) == 78
     # Real data is part of the bound, not only the zero-weight legs.
     for leg in ("test_rtl_cosim_nonzero_weights[0.02]", "test_rtl_cosim_nonzero_weights[0.2]",
                 "test_rtl_cosim_trained_d128", "nonzero_weights"):
