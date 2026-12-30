@@ -137,7 +137,9 @@ module sram_subsystem
   // ABUF instance and enable decode.
   // -------------------------------------------------------------------------
   logic [127:0] abuf_a_rdata, abuf_b_rdata;
-  logic         abuf_a_en, abuf_b_en, abuf_a_we;
+  logic         abuf_a_en /* verilator public_flat_rd */;
+  logic         abuf_b_en /* verilator public_flat_rd */;
+  logic         abuf_a_we /* verilator public_flat_rd */;
   logic [15:0]  abuf_a_row;
   logic [127:0] abuf_a_wdata;
 
@@ -163,7 +165,9 @@ module sram_subsystem
   // WBUF instance and enable decode.
   // -------------------------------------------------------------------------
   logic [127:0] wbuf_a_rdata, wbuf_b_rdata;
-  logic         wbuf_a_en, wbuf_b_en, wbuf_a_we;
+  logic         wbuf_a_en /* verilator public_flat_rd */;
+  logic         wbuf_b_en /* verilator public_flat_rd */;
+  logic         wbuf_a_we /* verilator public_flat_rd */;
   logic [15:0]  wbuf_b_row;
 
   logic [15:0]  wbuf_a_row;
@@ -205,7 +209,9 @@ module sram_subsystem
   // ACCUM instance and enable decode.
   // -------------------------------------------------------------------------
   logic [127:0] accum_a_rdata, accum_b_rdata;
-  logic         accum_a_en, accum_b_en, accum_a_we;
+  logic         accum_a_en /* verilator public_flat_rd */;
+  logic         accum_b_en /* verilator public_flat_rd */;
+  logic         accum_a_we /* verilator public_flat_rd */;
   logic [15:0]  accum_a_row;
   logic [127:0] accum_a_wdata;
 

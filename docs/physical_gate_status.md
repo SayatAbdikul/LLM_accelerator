@@ -32,8 +32,10 @@ override electrical violations.
 
 The maintained [hierarchical shell flow](../rtl/asic/tools/hierarchical_shell.py)
 maps the real core control, fetch/decode, DMA, register file, AXI interconnect
-and SRAM arbitration/routing. It excludes exactly six checked boundaries:
-SFU, retained-helper and systolic engines, plus the three memories. The memory
+and SRAM arbitration/routing. The default shell excludes the SFU, retained
+helper, systolic engine and three memories. With `--gemv-enable 1` it also
+excludes the vector engine. The [cost experiment](../experiments/cost/README.md)
+maps that engine separately and keeps its control logic in the shell. The memory
 ports retain 128-bit widths and depths 8,192, 16,384 and 4,096, totaling
 458,752 bytes. Production RTL and the default ASIC SRAM binding are unchanged.
 

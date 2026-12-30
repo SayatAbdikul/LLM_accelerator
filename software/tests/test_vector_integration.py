@@ -110,6 +110,14 @@ def test_vector_dma_interlocks_and_exact_writes(runner, tmp_path, width, live, i
     assert res["vector_dispatches"] == 1
     assert res["port_a"]["dma_sys_cobusy"] == 0
     assert res["busy_cycles"]["systolic"] == res["vector_busy_cycles"] == (width+13)*(n//16)
+    # Count enabled 128-bit ports, including repeated query reads, DMA
+    # initialization and the store of all guard words.
+    assert res["array_steps"] == 0
+    assert res["sram_accesses"] == {
+        "abuf": {"reads": k.size // 16, "writes": width // 16},
+        "wbuf": {"reads": k.size // 16, "writes": k.size // 16},
+        "accum": {"reads": len(initial) // 16, "writes": len(initial) // 16 + n // 4},
+    }
 
 
 @pytest.mark.rtl

@@ -104,7 +104,18 @@ struct ProgramBinary {
     }
 };
 
+// Count each enabled logical 128-bit port at the clock edge, after arbitration.
+struct BankAccesses {
+    uint64_t reads = 0, writes = 0;
+    void observe(bool a_en, bool a_we, bool b_en) {
+        reads += (a_en && !a_we) + b_en;
+        writes += a_en && a_we;
+    }
+};
+
 struct Summary {
+    BankAccesses abuf, wbuf, accum;
+    uint64_t array_steps = 0;
     // Host observations. Vector cycles are already in systolic_busy_cycles.
     uint64_t vector_busy_cycles = 0;
     uint64_t vector_dispatches = 0;
@@ -667,6 +678,18 @@ std::string summary_to_json(const Summary& summary) {
     oss << "  \"cycles\": " << summary.cycles << ",\n";
     oss << "  \"vector_busy_cycles\": " << summary.vector_busy_cycles << ",\n";
     oss << "  \"vector_dispatches\": " << summary.vector_dispatches << ",\n";
+    oss << "  \"array_steps\": " << summary.array_steps << ",\n";
+    auto bank_json = [&](const char *name, const BankAccesses& bank) {
+        oss << "    \"" << name << "\": {\"reads\": " << bank.reads
+            << ", \"writes\": " << bank.writes << "}";
+    };
+    oss << "  \"sram_accesses\": {\n";
+    bank_json("abuf", summary.abuf);
+    oss << ",\n";
+    bank_json("wbuf", summary.wbuf);
+    oss << ",\n";
+    bank_json("accum", summary.accum);
+    oss << "\n  },\n";
     oss << "  \"configuration\": {\n";
     oss << "    \"sfu_synth_mode\": " << summary.sfu_synth_mode << ",\n";
     oss << "    \"helper_synth_mode\": " << summary.helper_synth_mode << ",\n";
@@ -1313,7 +1336,19 @@ int main(int argc, char** argv) {
             }
         };
 
+        BankAccesses abuf, wbuf, accum;
+        uint64_t array_steps = 0;
         auto process_negedge_sram_writes = [&]() {
+            array_steps += root->taccel_top__DOT__u_systolic__DOT__step_en;
+            abuf.observe(root->taccel_top__DOT__u_sram__DOT__abuf_a_en,
+                         root->taccel_top__DOT__u_sram__DOT__abuf_a_we,
+                         root->taccel_top__DOT__u_sram__DOT__abuf_b_en);
+            wbuf.observe(root->taccel_top__DOT__u_sram__DOT__wbuf_a_en,
+                         root->taccel_top__DOT__u_sram__DOT__wbuf_a_we,
+                         root->taccel_top__DOT__u_sram__DOT__wbuf_b_en);
+            accum.observe(root->taccel_top__DOT__u_sram__DOT__accum_a_en,
+                          root->taccel_top__DOT__u_sram__DOT__accum_a_we,
+                          root->taccel_top__DOT__u_sram__DOT__accum_b_en);
             if (!sram_write_log_enabled) {
                 return;
             }
@@ -1342,6 +1377,10 @@ int main(int argc, char** argv) {
         }
 
         summary = build_summary(sim.dut.get(), opts.num_classes);
+        summary.array_steps = array_steps;
+        summary.abuf = abuf;
+        summary.wbuf = wbuf;
+        summary.accum = accum;
         summary.vector_busy_cycles = vector_cycles;
         summary.vector_dispatches = vector_dispatches;
         while (next_snapshot_req < snapshot_requests.size()) {

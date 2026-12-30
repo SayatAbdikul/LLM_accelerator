@@ -28,6 +28,13 @@ ROOT = Path(__file__).resolve().parents[3]
 SRC = ROOT / "rtl/common/src"
 BLOCKS = {
     "systolic_pe": ["systolic/systolic_pe.sv"],
+    "gemv_controller": ["gemv_controller.svh"],
+    # The row sequencer shares its parent's exp, sqrt and divide pipelines.
+    # Their ports terminate at this boundary. Do not charge them a second time.
+    "sfu_decoder_row": ["include/taccel_pkg.sv", "fp32/fp32_add.sv",
+                        "fp32/fp32_mul.sv", "fp32/fp16_to_fp32.sv",
+                        "fp32/fp32_to_fp16.sv", "fp32/i32_to_fp32.sv",
+                        "sfu_decoder_row.svh"],
     "dma_engine": ["include/taccel_pkg.sv", "dma_engine.sv"],
     "fetch_unit": ["include/taccel_pkg.sv", "fetch_unit.sv"],
     "fp32_div_p6": ["fp32/fp32_div_p6.sv"],
@@ -389,12 +396,17 @@ def main() -> int:
               if args.block == "fetch_unit" else
               f"chparam -set DATA_W 128 -set DEPTH {args.sram_depth} {args.block};" if bank else "")
     script = out / "map.ys"
+    # Hierarchical arithmetic leaves otherwise retain $scopeinfo pseudo-cells,
+    # which have no physical LEF footprint. Keep the cell inventory strict.
+    synthesis = (f"proc\nflatten -noscopeinfo\nsynth -top {args.block} -noabc"
+                 if args.block == "sfu_decoder_row" else
+                 f"synth -top {args.block} -flatten -noabc")
     macro_read = f"read_liberty -lib {quoted(macro_lib)}\n" if bank else ""
     macro_stat = f" -liberty {quoted(macro_lib)}" if bank else ""
     script.write_text(f"""{macro_read}read_verilog {quoted(converted)}
 {params}
 hierarchy -check -top {args.block}
-synth -top {args.block} -flatten -noabc
+{synthesis}
 dfflibmap -liberty {quoted(lib)}
 abc -liberty {quoted(lib)} -D {args.abc_delay_ps}
 clean

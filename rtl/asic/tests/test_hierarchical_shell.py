@@ -20,9 +20,13 @@ def port(direction="input", width=1):
     return {"direction": direction, "width": width, "offset": 0, "upto": 0, "signed": 0}
 
 
-def fixture():
-    """Canonical RTLIL-shaped fixture with real hierarchy around six holes."""
-    parameters = shell.BASE_PARAMETERS | {"FETCH_BUFFER_ENABLE": 0, "DRAM_SIZE": 1 << 24}
+GEMV_PATH = "g_gemv.u_gemv"
+
+
+def fixture(gemv_enable=0):
+    """Canonical RTLIL-shaped fixture with an optional query-key engine."""
+    parameters = shell.BASE_PARAMETERS | {"FETCH_BUFFER_ENABLE": 0, "DRAM_SIZE": 1 << 24,
+                                          "GEMV_ENABLE": gemv_enable}
     engine_ports = {"clk": port(), "rst_n": port(), "dispatch": port(), "busy": port("output")}
     definitions = {
         shell.TOP: {"hdl": shell.TOP, "parameters": parameters, "ports": shell.top_ports(), "cells": {}},
@@ -44,6 +48,22 @@ def fixture():
                            "u_regfile": "register_file", "u_dma": "dma_engine"}.items():
         definitions[hdl] = {"hdl": hdl, "parameters": {}, "ports": {"clk": port()}, "cells": {}}
         definitions[shell.TOP]["cells"][instance] = hdl
+    definitions["control_unit"]["parameters"]["GEMV_ENABLE"] = gemv_enable
+    if gemv_enable:
+        # Mirror gemv_controller.svh independently of the validator's port table.
+        ports = {
+            "clk": port(), "rst_n": port(), "dispatch": port(),
+            "tile_n": port(width=6), "tile_k": port(width=2),
+            "query_base": port(width=16), "key_base": port(width=16), "score_base": port(width=16),
+            "busy": port("output"), "read_en": port("output"),
+            "query_row": port("output", 16), "key_row": port("output", 16),
+            "query_data": port(width=128), "key_data": port(width=128),
+            "write_en": port("output"), "score_row": port("output", 16),
+            "score_data": port("output", 128), "obs_phase": port("output", 3),
+        }
+        definitions["gemv_controller"] = {"hdl": "gemv_controller", "parameters": {},
+                                           "ports": ports, "cells": {}}
+        definitions[shell.TOP]["cells"][GEMV_PATH] = "gemv_controller"
     lines = ["# Synthetic RTLIL fixture\n", "autoidx 1\n"]
     for name, definition in definitions.items():
         lines.extend([f'attribute \\hdlname "{definition["hdl"]}"\n', f"module \\{name}\n"])
@@ -273,6 +293,101 @@ class HierarchyContracts(unittest.TestCase):
             shell.validate_mapped(mapped, self.contract, LIB, LEF)
 
 
+class GemvContracts(unittest.TestCase):
+    def setUp(self):
+        self.text, self.parameters = fixture(1)
+        self.modules = shell.parse_rtlil(self.text)
+        self.contract = shell.inventory(self.modules, self.parameters)
+
+    def test_only_engine_is_excluded_and_control_remains_real(self):
+        expected = set(shell.ENGINES) | set(shell.MEMORIES) | {GEMV_PATH}
+        self.assertEqual({b["instance"] for b in self.contract["boundaries"]}, expected)
+        partial, proof = shell.abstract_rtlil(self.text, self.modules, self.contract)
+        parsed = shell.parse_rtlil(partial)
+        self.assertEqual(len(proof), 7)
+        self.assertEqual(parsed["gemv_controller"]["attributes"]["blackbox"], "1")
+        self.assertEqual(parsed["gemv_controller"]["ports"], self.modules["gemv_controller"]["ports"])
+        self.assertNotIn("blackbox", parsed["control_unit"]["attributes"])
+        self.assertEqual(parsed["control_unit"]["parameters"]["GEMV_ENABLE"], 1)
+        self.assertEqual(parsed[shell.TOP]["cells"], self.modules[shell.TOP]["cells"])
+        result = shell.validate_mapped(mapped_fixture(self.contract), self.contract, LIB, LEF)
+        self.assertEqual(result["excluded_instance_count"], 7)
+        self.assertEqual(result["logical_memory_bytes"], 448 * 1024)
+        self.assertEqual(result["mapped_shell_standard_cell_area_um2"], 2)
+
+    def test_control_and_top_modes_must_match(self):
+        for enabled in (0, 1):
+            text, parameters = fixture(enabled)
+            modules = shell.parse_rtlil(text)
+            modules["control_unit"]["parameters"]["GEMV_ENABLE"] = 1 - enabled
+            with self.subTest(enabled=enabled), self.assertRaisesRegex(ValueError, "control unit GEMV"):
+                shell.inventory(modules, parameters)
+
+    def test_disabled_or_misplaced_engine_is_rejected(self):
+        for change in ("disabled", "missing", "misplaced", "duplicate"):
+            modules = copy.deepcopy(self.modules)
+            cells = modules[shell.TOP]["cells"]
+            if change == "disabled":
+                for name in (shell.TOP, "control_unit"):
+                    modules[name]["parameters"]["GEMV_ENABLE"] = 0
+            elif change == "missing":
+                del cells[GEMV_PATH]
+            elif change == "misplaced":
+                cells["u_gemv"] = cells.pop(GEMV_PATH)
+            else:
+                cells["g_gemv.extra"] = copy.deepcopy(cells[GEMV_PATH])
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "excluded"):
+                shell.inventory(modules, modules[shell.TOP]["parameters"])
+
+    def test_engine_port_and_parameter_changes_fail(self):
+        for change in ("direction", "width", "parameters", "missing input"):
+            modules = copy.deepcopy(self.modules)
+            engine = modules["gemv_controller"]
+            if change == "direction":
+                engine["ports"]["score_data"]["direction"] = "input"
+            elif change == "width":
+                # Keep the net compatible to test the engine contract itself.
+                engine["ports"]["tile_k"]["width"] = 3
+                modules[shell.TOP]["wires"][GEMV_PATH + "_tile_k"]["width"] = 3
+            elif change == "parameters":
+                engine["parameters"]["LANES"] = 8
+            else:
+                del modules[shell.TOP]["cells"][GEMV_PATH]["connections"]["key_data"]
+            error = "missing input" if change == "missing input" else "GEMV engine contract"
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, error):
+                shell.inventory(modules, self.parameters)
+
+    def test_mapped_engine_path_and_connections_are_checked(self):
+        for change in ("path", "direction", "width", "constant"):
+            mapped = mapped_fixture(self.contract)
+            cells = mapped["modules"][shell.TOP]["cells"]
+            engine = cells[GEMV_PATH]
+            if change == "path":
+                cells["u_gemv"] = cells.pop(GEMV_PATH)
+            elif change == "direction":
+                engine["port_directions"]["dispatch"] = "output"
+            elif change == "width":
+                engine["connections"]["key_data"] = [1]
+            else:
+                engine["connections"]["write_en"] = ["0"]
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                shell.validate_mapped(mapped, self.contract, LIB, LEF)
+
+    def test_every_mapped_gemv_output_must_be_connected(self):
+        for output in ("busy", "read_en", "query_row", "key_row",
+                       "write_en", "score_row", "score_data", "obs_phase"):
+            for missing in (False, True):
+                mapped = mapped_fixture(self.contract)
+                connections = mapped["modules"][shell.TOP]["cells"][GEMV_PATH]["connections"]
+                if missing:
+                    del connections[output]
+                else:
+                    connections[output] = []
+                with self.subTest(output=output, missing=missing), self.assertRaisesRegex(
+                        ValueError, "mapped boundary connection width"):
+                    shell.validate_mapped(mapped, self.contract, LIB, LEF)
+
+
 class MockedCLI(unittest.TestCase):
     def setUp(self):
         self.stack = ExitStack()
@@ -291,6 +406,8 @@ class MockedCLI(unittest.TestCase):
         self.tool.write_text("never executed\n")
         self.out = self.root / "out"
         self.commands = []
+        self.gemv_enable = 0
+        self.limits = {"max_rss_bytes": 8 * 2**30, "min_free_bytes": 20 * 2**30}
         self.fail = None
         self.mutate = False
         self.stack.enter_context(patch.object(shell, "ROOT", self.root))
@@ -302,7 +419,7 @@ class MockedCLI(unittest.TestCase):
                                                   side_effect=AssertionError("real external command forbidden")))
 
     def fake_run(self, command, output, timeout, **limits):
-        self.assertEqual(limits, {"max_rss_bytes": 8 * 2**30, "min_free_bytes": 20 * 2**30})
+        self.assertEqual(limits, self.limits)
         self.assertEqual(timeout, 300)
         self.commands.append(command)
         output.write_text("mock tool log\n")
@@ -313,9 +430,9 @@ class MockedCLI(unittest.TestCase):
         if output.stem == "sv2v":
             (output.parent / "source.v").write_text("module taccel_top; endmodule\n")
         elif output.stem == "elaborate":
-            (output.parent / "elaborated.il").write_text(fixture()[0])
+            (output.parent / "elaborated.il").write_text(fixture(self.gemv_enable)[0])
         elif output.stem == "map":
-            text, parameters = fixture()
+            text, parameters = fixture(self.gemv_enable)
             contract = shell.inventory(shell.parse_rtlil(text), parameters)
             shell.write_json(output.parent / "mapped.json", mapped_fixture(contract))
             (output.parent / "mapped.v").write_text("// mock mapped shell\n")
@@ -340,6 +457,8 @@ class MockedCLI(unittest.TestCase):
         self.assertIsNone(report["full_chip_area_um2"])
         self.assertIsNone(report["timing"])
         self.assertEqual(report["actual_parameters"]["FETCH_BUFFER_ENABLE"], 0)
+        self.assertEqual(report["actual_parameters"]["GEMV_ENABLE"], 0)
+        self.assertEqual(report["excluded_instance_count"], 6)
         self.assertEqual(len(report["stages"]), 5)
         self.assertIn(str(self.lib), report["input_sha256"])
         self.assertIn("map.resources.json", report["artifact_sha256"])
@@ -356,6 +475,18 @@ class MockedCLI(unittest.TestCase):
         self.assertIn("select -assert-none t:$_*", script)
         conversion = next(c for c in self.commands if "-w" in c)
         self.assertNotIn("-DTARGET_ASIC", conversion)
+
+    def test_gemv_cli_passes_mode_and_resource_limits_to_each_stage(self):
+        self.gemv_enable = 1
+        self.limits = {"max_rss_bytes": 2 * 2**30, "min_free_bytes": 6 * 2**30}
+        with patch.object(shell.shutil, "disk_usage", return_value=SimpleNamespace(free=7 * 2**30)):
+            self.assertEqual(self.invoke("--gemv-enable", "1", "--min-free-gib", "6", "--max-rss-gib", "2"), 0)
+        report = self.report()
+        self.assertIn("-set GEMV_ENABLE 1", (self.out / "elaborate.ys").read_text())
+        self.assertEqual(report["actual_parameters"]["GEMV_ENABLE"], 1)
+        self.assertEqual(report["excluded_instance_count"], 7)
+        self.assertEqual(report["resource_limits"], self.limits | {"timeout_seconds_per_command": 300})
+        self.assertFalse(report["physical_gate_passed"])
 
     def test_remaining_metadata_or_functional_generic_cell_is_terminal_failure(self):
         text, parameters = fixture()
@@ -410,6 +541,7 @@ class MockedCLI(unittest.TestCase):
 
     def test_invalid_arguments_do_not_launch(self):
         for option, value in (("--dram-size", "0"), ("--dram-size", str(2**31)),
+                              ("--gemv-enable", "2"), ("--min-free-gib", "0"), ("--max-rss-gib", "-1"),
                               ("--abc-delay-ps", "0"), ("--timeout-seconds", "-1")):
             with self.subTest(option=option, value=value), self.assertRaises(SystemExit):
                 self.invoke(option, value)

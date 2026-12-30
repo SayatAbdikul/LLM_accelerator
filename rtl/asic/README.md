@@ -29,9 +29,9 @@ criteria and the remaining blockers.
   zero-wire OpenSTA, with source/library hashes and physical-area verification.
 - `tools/sram_spice_pilot.py`: bounded, untrimmed 2 KiB SRAM functional SPICE
   pilot with explicit model-syntax adaptation; not timing characterization.
-- [tools/hierarchical_shell.py](tools/hierarchical_shell.py): bounded core
-  control/interconnect mapping with six explicit unimplemented boundaries;
-  not complete accelerator mapping.
+- [tools/hierarchical_shell.py](tools/hierarchical_shell.py) maps core control
+  and interconnect. It excludes six blocks by default and a seventh when
+  the vector engine is enabled.
 - `src/sram_dp_sky130_banked.sv`: isolated experimental bank adapter using pinned
   OpenRAM 2 KiB macros, tested and mapped at the exact logical buffer depths;
   not the default memory binding.
@@ -275,8 +275,10 @@ python3 rtl/asic/tools/block_flow.py \
   --out rtl/asic/results/my-run
 ```
 
-Supported leaves: `systolic_pe`, `dma_engine`, `fetch_unit`, `fp32_div_p6`,
-and `fp32_sqrt_p6`. Supply each PDK's pinned Liberty and LEF explicitly.
+Supported leaves include `systolic_pe`, `gemv_controller`, `sfu_decoder_row`,
+`dma_engine`, `fetch_unit`, `fp32_div_p6` and `fp32_sqrt_p6`. The decoder row
+excludes the shared exponent, square root and divide pipelines.
+Supply each PDK's pinned Liberty and LEF explicitly.
 `--sta` uses native OpenSTA; `--docker-image` may select an existing pinned
 image and never pulls. The default native guard samples the process group and
 observed descendants against an 8 GiB aggregate RSS budget; it is not an
@@ -353,8 +355,13 @@ python3 rtl/asic/tools/hierarchical_shell.py \
   --abc-delay-ps 30000 --out build/physical-20261015/my-control-shell-run
 ```
 
-The [shell tool](tools/hierarchical_shell.py) requires a fresh output directory
-and uses the same serial 8 GiB sampled-RSS/20 GiB free-disk guard. It elaborates
+The [shell tool](tools/hierarchical_shell.py) requires a fresh output directory.
+Its serial guard defaults to an 8 GiB sampled RSS limit and 20 GiB of free disk.
+Use `--max-rss-gib` and `--min-free-gib` to adjust these limits.
+The shell defaults to `--gemv-enable 0` for the original baseline. With
+`--gemv-enable 1`, the tool retains the vector control and steering logic.
+It excludes the vector engine for [separate mapping](../../experiments/cost/README.md).
+In both cases it elaborates
 the unchanged `core.f` with actual `SFU_SYNTH_MODE=1` and
 `HELPER_SYNTH_MODE=1`, then abstracts exactly the SFU, helper, systolic controller
 and three specialized `sram_dp` instances in a generated copy. The real

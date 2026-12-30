@@ -3,7 +3,8 @@
 
 No ASIC binding, macro timing, functional equivalence or full-chip claim is made.
 The unchanged core filelist is elaborated before six exact boundary instances
-are replaced in a generated RTLIL copy. Real sram_subsystem routing remains.
+and the optional GEMV engine are replaced in a generated RTLIL copy. Real
+decode, control, engine arbitration and sram_subsystem routing remain.
 All external commands use block_flow's serial sampled RSS/disk/cleanup guard.
 """
 from __future__ import annotations
@@ -29,6 +30,7 @@ MAX_ARTIFACT_BYTES = 256 * 2**20
 MEMORIES = {"u_sram.u_abuf": 8192, "u_sram.u_wbuf": 16384, "u_sram.u_accum": 4096}
 ENGINES = {"u_sfu": "sfu_engine", "u_helper": "blocking_helper_engine",
            "u_systolic": "systolic_controller"}
+GEMV = {"g_gemv.u_gemv": "gemv_controller"}
 BASE_PARAMETERS = {"SFU_SYNTH_MODE": 1, "HELPER_SYNTH_MODE": 1,
                    "SYSTOLIC_ARCH_MODE": 1, "SYS_DMA_OVERLAP": 1,
                    # Preserve the original three-engine physical baseline.
@@ -199,6 +201,16 @@ def memory_ports(depth: int) -> dict:
             for name, width in widths.items()}
 
 
+def gemv_ports() -> dict:
+    inputs = {"clk": 1, "rst_n": 1, "dispatch": 1, "tile_n": 6, "tile_k": 2,
+              "query_base": 16, "key_base": 16, "score_base": 16,
+              "query_data": 128, "key_data": 128}
+    outputs = {"busy": 1, "read_en": 1, "query_row": 16, "key_row": 16,
+               "write_en": 1, "score_row": 16, "score_data": 128, "obs_phase": 3}
+    return {name: {"direction": direction, "width": width, "offset": 0, "upto": 0, "signed": 0}
+            for direction, ports in (("input", inputs), ("output", outputs)) for name, width in ports.items()}
+
+
 def top_ports() -> dict:
     inputs = {"clk": 1, "rst_n": 1, "start": 1, "m_axi_ar_ready": 1,
               "m_axi_r_data": 128, "m_axi_r_resp": 2, "m_axi_r_valid": 1,
@@ -220,7 +232,9 @@ def inventory(modules: dict, parameters: dict) -> dict:
     if modules[TOP]["parameters"] != parameters:
         raise ValueError("actual top parameters differ from requested explicit parameters")
     boundaries, traversed = [], {}
-    allowed = set(ENGINES.values()) | {"sram_dp"}
+    engines = ENGINES | GEMV if parameters["GEMV_ENABLE"] else ENGINES
+    # Reject a misplaced or disabled GEMV engine even if it is fully implemented.
+    allowed = set(ENGINES.values()) | set(GEMV.values()) | {"sram_dp"}
 
     def visit(name: str, path: str, ancestors: tuple):
         if name in ancestors:
@@ -228,7 +242,7 @@ def inventory(modules: dict, parameters: dict) -> dict:
         module = modules[name]
         hdl = module["hdl_name"]
         if hdl in allowed:
-            expected = ENGINES.get(path, "sram_dp" if path in MEMORIES else None)
+            expected = engines.get(path, "sram_dp" if path in MEMORIES else None)
             if hdl != expected:
                 raise ValueError(f"unexpected excluded boundary: {path}/{hdl}")
             if not module["ports"] or module["attributes"].get("blackbox", "0") != "0":
@@ -238,6 +252,9 @@ def inventory(modules: dict, parameters: dict) -> dict:
                     raise ValueError("SRAM geometry mismatch")
                 if module["ports"] != memory_ports(MEMORIES[path]):
                     raise ValueError("SRAM port contract mismatch")
+            elif hdl == "gemv_controller":
+                if module["parameters"] or module["ports"] != gemv_ports():
+                    raise ValueError("GEMV engine contract mismatch")
             else:
                 parameter = {"sfu_engine": "SFU_SYNTH_MODE", "blocking_helper_engine": "HELPER_SYNTH_MODE",
                              "systolic_controller": "SYSTOLIC_ARCH_MODE"}[hdl]
@@ -251,6 +268,8 @@ def inventory(modules: dict, parameters: dict) -> dict:
             return
         if module["attributes"].get("blackbox", "0") != "0":
             raise ValueError("unlisted blackbox in real shell")
+        if path == "u_ctrl" and module["parameters"].get("GEMV_ENABLE") != parameters["GEMV_ENABLE"]:
+            raise ValueError("control unit GEMV mode mismatch")
         traversed[path or TOP] = hdl
         for cell_name, cell in module["cells"].items():
             child = cell["type"]
@@ -272,10 +291,10 @@ def inventory(modules: dict, parameters: dict) -> dict:
             visit(child, f"{path}.{cell_name}".lstrip("."), (*ancestors, name))
 
     visit(TOP, "", ())
-    expected_paths = set(ENGINES) | set(MEMORIES)
-    if len(boundaries) != 6 or {b["instance"] for b in boundaries} != expected_paths:
-        raise ValueError("expected exactly six excluded instances, including three memories")
-    if len({b["module"] for b in boundaries}) != 6:
+    expected_paths = set(engines) | set(MEMORIES)
+    if len(boundaries) != len(expected_paths) or {b["instance"] for b in boundaries} != expected_paths:
+        raise ValueError(f"expected exactly {len(expected_paths)} excluded instances, including three memories")
+    if len({b["module"] for b in boundaries}) != len(expected_paths):
         raise ValueError("excluded specializations are not distinct")
     if traversed.get("u_sram") != "sram_subsystem":
         raise ValueError("real SRAM subsystem routing was not retained")
@@ -344,7 +363,9 @@ def validate_mapped(mapped: dict, contract: dict, liberty: str, lef: str) -> dic
             seen.add(name)
             for port, info in boundary["ports"].items():
                 bits = cell.get("connections", {}).get(port, [])
-                if not bits and info["direction"] == "output" and name not in MEMORIES:
+                # Only the three original engines have intentionally unused
+                # outputs. Check every GEMV output, including obs_phase.
+                if not bits and info["direction"] == "output" and name in ENGINES:
                     continue
                 if len(bits) != info["width"]:
                     raise ValueError("mapped boundary connection width changed")
@@ -373,7 +394,7 @@ def validate_mapped(mapped: dict, contract: dict, liberty: str, lef: str) -> dic
     return {"mapped_standard_cell_counts": dict(sorted(counts.items())),
             "mapped_shell_standard_cell_area_um2": sum(lib_areas[k] * v for k, v in counts.items()),
             "excluded_instance_count": len(seen), "logical_memory_bytes": contract["logical_memory_bytes"],
-            "area_scope": "mapped control/interconnect standard cells only; all six boundary areas unknown"}
+            "area_scope": f"mapped control/interconnect standard cells only; all {len(seen)} boundary areas unknown"}
 
 
 def source_paths(root: Path) -> tuple[list[Path], list[Path]]:
@@ -429,20 +450,27 @@ def main(argv=None) -> int:
     parser.add_argument("--corner", required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--fetch-buffer", type=int, choices=(0, 1), default=0)
+    parser.add_argument("--gemv-enable", type=int, choices=(0, 1), default=BASE_PARAMETERS["GEMV_ENABLE"],
+                        help="include GEMV control and steering, excluding the vector engine itself")
     parser.add_argument("--dram-size", type=int, default=1 << 24)
     parser.add_argument("--abc-delay-ps", type=int, default=30000)
+    parser.add_argument("--min-free-gib", type=int, default=20)
+    parser.add_argument("--max-rss-gib", type=int, default=8, help="sampled aggregate tool RSS limit")
     parser.add_argument("--timeout-seconds", type=int, default=300, help="per external command, not whole campaign")
     args = parser.parse_args(argv)
     if args.dram_size <= 0 or args.dram_size >= 2**31 or args.abc_delay_ps <= 0 or args.timeout_seconds <= 0:
         parser.error("positive bounded DRAM size, ABC target and timeout required")
+    if args.min_free_gib <= 0 or args.max_rss_gib <= 0:
+        parser.error("positive disk and memory limits required")
+    limits = {"max_rss_bytes": args.max_rss_gib * 2**30, "min_free_bytes": args.min_free_gib * 2**30}
     out = args.out.resolve()
     if out.exists():
         parser.error("output must be a new directory; no overwrites")
     parent = out.parent
     while not parent.exists():
         parent = parent.parent
-    if shutil.disk_usage(parent).free < 20 * 2**30:
-        parser.error("less than 20 GiB free on actual output filesystem")
+    if shutil.disk_usage(parent).free < limits["min_free_bytes"]:
+        parser.error(f"less than {args.min_free_gib} GiB free on actual output filesystem")
     out.mkdir(parents=True, exist_ok=False)
     report = {"schema_version": 1, "stage": "partial_shell_mapping", "status": "error",
               "physical_gate_passed": False, "full_chip_area_um2": None, "timing": None,
@@ -452,8 +480,7 @@ def main(argv=None) -> int:
               "pdk": "sky130hd", "corner": args.corner,
               "constraints": {"clock_objective_ns": 30, "abc_delay_ps": args.abc_delay_ps,
                               "sta_performed": False},
-              "resource_limits": {"max_rss_bytes": 8 * 2**30, "min_free_bytes": 20 * 2**30,
-                                  "timeout_seconds_per_command": args.timeout_seconds}}
+              "resource_limits": {**limits, "timeout_seconds_per_command": args.timeout_seconds}}
     exit_code, pins = 1, {}
     try:
         sources, inputs = source_paths(ROOT)
@@ -472,7 +499,8 @@ def main(argv=None) -> int:
         report["source_sha256"] = {str(p): flow.digest(p) for p in inputs}
         report["input_sha256"] = {str(p): flow.digest(p) for p in (lib, lef, *tools.values())}
         pins = report["source_sha256"] | report["input_sha256"]
-        parameters = BASE_PARAMETERS | {"FETCH_BUFFER_ENABLE": args.fetch_buffer, "DRAM_SIZE": args.dram_size}
+        parameters = BASE_PARAMETERS | {"FETCH_BUFFER_ENABLE": args.fetch_buffer, "DRAM_SIZE": args.dram_size,
+                                        "GEMV_ENABLE": args.gemv_enable}
         report["requested_parameters"] = parameters
 
         def generated(path: Path, text: str):
@@ -484,8 +512,7 @@ def main(argv=None) -> int:
 
         def run_stage(name: str, command: list[str]):
             verify_pins(pins | report["generated_input_sha256"])
-            metrics = flow.run(command, out / f"{name}.log", args.timeout_seconds,
-                               max_rss_bytes=8 * 2**30, min_free_bytes=20 * 2**30)
+            metrics = flow.run(command, out / f"{name}.log", args.timeout_seconds, **limits)
             report["stages"][name] = metrics
             if metrics.get("exit_code") != 0 or metrics.get("status") != "passed":
                 raise RuntimeError("external command did not pass its resource guard")
@@ -515,6 +542,7 @@ def main(argv=None) -> int:
         partial_text, proof = abstract_rtlil(full_text, modules, contract)
         partial = out / "partial.il"
         generated(partial, partial_text)
+        del full_text, partial_text, modules
         report["abstraction_proof"] = proof
         mapping = out / "map.ys"
         generated(mapping, f"""read_rtlil {flow.quoted(partial)}
