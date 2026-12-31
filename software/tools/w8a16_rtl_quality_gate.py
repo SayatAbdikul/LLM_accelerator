@@ -97,14 +97,21 @@ def store_ranges(instructions, base, end):
     return merged
 
 
-def immutable_check(before, after, mutable):
-    require(len(before) == len(after), "Full data dump size mismatch")
+def immutable_check(before, dump, mutable, shared_bytes):
+    """Check the entire complement of STORE ranges without loading the dump."""
+    require(dump.seek(0, os.SEEK_END) == len(before), "Full data dump size mismatch")
     cursor, checked = 0, 0
     for start, stop in mutable + [(len(before), len(before))]:
         require(cursor <= start <= stop <= len(before), "Invalid mutable STORE intervals")
+        dump.seek(cursor)
         for offset in range(cursor, start, 64 * 1024):
             limit = min(start, offset + 64 * 1024)
-            require(before[offset:limit] == after[offset:limit], "Data outside emitted STORE ranges changed")
+            actual = dump.read(limit - offset)
+            if before[offset:limit] != actual:
+                if offset < shared_bytes:
+                    end = min(limit, shared_bytes)
+                    require(before[offset:end] == actual[:end - offset], "Shared weights/scales/constants changed")
+                raise ValueError("Data outside emitted STORE ranges changed")
             checked += limit - offset
         cursor = stop
     return checked
@@ -173,7 +180,7 @@ def _replay(args, outcome, pins):
     import numpy as np
     from taccel.assembler.assembler import ProgramBinary
     from taccel.runtime.numerical_quality import teacher_forced_quality_report
-    from tools.benchmark_support import check_runner_freshness, validate_runner_summary
+    from tools.benchmark_support import check_runner_freshness, validate_runner_summary, write_program
     from tools.check_reference_manifest import verify_reference_manifest
 
     parent = args.quality.resolve()
@@ -195,17 +202,20 @@ def _replay(args, outcome, pins):
     outcome.update(runner_sha256=pins[str(runner)], source_sha256=source_pins)
     static_path = checked_file(export, manifest["static_data"])
     pins[str(static_path)] = manifest["static_data"]["sha256"]
-    static = static_path.read_bytes()
+    # Hold one input image across all steps. Only its KV suffix can change.
+    data = bytearray(static_path.stat().st_size)
+    with static_path.open("rb") as stream:
+        require(stream.readinto(data) == len(data), "Truncated static data")
     base, end = manifest["data_base"], manifest["required_dram_bytes"]
     kv_offset, kv_size, shared_bytes = (manifest[k] for k in
                                       ("kv_offset_in_static_data", "kv_cache_size", "shared_data_bytes"))
     width = manifest["logits_row_bytes"]
     require(all(type(v) is int for v in (base, end, kv_offset, kv_size, shared_bytes, width))
             and base > 0 and base % 16 == 0 and 0 <= shared_bytes <= kv_offset and kv_size > 0
-            and manifest["kv_cache_base"] == base + kv_offset and len(static) == end - base
-            and kv_offset + kv_size == len(static) and not any(static[kv_offset:])
+            and manifest["kv_cache_base"] == base + kv_offset and len(data) == end - base
+            and kv_offset + kv_size == len(data) and not any(memoryview(data)[kv_offset:])
             and width % 2 == 0 and width >= vocab * 2, "Invalid static data, logits layout or nonzero initial KV")
-    require(hashlib.sha256(static[:shared_bytes]).hexdigest() == manifest["shared_data_sha256"]
+    require(hashlib.sha256(memoryview(data)[:shared_bytes]).hexdigest() == manifest["shared_data_sha256"]
             == report["compiled"]["program_sha256"]["shared_data"], "Static immutable shared-data hash mismatch")
     npz_path = parent / "logits.npz"
     require(sha(npz_path) == report["logits_artifact"]["sha256"], "Parent logits hash changed")
@@ -250,18 +260,18 @@ def _replay(args, outcome, pins):
     outcome["identity_pins"] = dict(pins)
     write_json(args.out / "identity.json", outcome)
     actual_rows, previous_kv = [], None
+    input_kv = memoryview(data)[kv_offset:]
     for position, (item, golden, envelope, mutable, offset) in enumerate(prepared):
         outcome["active_position"] = position
-        data = bytearray(static)
         if position:
             require(previous_kv is not None and len(previous_kv) == kv_size, "Missing hardware KV history")
-            data[kv_offset:kv_offset + kv_size] = previous_kv
-        input_kv = bytes(data[kv_offset:])
+            input_kv[:] = previous_kv
         require((not any(input_kv)) if position == 0 else input_kv == previous_kv,
                 "Hardware KV history was not threaded exactly")
+        previous_kv = None
         program_path = args.out / f"step_{position:03d}.program.bin"
         with program_path.open("xb") as stream:
-            stream.write(replace(envelope, data=bytes(data)).to_bytes())
+            write_program(stream, replace(envelope, data=data))
             stream.flush()
             os.fsync(stream.fileno())
         program_pin = sha(program_path)
@@ -282,14 +292,15 @@ def _replay(args, outcome, pins):
         require(type(summary.get("retired_instructions")) is int
                 and summary["retired_instructions"] == envelope.insn_count,
                 "RTL retired instruction count does not cover the branchless stream")
-        raw = raw_path.read_bytes()
-        require(raw[:shared_bytes] == static[:shared_bytes], "Shared weights/scales/constants changed")
-        immutable_bytes = immutable_check(data, raw, mutable)
-        logits_bytes = raw[offset:offset + width]
+        with raw_path.open("rb") as dump:
+            immutable_bytes = immutable_check(data, dump, mutable, shared_bytes)
+            dump.seek(offset)
+            logits_bytes = dump.read(width)
+            dump.seek(kv_offset)
+            previous_kv = dump.read(kv_size)
         require(len(logits_bytes) == width, "Truncated hardware FP16 logits")
         row = np.frombuffer(logits_bytes, dtype="<f2").copy()
         require(np.isfinite(row[:vocab]).all(), "Nonfinite live hardware FP16 logits")
-        previous_kv = raw[kv_offset:kv_offset + kv_size]
         require(len(previous_kv) == kv_size and any(previous_kv), "Missing/nonzero hardware output KV")
         golden_logits = (export / golden["logits"]["file"]).read_bytes()
         golden_kv = (export / golden["kv"]["file"]).read_bytes()
@@ -302,6 +313,7 @@ def _replay(args, outcome, pins):
                   "golden_logits_exact": logits_bytes == golden_logits, "golden_kv_exact": previous_kv == golden_kv,
                   "golden_kv_differing_bytes": sum(a != b for a, b in zip(previous_kv, golden_kv)),
                   "program_sha256": program_pin, "raw_sha256": sha(raw_path), "summary_sha256": sha(summary_path)}
+        del golden_kv
         outcome["steps"].append(record)
         pins[str(raw_path)], pins[str(summary_path)] = record["raw_sha256"], record["summary_sha256"]
         write_json(args.out / f"step_{position:03d}.result.json", record)

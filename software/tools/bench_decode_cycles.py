@@ -69,7 +69,10 @@ def build_decode_bins(payload, positions, out_dir: Path, batch: int = 1,
     from taccel.runtime.calibration import build_calibration_scales
     from taccel.runtime.host_runner import BundlePatcher
     from taccel.runtime.tiny_fixture import build_stage3_tiny_decoder_bundle
-    from tools.benchmark_support import bundle_ptq_transform_manifest, canonical_hash, logical_decoder_work, sha256_file
+    from tools.benchmark_support import (
+        bundle_data, bundle_ptq_transform_manifest, canonical_hash, logical_decoder_work,
+        padded_decode_stream, sha256_file, write_program,
+    )
 
     started = time.monotonic()
     if not positions or min(positions) < 0:
@@ -91,7 +94,6 @@ def build_decode_bins(payload, positions, out_dir: Path, batch: int = 1,
     bundle = tiny.build.bundle
 
     data_base = int(bundle.data_base)
-    decode_instrs_offset = int(bundle.decode_instrs_offset)
     kv_step_bytes = int(bundle.kv_step_bytes)
     kv_cache_size = int(bundle.kv_cache_size_bytes)
     block_size = int(tiny.config.max_seq_len)
@@ -110,17 +112,15 @@ def build_decode_bins(payload, positions, out_dir: Path, batch: int = 1,
 
     # The data section (weights + zeroed KV) is static across steps; snapshot
     # once. Cycle counts don't depend on KV contents, so zeros are fine.
-    image0 = bundle.materialize(reset_runtime=False)
-    data_template = bytes(image0[data_base:])
+    data_template = bundle_data(bundle)
 
     bins = {}
     for pos in positions:
         runner._patch_embeddings("decode", [0] * batch, [int(pos)] * batch)
         runner._patch_kv_bases(int(pos))
         runner._patch_decode_attention_context(int(pos))
-        image = bundle.materialize(reset_runtime=False)
-        decode_only = bytes(image[decode_instrs_offset:data_base])
-        assert bytes(image[data_base:]) == data_template, (
+        decode_only = padded_decode_stream(bundle)
+        assert data_template.startswith(bundle.shared_data), (
             "runtime patches must not touch the data region"
         )
         pb = ProgramBinary(
@@ -134,7 +134,8 @@ def build_decode_bins(payload, positions, out_dir: Path, batch: int = 1,
             trace_manifest={}, compiler_manifest={},
         )
         out = out_dir / f"decode_p{pos}.bin"
-        out.write_bytes(pb.to_bytes())
+        with out.open("wb") as stream:
+            write_program(stream, pb)
         manifest = {
             "schema_version": 2, "position": pos, "batch": batch,
             "program_sha256": sha256_file(out),

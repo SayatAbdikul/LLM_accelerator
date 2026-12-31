@@ -24,6 +24,7 @@
 
 #include <cassert>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <limits>
@@ -436,18 +437,22 @@ public:
     };
 
     explicit AXI4SlaveModel(size_t size_bytes)
-        : mem_(size_bytes, 0), pending_valid_(false), pending_addr_(0),
+        : mem_(static_cast<uint8_t*>(std::calloc(size_bytes, 1)), &std::free),
+          size_(size_bytes), pending_valid_(false), pending_addr_(0),
           pending_timer_(0), r_valid_(false),
           aw_pending_(false), aw_addr_(0), aw_len_(0), w_beat_cnt_(0),
           b_pending_(false), next_r_resp_(0), next_r_last_override_(-1),
           next_b_resp_(0), active_b_resp_(0), read_beat_count_(0),
           read_emit_count_(0), bresp_emit_count_(0)
-    {}
+    {
+        // calloc lets the host map untouched DRAM gaps to zero pages.
+        if (size_bytes && !mem_) throw std::bad_alloc();
+    }
 
     // Write a big-endian 64-bit instruction word at instruction index pc_idx
     void write_insn(int pc_idx, uint64_t word) {
         size_t base = (size_t)pc_idx * 8;
-        assert(base + 7 < mem_.size());
+        assert(base + 7 < size_);
         mem_[base+0] = (word >> 56) & 0xFF;
         mem_[base+1] = (word >> 48) & 0xFF;
         mem_[base+2] = (word >> 40) & 0xFF;
@@ -499,19 +504,30 @@ public:
         scheduled_read_addr_injections_.push_back(ReadAddrInjection{addr, resp & 0x3, force_last});
     }
 
+    // DRAM has a fixed size for the lifetime of the model. Program loaders
+    // and dumps can transfer a checked region without allocating another image.
+    const uint8_t* data_at(size_t addr, size_t len) const {
+        if (addr > size_ || len > size_ - addr)
+            throw std::out_of_range("DRAM range exceeds simulated DRAM size");
+        return mem_.get() + addr;
+    }
+
+    uint8_t* data_at(size_t addr, size_t len) {
+        return const_cast<uint8_t*>(std::as_const(*this).data_at(addr, len));
+    }
+
     // Write raw bytes at byte address
     void write_bytes(size_t addr, const uint8_t* data, size_t len) {
-        assert(addr + len <= mem_.size());
-        std::memcpy(mem_.data() + addr, data, len);
+        if (len) std::memcpy(data_at(addr, len), data, len);
     }
 
     uint8_t read_byte(size_t addr) const {
-        assert(addr < mem_.size());
+        assert(addr < size_);
         return mem_[addr];
     }
 
     size_t size() const {
-        return mem_.size();
+        return size_;
     }
 
     const std::vector<uint64_t>& read_addr_log() const {
@@ -521,6 +537,9 @@ public:
     const std::vector<int>& read_len_log() const {
         return read_len_log_;
     }
+
+    // DMA unit tests inspect each burst. The program runner needs only counters.
+    void set_read_logging(bool enabled) { log_reads_ = enabled; }
 
     uint64_t read_beat_count() const {
         return read_beat_count_;
@@ -555,8 +574,10 @@ public:
             pending_beat_    = 0;
             pending_timer_   = latency;
             pending_valid_   = true;
-            read_addr_log_.push_back(aligned);
-            read_len_log_.push_back(pending_ar_len_);
+            if (log_reads_) {
+                read_addr_log_.push_back(aligned);
+                read_len_log_.push_back(pending_ar_len_);
+            }
         }
 
         // ----------------------------------------------------------------
@@ -568,17 +589,19 @@ public:
         // can re-emit in the same tick a beat is accepted.
         auto emit_beat = [&]() {
             uint64_t beat_addr = pending_addr_ + (uint64_t)pending_beat_ * 16;
-            uint64_t lo = 0, hi = 0;
-            for (int b = 0; b < 8 && beat_addr+b < mem_.size(); b++)
-                lo |= (uint64_t)mem_[beat_addr+b] << (b*8);
-            for (int b = 0; b < 8 && beat_addr+8+b < mem_.size(); b++)
-                hi |= (uint64_t)mem_[beat_addr+8+b] << (b*8);
-
             uint32_t* rdata = dut->m_axi_r_data.data();
-            rdata[0] = lo & 0xFFFFFFFF;
-            rdata[1] = (lo >> 32) & 0xFFFFFFFF;
-            rdata[2] = hi & 0xFFFFFFFF;
-            rdata[3] = (hi >> 32) & 0xFFFFFFFF;
+            // On little-endian hosts a complete AXI beat already has the
+            // four-word wire layout. Partial reads must still zero-fill.
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+            if (beat_addr <= size_ && size_ - beat_addr >= 16) {
+                std::memcpy(rdata, mem_.get() + beat_addr, 16);
+            } else
+#endif
+            {
+                std::fill_n(rdata, 4, 0u);
+                for (int b = 0; b < 16 && beat_addr+b < size_; ++b)
+                    rdata[b/4] |= uint32_t(mem_[beat_addr+b]) << ((b%4)*8);
+            }
 
             bool is_last = (pending_beat_ >= (int)pending_ar_len_);
             int resp = next_r_resp_;
@@ -661,8 +684,15 @@ public:
                 // Write 16 bytes to memory
                 uint64_t beat_addr = aw_addr_ + (uint64_t)w_beat_cnt_ * 16;
                 uint32_t* wdata = dut->m_axi_w_data.data();
-                for (int b = 0; b < 16 && beat_addr+b < mem_.size(); b++)
-                    mem_[beat_addr+b] = (uint8_t)((wdata[b/4] >> ((b%4)*8)) & 0xFF);
+#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+                if (beat_addr <= size_ && size_ - beat_addr >= 16) {
+                    std::memcpy(mem_.get() + beat_addr, wdata, 16);
+                } else
+#endif
+                {
+                    for (int b = 0; b < 16 && beat_addr+b < size_; ++b)
+                        mem_[beat_addr+b] = uint8_t(wdata[b/4] >> ((b%4)*8));
+                }
                 bool last = dut->m_axi_w_last || (w_beat_cnt_ >= (int)aw_len_);
                 w_beat_cnt_++;
                 if (last) {
@@ -702,7 +732,8 @@ public:
     }
 
 private:
-    std::vector<uint8_t> mem_;
+    std::unique_ptr<uint8_t[], decltype(&std::free)> mem_;
+    size_t size_;
     // Read state
     bool     pending_valid_;
     uint64_t pending_addr_;
@@ -725,6 +756,7 @@ private:
     uint64_t read_beat_count_;
     uint64_t read_emit_count_;
     uint64_t bresp_emit_count_;
+    bool log_reads_ = true;
     std::vector<uint64_t> read_addr_log_;
     std::vector<int> read_len_log_;
     std::vector<ReadInjection> scheduled_read_injections_;

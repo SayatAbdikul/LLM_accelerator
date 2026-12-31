@@ -31,7 +31,7 @@ Why this is valid (measured, not assumed — see task #105):
     stream-local trace-manifest PCs equal the executed PCs (no rebasing).
   * `bundle.materialize(reset_runtime=False)` is the runtime-patched flat
     DRAM image; splitting it at `data_base` yields ProgramBinary
-    instructions/data that `run_program.cpp::to_dram_image()` reassembles
+    instructions/data that `run_program.cpp::load_program()` reassembles
     byte-identically.
 
 This module is import-safe (no work at import) so the conformance test can
@@ -77,7 +77,7 @@ class SerializedSequence:
     prefill_manifest: Dict[int, list]
     prefill_instr_image: bytes           # full flat instr region (for compare anchor lookup)
     decode_instr_images: list            # bytes per step: ONLY decode instruction bytes
-    decode_data_template: bytes          # data section template (weights + zeroed KV)
+    decode_data_template: memoryview     # read-only view of prefill data (weights + zeroed KV)
     decode_manifest_local: Dict[int, list]  # local decode PCs for RTL CSV + compare
     decode_manifest_abs: Dict[int, list]    # absolute decode PCs for golden simulator
     # --- #109 logits-metric extension (optional; default-None keeps the P6m
@@ -99,6 +99,31 @@ class SerializedPrefill:
     data_len: int
     entry_pc: int
     token_id: int
+
+
+def _prefill_sections(bundle):
+    """Split the patched image at data_base without allocating the full image."""
+    from tools.benchmark_support import bundle_data, padded_decode_stream
+
+    instructions = bundle.stream_bytes("prefill") + padded_decode_stream(bundle)
+    data = bundle_data(bundle)
+    assert len(instructions) == bundle.data_base
+    assert len(instructions) + len(data) == bundle.required_dram_bytes
+    return instructions, data
+
+
+def _decode_program(seq, step, kv):
+    """Reuse the prefill weights and write the preceding RTL cache as the final chunk."""
+    from taccel.assembler.assembler import ProgramBinary
+    from tools.benchmark_support import program_chunks
+
+    offset = seq.bundle_kv_cache_base - seq.bundle_data_base
+    if len(kv) != seq.bundle_kv_cache_size or offset < 0 or offset + len(kv) != len(seq.decode_data_template):
+        raise ValueError("Invalid decode KV dump or cache layout")
+    instructions = seq.decode_instr_images[step]
+    program = ProgramBinary(instructions=instructions, data=seq.decode_data_template,
+                            insn_count=len(instructions) // 8, data_base=seq.bundle_data_base)
+    return program_chunks(program, kv_tail=kv)
 
 
 def _load_tiny_payload():
@@ -159,14 +184,9 @@ def serialize_prefill_bundle(
     runner._patch_embeddings("prefill", [int(token_id)], [0])
 
     # Runtime-patched flat DRAM image; split at data_base.
-    image = bundle.materialize(reset_runtime=False)
+    instructions, data = _prefill_sections(bundle)
     data_base = int(bundle.data_base)
     assert data_base % 16 == 0, data_base
-    assert len(image) == int(bundle.required_dram_bytes), (
-        len(image), bundle.required_dram_bytes
-    )
-    instructions = bytes(image[:data_base])
-    data = bytes(image[data_base:])
     assert len(instructions) % 8 == 0, len(instructions)
 
     pb = ProgramBinary(
@@ -269,19 +289,19 @@ def capture_golden(*, token_id: int = 0, smoke_decode_steps: int = 1,
 
     sim = Simulator()
     runner = HostRunner(bundle, simulator=sim)
-    # load_bundle hardcodes trace_manifest={}; inject AFTER it, then
+    # HostRunner loads the bundle with trace_manifest={}. Inject AFTER it, then
     # enable_trace. run_prefill sees sim.bundle is bundle -> no reload, and
     # _reset_volatile_execution_state preserves trace_manifest/trace_enabled.
-    sim.load_bundle(bundle)
     sim.trace_manifest = prefill_manifest
     sim.enable_trace()
     runner.run_prefill([int(token_id)])
     golden_tensors = sim.get_trace_payload()["tensors"]
 
-    image = bundle.materialize(reset_runtime=False)
+    del sim, runner
+    instructions, data = _prefill_sections(bundle)
     data_base = int(bundle.data_base)
     pb = ProgramBinary(
-        instructions=bytes(image[:data_base]), data=bytes(image[data_base:]),
+        instructions=instructions, data=data,
         entry_point=int(bundle.prefill_pc), insn_count=int(bundle.insn_count),
         data_base=data_base, input_offset=0, pos_embed_patch_dram_offset=0,
         pos_embed_cls_dram_offset=0, cls_token_dram_offset=0,
@@ -290,13 +310,13 @@ def capture_golden(*, token_id: int = 0, smoke_decode_steps: int = 1,
     sp = SerializedPrefill(
         program_bytes=pb.to_bytes(), trace_manifest=prefill_manifest,
         data_base=data_base, insn_count=int(bundle.insn_count),
-        instr_len=data_base, data_len=len(image) - data_base,
+        instr_len=data_base, data_len=len(data),
         entry_pc=int(bundle.prefill_pc), token_id=int(token_id),
     )
-    return golden_tensors, sp, bytes(image[:data_base])
+    return golden_tensors, sp, instructions
 
 
-def run_rtl(program_bytes: bytes, csv_text: str, *, max_cycles: int = 5_000_000,
+def run_rtl(program_bytes: bytes | tuple[bytes | memoryview, ...], csv_text: str, *, max_cycles: int = 5_000_000,
             timeout_s: int = 1800, dram_dump: tuple | None = None,
             rtl_binary: Path | None = None):
     """Run the patched prefill on Verilator run_program with snapshot capture;
@@ -319,7 +339,11 @@ def run_rtl(program_bytes: bytes, csv_text: str, *, max_cycles: int = 5_000_000,
     check_runner_freshness(REPO_ROOT.parent, binary)
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
-        (td / "p.bin").write_bytes(program_bytes)
+        with (td / "p.bin").open("wb") as stream:
+            if isinstance(program_bytes, tuple):
+                stream.writelines(program_bytes)
+            else:
+                stream.write(program_bytes)
         (td / "snap.csv").write_text(csv_text)
         argv = [str(binary.resolve()),
                 "--program", str(td / "p.bin"),
@@ -649,6 +673,7 @@ def capture_golden_sequence(*, token_ids=(0, 0, 0), payload=None,
     from taccel.runtime.calibration import build_calibration_scales
     from taccel.runtime.host_runner import HostRunner
     from taccel.runtime.tiny_fixture import build_stage3_tiny_decoder_bundle
+    from tools.benchmark_support import padded_decode_stream
 
     n_decode_steps = len(token_ids) - 1
     if n_decode_steps < 1:
@@ -697,14 +722,12 @@ def capture_golden_sequence(*, token_ids=(0, 0, 0), payload=None,
         decode_manifest_abs = _prune(decode_manifest_abs)
 
     # Golden simulator prefill.
-    # HostRunner.__init__ -> load_bundle -> trace_manifest={}; re-call load_bundle
-    # after construction so the manifest injection lands on a clean slate.
+    # HostRunner.__init__ loads a fresh bundle with an empty trace manifest.
     sim = Simulator()
     # logits_dtype only changes the (otherwise-discarded) return of
     # run_prefill/run_decode_step; trace tensors come from sim.get_trace_payload
     # and are unaffected — so this is byte-neutral for the P6m tensor path.
     runner = HostRunner(bundle, simulator=sim, logits_dtype=logits_dtype)
-    sim.load_bundle(bundle)
     sim.trace_manifest = prefill_manifest
     sim.enable_trace()
     g_log_prefill = runner.run_prefill([int(token_ids[0])])
@@ -714,11 +737,7 @@ def capture_golden_sequence(*, token_ids=(0, 0, 0), payload=None,
     ]
 
     # Snapshot prefill instruction image and static data template.
-    image_after_prefill = bundle.materialize(reset_runtime=False)
-    prefill_instr_image = bytes(image_after_prefill[:data_base])
-    # Data section is purely static (weights + zeroed KV); runtime patches only
-    # touch instruction streams, so this template is invariant across all steps.
-    decode_data_template = bytes(image_after_prefill[data_base:])
+    prefill_instr_image, decode_data_template = _prefill_sections(bundle)
 
     pb_prefill = ProgramBinary(
         instructions=prefill_instr_image,
@@ -749,14 +768,17 @@ def capture_golden_sequence(*, token_ids=(0, 0, 0), payload=None,
         # decode ProgramBinary must contain only the decode stream (local PC 0 =
         # first decode instruction). data_base stays at bundle.data_base so
         # absolute DRAM addresses embedded in SET_ADDR instructions are correct.
-        image_step = bundle.materialize(reset_runtime=False)
-        decode_only_bytes = bytes(image_step[decode_instrs_offset:data_base])
-        decode_instr_images.append(decode_only_bytes)
-        assert bytes(image_step[data_base:]) == decode_data_template, (
+        decode_instr_images.append(padded_decode_stream(bundle))
+        assert decode_data_template.startswith(bundle.shared_data), (
             f"data section mutated at decode step {i}: "
             "runtime patches must not touch the data region"
         )
 
+    del sim, runner
+    # Prefill carries no metadata, so its data is the last region of the file.
+    # Keep one immutable copy of the weights across all hardware runs.
+    prefill_bytes = pb_prefill.to_bytes()
+    data_start = len(prefill_bytes) - len(decode_data_template)
     seq = SerializedSequence(
         bundle_data_base=data_base,
         bundle_kv_cache_base=kv_cache_base,
@@ -767,11 +789,11 @@ def capture_golden_sequence(*, token_ids=(0, 0, 0), payload=None,
         n_decode_steps=n_decode_steps,
         token_id=int(token_ids[0]),
         step_tokens=step_tokens,
-        prefill_program_bytes=pb_prefill.to_bytes(),
+        prefill_program_bytes=prefill_bytes,
         prefill_manifest=prefill_manifest,
         prefill_instr_image=prefill_instr_image,
         decode_instr_images=decode_instr_images,
-        decode_data_template=decode_data_template,
+        decode_data_template=memoryview(prefill_bytes)[data_start:],
         decode_manifest_local=decode_manifest_local,
         decode_manifest_abs=decode_manifest_abs,
         golden_logits=golden_logits,
@@ -801,8 +823,6 @@ def run_cosim_sequence(*, token_ids=(0, 0, 0), payload=None,
     snapshot CSV uses local (0-based) decode PCs. data_base is preserved at
     bundle.data_base so all DMA SET_ADDR absolute addresses remain correct.
     """
-    from taccel.assembler.assembler import ProgramBinary
-
     golden_prefill, golden_decode, seq = capture_golden_sequence(
         token_ids=token_ids, payload=payload, exclude_nodes=exclude_nodes,
     )
@@ -840,24 +860,10 @@ def run_cosim_sequence(*, token_ids=(0, 0, 0), payload=None,
     # RTL decode steps: ONLY decode instruction bytes; data_base preserved so
     # absolute DRAM SET_ADDR references are correct; KV region overridden per step.
     for i in range(seq.n_decode_steps):
-        data = bytearray(seq.decode_data_template)
-        kv_off = seq.bundle_kv_cache_base - seq.bundle_data_base
-        data[kv_off:kv_off + seq.bundle_kv_cache_size] = kv_dump
-
         decode_insn_count = len(seq.decode_instr_images[i]) // 8
-        pb = ProgramBinary(
-            instructions=seq.decode_instr_images[i],
-            data=bytes(data),
-            entry_point=0,           # run_program always starts at PC 0
-            insn_count=decode_insn_count,
-            data_base=seq.bundle_data_base,  # absolute DRAM offset; unchanged
-            input_offset=0, pos_embed_patch_dram_offset=0,
-            pos_embed_cls_dram_offset=0, cls_token_dram_offset=0,
-            trace_manifest={}, compiler_manifest={},
-        )
         decode_max_cycles = max(5_000_000, decode_insn_count * 3000)
         summary_d, rtl_entries_d, rtl_data_d, kv_dump = run_rtl(
-            pb.to_bytes(), csv_decode, max_cycles=decode_max_cycles,
+            _decode_program(seq, i, kv_dump), csv_decode, max_cycles=decode_max_cycles,
             rtl_binary=rtl_binary,
             dram_dump=(seq.bundle_kv_cache_base, seq.bundle_kv_cache_size),
         )
@@ -901,7 +907,6 @@ def run_cosim_sequence_logits(*, token_ids, payload=None,
     gate PRE-overflow) PLUS `logits` (the logits_metric() dict; the
     characterization signal PAST the overflow boundary, freeze #109).
     """
-    from taccel.assembler.assembler import ProgramBinary
     from taccel.runtime.gpt2_perplexity import teacher_forced_inputs_and_targets
 
     inputs, targets = teacher_forced_inputs_and_targets(token_ids)
@@ -948,20 +953,9 @@ def run_cosim_sequence_logits(*, token_ids, payload=None,
     # RTL decode steps (KV threaded via the dump tail, same as run_cosim_sequence).
     dtype = _logits_dtype_for(seq.logits_size, seq.vocab_size)
     for i in range(seq.n_decode_steps):
-        data = bytearray(seq.decode_data_template)
-        kv_off = seq.bundle_kv_cache_base - seq.bundle_data_base
-        data[kv_off:kv_off + seq.bundle_kv_cache_size] = kv_dump
-
         decode_insn_count = len(seq.decode_instr_images[i]) // 8
-        pb = ProgramBinary(
-            instructions=seq.decode_instr_images[i], data=bytes(data),
-            entry_point=0, insn_count=decode_insn_count,
-            data_base=seq.bundle_data_base, input_offset=0,
-            pos_embed_patch_dram_offset=0, pos_embed_cls_dram_offset=0,
-            cls_token_dram_offset=0, trace_manifest={}, compiler_manifest={},
-        )
         summary_d, rtl_entries_d, rtl_data_d, dump_d = run_rtl(
-            pb.to_bytes(), csv_decode,
+            _decode_program(seq, i, kv_dump), csv_decode,
             rtl_binary=rtl_binary,
             max_cycles=max(5_000_000, decode_insn_count * 3000),
             dram_dump=(dump_off_d, kv_end - dump_off_d),

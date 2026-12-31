@@ -35,8 +35,8 @@ sys.path.insert(0, str(REPO / "software"))
 from taccel.compiler.options import CompilerOptions
 from tools.benchmark_support import (
     canonical_hash, check_paired_metadata, check_runner_freshness, compiler_options_from_names,
-    bundle_ptq_transform_manifest, decoder_logits_metrics, sha256_file, source_identity,
-    runtime_toolchain_identity, validate_runner_summary,
+    bundle_data, bundle_ptq_transform_manifest, decoder_logits_metrics, sha256_file, source_identity,
+    runtime_toolchain_identity, validate_runner_summary, write_program,
 )
 
 
@@ -193,17 +193,9 @@ def build_program(tiny, step, kv_image=None):
     driver._patch_kv_bases(step.position, stream=step.stream)
     valid_len = step.position + (step.rows if not batched and step.stream == "prefill" else 1)
     driver._patch_attention_context(step.stream, step.position, valid_len)
-    image = bundle.materialize(reset_runtime=False)
-    data = bytearray(image[bundle.data_base:])
-    if kv_image is not None:
-        if len(kv_image) != bundle.kv_cache_size_bytes:
-            raise ValueError("previous KV dump does not match this bundle")
-        start = bundle.kv_cache_base - bundle.data_base
-        data[start:start + len(kv_image)] = kv_image
-    start = bundle.prefill_instrs_offset if step.stream == "prefill" else bundle.decode_instrs_offset
-    length = len(bundle.prefill_instrs if step.stream == "prefill" else bundle.decode_instrs)
-    instructions = bytes(image[start:start + length])
-    pb = ProgramBinary(instructions=instructions, data=bytes(data), entry_point=0,
+    data = bundle_data(bundle, kv_image)
+    instructions = bundle.stream_bytes(step.stream)
+    pb = ProgramBinary(instructions=instructions, data=data, entry_point=0,
                        insn_count=len(instructions) // 8, data_base=int(bundle.data_base),
                        input_offset=0, pos_embed_patch_dram_offset=0,
                        pos_embed_cls_dram_offset=0, cls_token_dram_offset=0,
@@ -230,7 +222,7 @@ def build_program(tiny, step, kv_image=None):
 def inspect_output(raw, layout, expected_weights):
     if len(raw) != layout["data_bytes"]:
         raise ValueError("incomplete DRAM dump")
-    if raw[:layout["weights_bytes"]] != expected_weights:
+    if len(expected_weights) != layout["weights_bytes"] or not raw.startswith(expected_weights):
         raise ValueError("execution overwrote immutable shared weights/constants")
     start = layout["logits_offset"]
     logits = decoder_logits_metrics(
@@ -282,7 +274,8 @@ def run_preserved(rtl, pb, layout, out, *, max_cycles, beat_interval, expected_f
     program = Path(program_source).resolve() if program_source is not None else out / "program.bin"
     summary_file, dump = out / "runner.json", out / "dram.raw"
     if program_source is None:
-        program.write_bytes(pb.to_bytes())
+        with program.open("wb") as stream:
+            write_program(stream, pb)
     original_hash = sha256_file(program)
     _json(out / "storage.json", {**sizing, **disk, "program_reused": program_source is not None})
     _json(out / "layout.json", layout)
@@ -315,7 +308,8 @@ def run_golden_preserved(pb, layout, out):
     sim.run()
     if not sim.state.halted:
         raise ValueError("golden program did not halt")
-    raw = bytes(sim.state.dram[layout["data_base"]:layout["data_base"] + layout["data_bytes"]])
+    start = layout["data_base"]
+    raw = bytes(memoryview(sim.state.dram)[start:start + layout["data_bytes"]])
     (out / "golden_dram.raw").write_bytes(raw)
     return raw
 
@@ -450,6 +444,7 @@ def main(argv=None):
                         sizing = retained_case_bytes(pb, layout, golden=args.golden)
                         report["planned_storage"].append({"case": case, "step": step.name, **sizing})
                         if args.preflight_only:
+                            del pb
                             continue
                         check_disk_capacity(directory, sizing["required_bytes"], args.min_free_gib)
                         out = directory / step.name
@@ -460,22 +455,27 @@ def main(argv=None):
                             expected_fetch=args.baseline_fetch_buffer if baseline else args.candidate_fetch_buffer,
                             min_free_gib=args.min_free_gib)
                         numerical, next_kv = inspect_output(raw, layout, tiny.build.bundle.shared_data)
+                        # Keep only the evidence and KV before the next large allocation.
+                        del raw, pb
                         record = {"case": case, "step": asdict(step), "output": numerical,
                                   "cycles": summary["cycles"], "tokens_executed": step.rows,
-                                  "program_sha256": summary.get("program_sha256", sha256_file(out / "program.bin")),
+                                  "program_sha256": summary.get("program_sha256") or sha256_file(out / "program.bin"),
                                   "cycles_per_token": summary["cycles"] / step.rows,
                                   "workload_kind": "teacher_forced_contiguous" if step.sequence else "shape_only_zero_kv"}
                         if step.sequence:
                             kv_image = next_kv
+                        del next_kv
                         if args.golden:
                             golden_pb, _ = build_program(tiny, step, golden_kv if step.sequence else None)
                             golden_raw = run_golden_preserved(golden_pb, layout, out)
                             golden_output, next_golden_kv = inspect_output(golden_raw, layout, tiny.build.bundle.shared_data)
+                            del golden_raw, golden_pb
                             # Numerical freeze permits characterized RTL GELU ULP differences;
                             # this diagnostic is not used to relax the exact schedule A/B gate.
                             record["golden_diagnostic"] = compare_outputs(golden_output, numerical)
                             if step.sequence:
                                 golden_kv = next_golden_kv
+                            del next_golden_kv
                         _json(out / "result.json", record)
                         report["runs"].append(record)
                         key = (batch, prefill, step.name)
@@ -491,6 +491,7 @@ def main(argv=None):
                                               cycle_ratio=summary["cycles"] / results[key]["cycles"])
                             report["comparisons"].append(comparison)
                         _json(args.out / "report.json", report)
+                    del tiny, kv_image, golden_kv
                 except Exception as exc:
                     error = {"case": case, "error": str(exc), "traceback": traceback.format_exc()}
                     report["errors"].append(error)

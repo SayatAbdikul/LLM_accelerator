@@ -128,6 +128,20 @@ def test_three_step_success_checks_real_carry_and_bounded_scope(campaign):
     assert r["steps"][1]["input_kv_sha256"] == r["steps"][0]["output_kv_sha256"]
 
 
+def test_streaming_store_check_catches_changes_across_chunk_boundaries():
+    from io import BytesIO
+    before = bytearray(3 * 65536)
+    after = before.copy()
+    after[65537:65540] = b"abc"
+    mutable = [(65537, 65540)]
+    assert gate.immutable_check(before, BytesIO(after), mutable, 16) == len(before) - 3
+    for position in (0, 65536, 65540, len(after) - 1):
+        after[position] ^= 1
+        with pytest.raises(ValueError, match="Shared weights" if position == 0 else "outside emitted"):
+            gate.immutable_check(before, BytesIO(after), mutable, 16)
+        after[position] ^= 1
+
+
 @pytest.mark.parametrize("defect", ["short", "unhalted", "token", "bool_token", "position", "stream", "threshold", "export", "rows", "vocab"])
 def test_parent_invalid_coverage_fails_before_native_with_report(campaign, defect):
     c = campaign

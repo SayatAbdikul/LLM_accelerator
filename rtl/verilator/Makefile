@@ -166,6 +166,35 @@ $(BUILD_DIR)/run_program_synth/Vtaccel_top: $(TOP_SIM_DEPS) run_program.cpp $(TB
 
 run_program_synth: $(BUILD_DIR)/run_program_synth/Vtaccel_top
 
+# Optional Clang profile-guided optimization of the host simulator. Use a
+# fresh BUILD_DIR and a short, representative program with inputs embedded.
+# Training and use must have the same flags and directory depth (Clang
+# includes source paths in the identities of file-local functions).
+PGO_PROGRAM ?=
+PGO_MAX_CYCLES ?= 500000
+PGO_DIR = $(abspath $(BUILD_DIR))/pgo
+LLVM_PROFDATA ?= $(if $(filter Darwin,$(shell uname -s)),xcrun llvm-profdata,llvm-profdata)
+PGO_RUN = --program "$(PGO_PROGRAM)" --fast-beats --beat-interval 1 --max-cycles $(PGO_MAX_CYCLES)
+
+.PHONY: run_program_synth_pgo
+run_program_synth_pgo:
+	@test -f "$(PGO_PROGRAM)" || { echo "Set PGO_PROGRAM to a training program.bin"; exit 1; }
+	@$(LLVM_PROFDATA) merge --help >/dev/null
+	@clang++ --version >/dev/null
+	@mkdir -p "$(BUILD_DIR)"
+	@mkdir "$(PGO_DIR)" || { echo "Use a fresh BUILD_DIR for each profile."; exit 1; }
+	$(MAKE) BUILD_DIR="$(PGO_DIR)/train" CXX=clang++ LINK=clang++ \
+	  OPT_FAST="-O2 -fprofile-generate" USER_LDFLAGS=-fprofile-generate run_program_synth
+	LLVM_PROFILE_FILE="$(PGO_DIR)/runner.profraw" \
+	  "$(PGO_DIR)/train/run_program_synth/Vtaccel_top" $(PGO_RUN) --json-out "$(PGO_DIR)/train.json"
+	@grep -q '"status": "halted"' "$(PGO_DIR)/train.json" || { echo "Training program did not halt"; exit 1; }
+	$(LLVM_PROFDATA) merge -o "$(PGO_DIR)/runner.profdata" "$(PGO_DIR)/runner.profraw"
+	$(MAKE) BUILD_DIR="$(PGO_DIR)/use" CXX=clang++ LINK=clang++ \
+	  OPT_FAST="-O2 -fprofile-use=$(PGO_DIR)/runner.profdata" run_program_synth
+	"$(PGO_DIR)/use/run_program_synth/Vtaccel_top" $(PGO_RUN) --json-out "$(PGO_DIR)/use.json"
+	cmp "$(PGO_DIR)/train.json" "$(PGO_DIR)/use.json"
+	@echo "Profiled simulator: $(PGO_DIR)/use/run_program_synth/Vtaccel_top"
+
 # Corrected hardware baseline: identical compute modes, instruction buffer off.
 # Keep a separate output directory so A/B runs never reuse the wrong binary.
 $(BUILD_DIR)/run_program_synth_nofetch/Vtaccel_top: $(TOP_SIM_DEPS) run_program.cpp $(TB_HEADERS)

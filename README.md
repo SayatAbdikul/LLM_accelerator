@@ -168,6 +168,32 @@ tests. Use a clean checkout on the same machine as the comparison baseline when 
 unrelated change; see [project status](docs/project_status.md) for the most
 recent verified scope.
 
+### Speed up repeated simulations
+
+The program runner reads regular files directly into simulated DRAM. It
+writes dumps and tensor snapshots as it goes. Use a regular file for large
+programs because the loader must buffer a pipe to check its length.
+
+For repeated runs, Clang can optimize the simulator using an execution
+profile. This optional build needs two compilations and a matching
+`llvm-profdata`. With the tiny fixture above, run these commands from the
+project root.
+
+```sh
+work=$(mktemp -d)
+PYTHONPATH=software .venv/bin/python software/tools/rtl_cosim.py --out "$work/train.bin"
+make -C rtl/verilator run_program_synth_pgo BUILD_DIR="$work" PGO_PROGRAM="$work/train.bin"
+PYTHONPATH=software .venv/bin/python software/tools/rtl_cosim.py --cosim \
+  --rtl "$work/pgo/use/run_program_synth/Vtaccel_top"
+```
+
+Use a fresh directory for each profile. Select a short program with
+embedded inputs that exercises the operations you use most. The build
+checks that both passes halt with identical summaries. Use the standard
+runner as a control on a second program. Compare output bytes and cycle
+counts before timing larger workloads. Keep the fast executable and its
+`Vtaccel_top__verFiles.dat` together for tools that check build settings.
+
 ### Run the native RTL gates
 
 ```sh

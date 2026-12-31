@@ -8,6 +8,54 @@ import pytest
 from tools import optimization_matrix as matrix
 
 
+@pytest.mark.parametrize("manifest", [False, True])
+def test_streamed_program_matches_frozen_serializer(manifest):
+    from io import BytesIO
+    from taccel.assembler.assembler import ProgramBinary
+    from tools.benchmark_support import write_program
+
+    program = ProgramBinary(
+        instructions=bytes(range(24)), data=bytearray(range(255)), insn_count=3,
+        entry_point=2, data_base=48, input_offset=64, pos_embed_patch_dram_offset=80,
+        pos_embed_cls_dram_offset=96, cls_token_dram_offset=112,
+        trace_manifest={1: [{"label": "capture"}]} if manifest else {},
+        compiler_manifest={"version": 1} if manifest else {})
+    output = BytesIO()
+    write_program(output, program)
+    assert output.getvalue() == program.to_bytes()
+
+
+@pytest.mark.parametrize("decode_size", [8, 16])
+def test_bundle_sections_match_materialized_image_with_alignment_and_history(decode_size):
+    from types import SimpleNamespace
+    from taccel.assembler.assembler import ProgramBinary, ProgramBundle
+    from tools.benchmark_support import bundle_data, padded_decode_stream
+    from tools.rtl_cosim import _decode_program, _prefill_sections
+
+    bundle = ProgramBundle(prefill_instrs=b"p" * 8, decode_instrs=b"d" * decode_size,
+                           shared_data=b"weights", temp_size=7, logits_size=20, kv_cache_size=17)
+    image = bundle.materialize()
+    assert _prefill_sections(bundle) == (image[:bundle.data_base], image[bundle.data_base:])
+    assert padded_decode_stream(bundle) == image[bundle.decode_instrs_offset:bundle.data_base]
+    assert bundle_data(bundle) == image[bundle.data_base:]
+    kv = bytes(range(17))
+    assert bundle_data(bundle, kv) == image[bundle.data_base:bundle.kv_cache_base] + kv
+    with pytest.raises(ValueError, match="previous KV"):
+        bundle_data(bundle, kv[:-1])
+    seq = SimpleNamespace(bundle_data_base=bundle.data_base, bundle_kv_cache_base=bundle.kv_cache_base,
+                          bundle_kv_cache_size=len(kv), decode_data_template=bundle_data(bundle),
+                          decode_instr_images=[padded_decode_stream(bundle)])
+    decoded = _decode_program(seq, 0, kv)
+    expected = ProgramBinary(instructions=seq.decode_instr_images[0], data=bundle_data(bundle, kv),
+                             insn_count=len(seq.decode_instr_images[0]) // 8, data_base=bundle.data_base)
+    assert b"".join(decoded) == expected.to_bytes()
+    assert decoded[-2].obj is seq.decode_data_template
+    assert decoded[-1] is kv
+    assert seq.decode_data_template == image[bundle.data_base:]
+    with pytest.raises(ValueError, match="Invalid decode KV"):
+        _decode_program(seq, 0, kv[:-1])
+
+
 def test_workloads_separate_shape_cases_from_contiguous_chunk_sequences():
     steps = matrix.workload_steps(1, 16, [0, 15], 2, 2, 128)
     assert [(s.stream, s.position, s.rows) for s in steps] == [

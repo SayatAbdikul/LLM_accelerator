@@ -59,8 +59,9 @@ def _program_binary(bundle, instrs, data_template, data_base):
 def build_bins(payload, base_pos: int, p: int, out_dir: Path):
     """Build the P-row verify-pass bin and the 1-token decode bin from one bundle."""
     from taccel.runtime.calibration import build_calibration_scales
-    from taccel.runtime.host_runner import HostRunner
+    from taccel.runtime.host_runner import BundlePatcher
     from taccel.runtime.tiny_fixture import build_stage3_tiny_decoder_bundle
+    from tools.benchmark_support import bundle_data, padded_decode_stream, write_program
 
     scales = build_calibration_scales(payload)
     # The verify pass reaches position base_pos + P - 1, and the decode step we
@@ -75,32 +76,30 @@ def build_bins(payload, base_pos: int, p: int, out_dir: Path):
     )
     bundle = tiny.build.bundle
     data_base = int(bundle.data_base)
-    prefill_off = int(bundle.prefill_instrs_offset)
-    decode_off = int(bundle.decode_instrs_offset)
-
-    runner = HostRunner(bundle, simulator=None)
-    data_template = bytes(bundle.materialize(reset_runtime=False)[data_base:])
+    bundle.reset_runtime_images()
+    runner = BundlePatcher(bundle)
+    data_template = bundle_data(bundle)
 
     # --- the verify pass: P query rows at [base_pos, base_pos + P) ---
     runner._patch_embeddings("prefill", [0] * p,
                              [base_pos + i for i in range(p)])
     runner._patch_kv_bases(base_pos, stream="prefill")
     runner._patch_attention_context("prefill", base_pos, base_pos + p)
-    image = bundle.materialize(reset_runtime=False)
-    assert bytes(image[data_base:]) == data_template
-    verify = bytes(image[prefill_off:decode_off])
+    assert data_template.startswith(bundle.shared_data)
+    verify = bundle.stream_bytes("prefill")
     vbin = out_dir / f"verify_p{p}_base{base_pos}.bin"
-    vbin.write_bytes(_program_binary(bundle, verify, data_template, data_base).to_bytes())
+    with vbin.open("wb") as stream:
+        write_program(stream, _program_binary(bundle, verify, data_template, data_base))
 
     # --- the baseline: one ordinary decode step at the same last position ---
     runner._patch_embeddings("decode", [0], [last_pos])
     runner._patch_kv_bases(last_pos)
     runner._patch_decode_attention_context(last_pos)
-    image = bundle.materialize(reset_runtime=False)
-    assert bytes(image[data_base:]) == data_template
-    decode = bytes(image[decode_off:data_base])
+    assert data_template.startswith(bundle.shared_data)
+    decode = padded_decode_stream(bundle)
     dbin = out_dir / f"decode_p{last_pos}.bin"
-    dbin.write_bytes(_program_binary(bundle, decode, data_template, data_base).to_bytes())
+    with dbin.open("wb") as stream:
+        write_program(stream, _program_binary(bundle, decode, data_template, data_base))
 
     print(f"  verify pass: {len(verify)//8:,} insns   "
           f"decode step: {len(decode)//8:,} insns", flush=True)

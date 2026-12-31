@@ -47,7 +47,7 @@ def retained_case(root, report, case, step):
     if len(pb.data) != layout["data_bytes"] or pb.data_base != layout["data_base"]:
         raise ValueError("retained layout does not match program")
     original, _ = matrix.inspect_output((directory / "dram.raw").read_bytes(), layout,
-                                        pb.data[:layout["weights_bytes"]])
+                                        memoryview(pb.data)[:layout["weights_bytes"]])
     if original != result["output"]:
         raise ValueError("retained raw output differs from recorded hashes")
     return pb, layout, result, program, digest
@@ -119,7 +119,8 @@ def main(argv=None):
                         Path(runners["baseline" if baseline else "candidate"]["path"]), pb, layout, out,
                         max_cycles=args.max_cycles, beat_interval=interval, expected_fetch=not baseline,
                         program_source=program, min_free_gib=args.min_free_gib)
-                    numerical, _ = matrix.inspect_output(raw, layout, pb.data[:layout["weights_bytes"]])
+                    numerical, kv = matrix.inspect_output(raw, layout, memoryview(pb.data)[:layout["weights_bytes"]])
+                    del raw, kv
                     historical = matrix.compare_outputs(original["output"], numerical)
                     record = {"case": case, "step": args.step, "beat_interval": interval,
                               "cycles": summary["cycles"], "output": numerical,
@@ -139,6 +140,7 @@ def main(argv=None):
                                           cycle_ratio=summary["cycles"] / baselines[key]["cycles"])
                         report["comparisons"].append(comparison)
                     matrix._json(args.out / "report.json", report)
+                del pb
             except Exception as exc:
                 error = {"case": case, "error": str(exc), "traceback": traceback.format_exc()}
                 report["errors"].append(error)

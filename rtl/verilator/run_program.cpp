@@ -80,28 +80,15 @@ struct CliOptions {
     std::vector<BrespInjection> inject_bresp_at;
 };
 
-struct ProgramBinary {
-    std::vector<uint8_t> instructions;
-    std::vector<uint8_t> data;
-    uint32_t insn_count = 0;
-    uint32_t data_base = 0;
+// Only the header needs to live outside simulated memory.
+struct ProgramLayout {
+    size_t instruction_size = 0;
+    size_t data_size = 0;
+    size_t data_base = 0;
     uint32_t input_offset = 0;
     uint32_t pos_embed_patch_dram_offset = 0;
     uint32_t pos_embed_cls_dram_offset = 0;
     uint32_t cls_token_dram_offset = 0;
-
-    std::vector<uint8_t> to_dram_image() const {
-        const size_t pad_to = (data_base > 0)
-            ? data_base
-            : ((instructions.size() + 15u) & ~size_t(15u));
-        if (pad_to < instructions.size()) {
-            throw std::runtime_error("Program data_base is smaller than instruction payload");
-        }
-        std::vector<uint8_t> image = instructions;
-        image.resize(pad_to, 0);
-        image.insert(image.end(), data.begin(), data.end());
-        return image;
-    }
 };
 
 // Count each enabled logical 128-bit port at the clock edge, after arbitration.
@@ -253,14 +240,48 @@ uint32_t read_be32(const std::vector<uint8_t>& data, size_t off) {
            uint32_t(data[off + 3]);
 }
 
-std::vector<uint8_t> read_file_bytes(const std::string& path) {
-    std::ifstream f(path, std::ios::binary);
-    if (!f) {
-        throw std::runtime_error("Failed to open file: " + path);
+// Validate file ranges before allocating DRAM. For regular files the only
+// large buffer is DRAM itself. A pipe still needs buffering to get its length.
+class BinaryInput {
+    std::ifstream file_;
+    std::vector<uint8_t> buffered_;
+    size_t size_ = 0;
+    size_t pos_ = 0;
+
+public:
+    explicit BinaryInput(const std::string& path) {
+        if (path.empty()) return;  // Optional runtime input.
+        file_.open(path, std::ios::binary);
+        if (!file_) {
+            throw std::runtime_error("Failed to open file: " + path);
+        }
+        file_.seekg(0, std::ios::end);
+        const std::streamoff end = file_.tellg();
+        if (end < 0) {
+            file_.clear();
+            buffered_.assign(std::istreambuf_iterator<char>(file_), {});
+            size_ = buffered_.size();
+            return;
+        }
+        if (uint64_t(end) > std::numeric_limits<size_t>::max() || !file_.seekg(0)) {
+            throw std::runtime_error("Failed to size file: " + path);
+        }
+        size_ = static_cast<size_t>(end);
     }
-    return std::vector<uint8_t>(std::istreambuf_iterator<char>(f),
-                                std::istreambuf_iterator<char>());
-}
+
+    size_t size() const { return size_; }
+
+    void read(uint8_t* dst, size_t count) {
+        if (!count) return;
+        if (count > size_ - pos_) throw std::runtime_error("Unexpected EOF in binary input");
+        if (!buffered_.empty()) {
+            std::memcpy(dst, buffered_.data() + pos_, count);
+        } else if (!file_.read(reinterpret_cast<char*>(dst), static_cast<std::streamsize>(count))) {
+            throw std::runtime_error("Failed to read binary input");
+        }
+        pos_ += count;
+    }
+};
 
 void write_text_file(const std::string& path, const std::string& text) {
     std::ofstream f(path, std::ios::binary);
@@ -270,19 +291,8 @@ void write_text_file(const std::string& path, const std::string& text) {
     f << text;
 }
 
-void write_binary_file(const std::string& path, const std::vector<uint8_t>& data) {
-    std::ofstream f(path, std::ios::binary);
-    if (!f) {
-        throw std::runtime_error("Failed to open output file: " + path);
-    }
-    if (!data.empty()) {
-        f.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
-    }
-}
-
-std::vector<uint8_t> read_dram_range(const AXI4SlaveModel& dram,
-                                     uint64_t offset,
-                                     uint64_t size) {
+void write_dram_range(const std::string& path, const AXI4SlaveModel& dram,
+                      uint64_t offset, uint64_t size) {
     const uint64_t max_size = uint64_t(std::numeric_limits<size_t>::max());
     if (offset > max_size || size > max_size || offset > max_size - size) {
         throw std::runtime_error("DRAM dump is too large for this host");
@@ -290,11 +300,19 @@ std::vector<uint8_t> read_dram_range(const AXI4SlaveModel& dram,
     if (offset + size > uint64_t(dram.size())) {
         throw std::runtime_error("DRAM dump range exceeds simulated DRAM size");
     }
-    std::vector<uint8_t> out(static_cast<size_t>(size));
-    for (uint64_t i = 0; i < size; ++i) {
-        out[static_cast<size_t>(i)] = dram.read_byte(static_cast<size_t>(offset + i));
+    // Write directly while the simulated memory is alive. Bound each write
+    // even when the dump spans more than a host stream can write at once.
+    const uint8_t* data = dram.data_at(size_t(offset), size_t(size));
+    std::ofstream out(path, std::ios::binary);
+    if (!out) throw std::runtime_error("Failed to open output file: " + path);
+    while (size && out) {
+        const auto n = std::min<uint64_t>(size, 1024 * 1024);
+        out.write(reinterpret_cast<const char*>(data), std::streamsize(n));
+        data += n;
+        size -= n;
     }
-    return out;
+    out.close();
+    if (!out) throw std::runtime_error("Failed to write DRAM dump: " + path);
 }
 
 std::string json_escape(const std::string& in) {
@@ -443,35 +461,30 @@ std::string snapshot_manifest_to_json(const std::vector<SnapshotCapture>& captur
     return oss.str();
 }
 
-ProgramBinary parse_program_binary(const std::vector<uint8_t>& bytes) {
-    if (bytes.size() < kLegacyHeaderSize) {
+ProgramLayout parse_program_header(BinaryInput& input) {
+    if (input.size() < kLegacyHeaderSize) {
         throw std::runtime_error("Program too short for header");
     }
 
+    std::vector<uint8_t> bytes(kHeaderSize);
+    input.read(bytes.data(), kLegacyHeaderSize);
     const uint32_t magic = read_be32(bytes, 0);
     const uint16_t version = read_be16(bytes, 4);
     if (magic != kMagic) {
         throw std::runtime_error("Bad program magic");
     }
 
-    ProgramBinary program;
-    size_t header_size = 0;
-    uint32_t data_offset = 0;
-    uint32_t data_size = 0;
-
-    if (version == kLegacyVersion) {
-        header_size = kLegacyHeaderSize;
-        program.insn_count = read_be32(bytes, 8);
-        data_offset = read_be32(bytes, 12);
-        data_size = read_be32(bytes, 16);
-    } else if (version == kRuntimeMetadataVersion || version == kVersion) {
-        if (bytes.size() < kHeaderSize) {
+    ProgramLayout program;
+    size_t header_size = kLegacyHeaderSize;
+    const uint32_t data_offset = read_be32(bytes, 12);
+    program.data_size = read_be32(bytes, 16);
+    const uint64_t data_end = uint64_t(data_offset) + program.data_size;
+    if (version == kRuntimeMetadataVersion || version == kVersion) {
+        if (input.size() < kHeaderSize) {
             throw std::runtime_error("Program too short for v2/v3 header");
         }
         header_size = kHeaderSize;
-        program.insn_count = read_be32(bytes, 8);
-        data_offset = read_be32(bytes, 12);
-        data_size = read_be32(bytes, 16);
+        input.read(bytes.data() + kLegacyHeaderSize, kHeaderSize - kLegacyHeaderSize);
         program.data_base = read_be32(bytes, 24);
         program.input_offset = read_be32(bytes, 28);
         program.pos_embed_patch_dram_offset = read_be32(bytes, 32);
@@ -481,99 +494,112 @@ ProgramBinary parse_program_binary(const std::vector<uint8_t>& bytes) {
             const uint32_t metadata_offset = read_be32(bytes, 44);
             const uint32_t metadata_size = read_be32(bytes, 48);
             if ((metadata_offset != 0 || metadata_size != 0) &&
-                (metadata_offset < data_offset + data_size ||
-                 uint64_t(metadata_offset) + uint64_t(metadata_size) > bytes.size())) {
+                (metadata_offset < data_end ||
+                 uint64_t(metadata_offset) + metadata_size > input.size())) {
                 throw std::runtime_error("Invalid metadata range in ProgramBinary");
             }
         }
-    } else {
+    } else if (version != kLegacyVersion) {
         throw std::runtime_error("Unsupported ProgramBinary version");
     }
 
     if (data_offset < header_size) {
         throw std::runtime_error("Program data offset overlaps header");
     }
-    if (uint64_t(data_offset) + uint64_t(data_size) > bytes.size()) {
+    if (data_end > input.size()) {
         throw std::runtime_error("Program data range exceeds file size");
     }
 
-    program.instructions.assign(bytes.begin() + header_size, bytes.begin() + data_offset);
-    program.data.assign(bytes.begin() + data_offset, bytes.begin() + data_offset + data_size);
+    program.instruction_size = data_offset - header_size;
+    if (!program.data_base) {
+        program.data_base = (program.instruction_size + 15u) & ~size_t(15u);
+    }
+    if (program.data_base < program.instruction_size) {
+        throw std::runtime_error("Program data_base is smaller than instruction payload");
+    }
     return program;
 }
 
-int pad16(int value) {
-    return (value + 15) & ~15;
-}
-
-std::vector<uint8_t> prepare_runtime_patches(const std::vector<uint8_t>& raw,
-                                             int rows, int cols) {
-    if (rows <= 0 || cols <= 0) {
-        throw std::runtime_error("patch_rows and patch_cols must be positive");
-    }
-    const size_t expected = size_t(rows) * size_t(cols);
-    if (raw.size() != expected) {
-        std::ostringstream oss;
-        oss << "Patch input size mismatch: expected " << expected
-            << " bytes, got " << raw.size();
-        throw std::runtime_error(oss.str());
-    }
-
-    const int cols_padded = pad16(cols);
-    std::vector<uint8_t> out(size_t(rows) * size_t(cols_padded), 0);
-    for (int r = 0; r < rows; ++r) {
-        std::memcpy(out.data() + size_t(r) * size_t(cols_padded),
-                    raw.data() + size_t(r) * size_t(cols),
-                    size_t(cols));
-    }
-    return out;
-}
-
-void place_runtime_inputs(tbutil::SimHarness& sim,
-                          const ProgramBinary& program,
-                          const std::vector<uint8_t>& patch_bytes,
-                          const std::vector<uint8_t>& cls_bytes,
-                          bool folded_pos_embed) {
-    if (!patch_bytes.empty()) {
-        if (program.input_offset > 0) {
-            sim.dram.write_bytes(program.input_offset, patch_bytes.data(), patch_bytes.size());
-        } else {
-            tbutil::sram_write_bytes(sim.dut.get(), tbutil::BUF_ABUF_ID, 0, patch_bytes);
+size_t required_dram_size(const ProgramLayout& program, size_t patch_size, size_t cls_size) {
+    size_t need = 16 * 1024 * 1024;
+    const auto include_range = [&need](size_t offset, size_t size) {
+        constexpr size_t limit = std::numeric_limits<size_t>::max() - 4096;
+        if (offset > limit || size > limit - offset) {
+            throw std::runtime_error("Program DRAM range is too large for this host");
         }
+        need = std::max(need, offset + size + 4096);
+    };
+    include_range(program.data_base, program.data_size);
+    if (patch_size) {
+        include_range(program.input_offset, patch_size);
+        include_range(program.pos_embed_patch_dram_offset, patch_size);
     }
-
-    if (!cls_bytes.empty() && program.cls_token_dram_offset > 0) {
-        sim.dram.write_bytes(program.cls_token_dram_offset, cls_bytes.data(), cls_bytes.size());
-    }
-
-    if (!folded_pos_embed) {
-        return;
-    }
-
-    if (!patch_bytes.empty() && program.pos_embed_patch_dram_offset > 0) {
-        std::vector<uint8_t> zeros(patch_bytes.size(), 0);
-        sim.dram.write_bytes(program.pos_embed_patch_dram_offset, zeros.data(), zeros.size());
-    }
-
-    if (!cls_bytes.empty() && program.pos_embed_cls_dram_offset > 0) {
-        std::vector<uint8_t> zeros(cls_bytes.size(), 0);
-        sim.dram.write_bytes(program.pos_embed_cls_dram_offset, zeros.data(), zeros.size());
-    }
-}
-
-size_t required_dram_size(const ProgramBinary& program,
-                          const std::vector<uint8_t>& patch_bytes,
-                          const std::vector<uint8_t>& cls_bytes) {
-    size_t need = std::max<size_t>(16 * 1024 * 1024, program.to_dram_image().size() + 4096);
-    if (!patch_bytes.empty()) {
-        need = std::max(need, size_t(program.input_offset) + patch_bytes.size() + 4096);
-        need = std::max(need, size_t(program.pos_embed_patch_dram_offset) + patch_bytes.size() + 4096);
-    }
-    if (!cls_bytes.empty()) {
-        need = std::max(need, size_t(program.cls_token_dram_offset) + cls_bytes.size() + 4096);
-        need = std::max(need, size_t(program.pos_embed_cls_dram_offset) + cls_bytes.size() + 4096);
+    if (cls_size) {
+        include_range(program.cls_token_dram_offset, cls_size);
+        include_range(program.pos_embed_cls_dram_offset, cls_size);
     }
     return need;
+}
+
+tbutil::SimHarness load_program(const CliOptions& opts) {
+    BinaryInput input(opts.program_path);
+    const ProgramLayout program = parse_program_header(input);
+    BinaryInput patches(opts.patches_raw_path);
+    BinaryInput cls(opts.cls_raw_path);
+
+    // parse_args requires positive dimensions when patches are supplied.
+    const size_t rows = patches.size() ? opts.patch_rows : 0;
+    const size_t cols = patches.size() ? opts.patch_cols : 0;
+    const size_t stride = (cols + 15u) & ~size_t(15u);
+    if (rows && stride > std::numeric_limits<size_t>::max() / rows) {
+        throw std::runtime_error("Patch input is too large for this host");
+    }
+    if (patches.size() != rows * cols) {
+        std::ostringstream oss;
+        oss << "Patch input size mismatch: expected " << rows * cols
+            << " bytes, got " << patches.size();
+        throw std::runtime_error(oss.str());
+    }
+    const size_t patch_size = rows * stride;
+
+    // The file stores instructions and data consecutively. The gap at their
+    // DRAM addresses is zero from construction. Metadata is never loaded.
+    tbutil::SimHarness sim(required_dram_size(program, patch_size, cls.size()));
+    auto& dram = sim.dram;
+    input.read(dram.data_at(0, program.instruction_size), program.instruction_size);
+    input.read(dram.data_at(program.data_base, program.data_size), program.data_size);
+
+    if (patch_size) {
+        std::vector<uint8_t> abuf;
+        if (!program.input_offset) {
+            const auto& mem = sim.dut->rootp->taccel_top__DOT__u_sram__DOT__u_abuf__DOT__u_impl__DOT__mem;
+            if (patch_size > mem.size() * 16) {
+                throw std::runtime_error("Patch input exceeds ABUF size");
+            }
+            abuf.resize(patch_size);
+        }
+        uint8_t* dst = program.input_offset ? dram.data_at(program.input_offset, patch_size) : abuf.data();
+        for (size_t r = 0; r < rows; ++r) {
+            patches.read(dst, cols);
+            std::memset(dst + cols, 0, stride - cols);
+            dst += stride;
+        }
+        if (!program.input_offset) {
+            tbutil::sram_write_bytes(sim.dut.get(), tbutil::BUF_ABUF_ID, 0, abuf);
+        }
+    }
+    if (cls.size() && program.cls_token_dram_offset) {
+        cls.read(dram.data_at(program.cls_token_dram_offset, cls.size()), cls.size());
+    }
+    if (opts.folded_pos_embed) {
+        if (patch_size && program.pos_embed_patch_dram_offset) {
+            std::memset(dram.data_at(program.pos_embed_patch_dram_offset, patch_size), 0, patch_size);
+        }
+        if (cls.size() && program.pos_embed_cls_dram_offset) {
+            std::memset(dram.data_at(program.pos_embed_cls_dram_offset, cls.size()), 0, cls.size());
+        }
+    }
+    return sim;
 }
 
 Summary build_summary(Vtaccel_top* dut, int num_classes) {
@@ -776,9 +802,10 @@ std::string summary_to_json(const Summary& summary) {
     return oss.str();
 }
 
-std::string trace_to_json(const std::vector<RetireEvent>& retire_events,
-                          const Summary& summary) {
-    std::ostringstream oss;
+void write_trace(const std::string& path, const std::vector<RetireEvent>& retire_events,
+                 const Summary& summary) {
+    std::ofstream oss(path, std::ios::binary);
+    if (!oss) throw std::runtime_error("Failed to open output file: " + path);
     oss << "{\n";
     oss << "  \"retire_events\": [\n";
     for (size_t i = 0; i < retire_events.size(); ++i) {
@@ -806,7 +833,8 @@ std::string trace_to_json(const std::vector<RetireEvent>& retire_events,
     oss << "  \"forbidden_overlap_violation\": "
         << (summary.forbidden_overlap_violation ? "true" : "false") << "\n";
     oss << "}\n";
-    return oss.str();
+    oss.close();
+    if (!oss) throw std::runtime_error("Failed to write trace: " + path);
 }
 
 void print_usage(const char* argv0) {
@@ -1083,8 +1111,6 @@ int main(int argc, char** argv) {
     Summary summary;
     std::vector<RetireEvent> retire_events;
     std::vector<SnapshotCapture> snapshot_captures;
-    std::vector<uint8_t> snapshot_bytes;
-    std::vector<uint8_t> dram_dump_bytes;
     tbutil::SystolicWindowCollector window_collector(0, 0);
     bool window_trace_enabled = false;
     tbutil::AccumWriteLogCollector accum_write_collector(0, 0);
@@ -1095,25 +1121,10 @@ int main(int argc, char** argv) {
     bool hidden_snapshot_enabled = false;
 
     try {
-        const auto program_bytes = read_file_bytes(opts.program_path);
-        const auto program = parse_program_binary(program_bytes);
+        auto sim = load_program(opts);
         const auto snapshot_requests = opts.snapshot_request_path.empty()
             ? std::vector<SnapshotRequest>{}
             : load_snapshot_requests(opts.snapshot_request_path);
-        const auto dram_image = program.to_dram_image();
-        const auto patch_raw = opts.patches_raw_path.empty()
-            ? std::vector<uint8_t>{}
-            : read_file_bytes(opts.patches_raw_path);
-        const auto cls_raw = opts.cls_raw_path.empty()
-            ? std::vector<uint8_t>{}
-            : read_file_bytes(opts.cls_raw_path);
-        const auto patch_bytes = patch_raw.empty()
-            ? std::vector<uint8_t>{}
-            : prepare_runtime_patches(patch_raw, opts.patch_rows, opts.patch_cols);
-
-        tbutil::SimHarness sim(required_dram_size(program, patch_bytes, cls_raw));
-        sim.dram.write_bytes(0, dram_image.data(), dram_image.size());
-        place_runtime_inputs(sim, program, patch_bytes, cls_raw, opts.folded_pos_embed);
 
         if (opts.inject_next_rresp >= 0 || opts.inject_next_rlast >= 0) {
             sim.dram.inject_next_read(
@@ -1134,6 +1145,7 @@ int main(int argc, char** argv) {
             sim.dram.inject_bresp_at(inj.resp_idx, inj.resp);
         }
 
+        sim.dram.set_read_logging(false);
         sim.start_once(opts.latency);
         sim.dram.set_fast_beats(opts.fast_beats);
         if (opts.beat_interval > 0)
@@ -1187,6 +1199,21 @@ int main(int argc, char** argv) {
             }
         };
 
+        // Keep only the manifest and one tensor in memory at a time.
+        std::ofstream snapshot_data;
+        if (!opts.snapshot_data_out_path.empty()) {
+            snapshot_data.open(opts.snapshot_data_out_path, std::ios::binary);
+            if (!snapshot_data) throw std::runtime_error("Failed to open output file: " + opts.snapshot_data_out_path);
+        }
+        uint64_t snapshot_size = 0;
+        auto append_snapshot = [&](SnapshotCapture& cap, const std::vector<uint8_t>& bytes) {
+            cap.status = "captured";
+            cap.byte_offset = snapshot_size;
+            cap.byte_size = bytes.size();
+            snapshot_data.write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+            if (!snapshot_data) throw std::runtime_error("Failed to write snapshot data: " + opts.snapshot_data_out_path);
+            snapshot_size += bytes.size();
+        };
         auto capture_snapshot_request = [&](const SnapshotRequest& req, uint64_t cycle) {
             SnapshotCapture cap;
             cap.req = req;
@@ -1201,20 +1228,14 @@ int main(int argc, char** argv) {
             } else if (req.dtype == "fp32") {
                 // gen-2 FP16 storage: flat contiguous read (golden
                 // read_fp16_tile), 2 bytes/elem, no scale recovery.
-                cap.status = "captured";
-                cap.byte_offset = snapshot_bytes.size();
-                cap.byte_size = uint64_t(req.logical_rows) * uint64_t(req.logical_cols) * 2u;
                 const auto bytes = tbutil::sfu_read_logical_fp16(
                     sim.dut.get(),
                     req.buf_id,
                     req.offset_units, req.mem_cols,
                     req.logical_rows, req.logical_cols
                 );
-                snapshot_bytes.insert(snapshot_bytes.end(), bytes.begin(), bytes.end());
+                append_snapshot(cap, bytes);
             } else if (req.dtype == "int32") {
-                cap.status = "captured";
-                cap.byte_offset = snapshot_bytes.size();
-                cap.byte_size = uint64_t(req.logical_rows) * uint64_t(req.logical_cols) * 4u;
                 std::vector<uint8_t> bytes;
                 if (req.buf_id == tbutil::BUF_ACCUM_ID) {
                     // ACCUM uses tile-major physical layout; convert to logical row-major.
@@ -1228,24 +1249,21 @@ int main(int argc, char** argv) {
                         sim.dut.get(),
                         req.buf_id,
                         size_t(req.offset_units) * 16u,
-                        size_t(cap.byte_size)
+                        size_t(req.logical_rows) * size_t(req.logical_cols) * 4u
                     );
                 }
-                snapshot_bytes.insert(snapshot_bytes.end(), bytes.begin(), bytes.end());
+                append_snapshot(cap, bytes);
             } else {
                 // golden's else branch: int8 tile * scale. Covers "int8" and
                 // the "fp16" tag (gen-1 tok_embed/pos_embed are INT8-stored,
                 // dequantized by scale on the golden side via read_int8_tile).
-                cap.status = "captured";
-                cap.byte_offset = snapshot_bytes.size();
-                cap.byte_size = uint64_t(req.logical_rows) * uint64_t(req.logical_cols);
                 const auto bytes = tbutil::sfu_read_logical_i8(
                     sim.dut.get(),
                     req.buf_id,
                     req.offset_units, req.mem_cols,
                     req.logical_rows, req.logical_cols
                 );
-                snapshot_bytes.insert(snapshot_bytes.end(), bytes.begin(), bytes.end());
+                append_snapshot(cap, bytes);
             }
             snapshot_captures.push_back(cap);
         };
@@ -1411,19 +1429,20 @@ int main(int argc, char** argv) {
             summary.timeout = true;
             summary.violations.push_back("cycle_budget_exhausted");
         }
+        if (snapshot_data.is_open()) {
+            snapshot_data.close();
+            if (!snapshot_data) throw std::runtime_error("Failed to write snapshot data: " + opts.snapshot_data_out_path);
+        }
         if (!opts.dram_dump_out_path.empty()) {
-            dram_dump_bytes = read_dram_range(
-                sim.dram,
-                opts.dram_dump_offset,
-                opts.dram_dump_size
-            );
+            write_dram_range(opts.dram_dump_out_path, sim.dram,
+                             opts.dram_dump_offset, opts.dram_dump_size);
         }
     } catch (const std::exception& ex) {
         summary.status = "parse_error";
         summary.parse_error = ex.what();
         write_text_file(opts.json_out_path, summary_to_json(summary));
         if (!opts.trace_json_out_path.empty()) {
-            write_text_file(opts.trace_json_out_path, trace_to_json(retire_events, summary));
+            write_trace(opts.trace_json_out_path, retire_events, summary);
         }
         if (!opts.systolic_window_json_out_path.empty()) {
             tbutil::SystolicWindowTrace trace;
@@ -1460,14 +1479,10 @@ int main(int argc, char** argv) {
 
     write_text_file(opts.json_out_path, summary_to_json(summary));
     if (!opts.trace_json_out_path.empty()) {
-        write_text_file(opts.trace_json_out_path, trace_to_json(retire_events, summary));
+        write_trace(opts.trace_json_out_path, retire_events, summary);
     }
     if (!opts.snapshot_manifest_out_path.empty()) {
         write_text_file(opts.snapshot_manifest_out_path, snapshot_manifest_to_json(snapshot_captures));
-        write_binary_file(opts.snapshot_data_out_path, snapshot_bytes);
-    }
-    if (!opts.dram_dump_out_path.empty()) {
-        write_binary_file(opts.dram_dump_out_path, dram_dump_bytes);
     }
     if (!opts.systolic_window_json_out_path.empty()) {
         write_text_file(

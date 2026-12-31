@@ -7,10 +7,60 @@ import importlib.metadata
 import json
 from numbers import Integral
 import platform
+import struct
 import subprocess
 from pathlib import Path
 
 import numpy as np
+
+
+def bundle_data(bundle, kv_image=None) -> bytes:
+    """Build only the data region of a ProgramBundle, with optional prior KV."""
+    # The bundle places shared constants first and KV last. The intervening
+    # alignment, scratch and logits are zero in every fresh program.
+    size = bundle.required_dram_bytes - bundle.data_base
+    if kv_image is None:
+        return bundle.shared_data.ljust(size, b"\0")
+    if len(kv_image) != bundle.kv_cache_size_bytes:
+        raise ValueError("previous KV dump does not match this bundle")
+    gap = bundle.kv_cache_base - bundle.data_base - len(bundle.shared_data)
+    return b"".join((bundle.shared_data, bytes(gap), kv_image))
+
+
+def padded_decode_stream(bundle) -> bytes:
+    """Return the patched stream through data_base, including alignment bytes."""
+    return bundle.stream_bytes("decode").ljust(bundle.data_base - bundle.decode_instrs_offset, b"\0")
+
+
+def program_chunks(program, *, kv_tail=None):
+    """Serialize a program in contiguous chunks, optionally replacing its final KV bytes."""
+    from taccel.assembler.assembler import HEADER_FMT, HEADER_SIZE, MAGIC, VERSION
+
+    if VERSION != 3 or program.trace_manifest or program.compiler_manifest:
+        if kv_tail is not None:
+            raise ValueError("KV replacement needs a manifest-free v3 program")
+        return (program.to_bytes(),)
+    # Match the frozen ProgramBinary.to_bytes header. Metadata and reserved
+    # fields are zero for standalone benchmark binaries.
+    header = struct.pack(
+        HEADER_FMT, MAGIC, VERSION, 0, program.insn_count,
+        HEADER_SIZE + len(program.instructions), len(program.data),
+        program.entry_point, program.data_base, program.input_offset,
+        program.pos_embed_patch_dram_offset, program.pos_embed_cls_dram_offset,
+        program.cls_token_dram_offset, 0, 0, 0, 0, 0,
+    )
+    if kv_tail is None:
+        return header, program.instructions, program.data
+    keep = len(program.data) - len(kv_tail)
+    if keep < 0:
+        raise ValueError("KV tail exceeds the program data region")
+    return header, program.instructions, memoryview(program.data)[:keep], kv_tail
+
+
+def write_program(stream, program):
+    """Write the same bytes as ProgramBinary.to_bytes without a full image copy."""
+    for chunk in program_chunks(program):
+        stream.write(chunk)
 
 
 def compiler_options_from_names(names: str):
