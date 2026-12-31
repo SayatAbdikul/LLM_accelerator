@@ -1,0 +1,17 @@
+2026-12-30T21:32:34+05:00
+Linux 7.0.0-44-generic x86_64
+Ubuntu 24.04.5 LTS
+CPU(s):                                  24
+Model name:                              12th Gen Intel(R) Core(TM) i9-12900K
+Thread(s) per core:                      2
+Core(s) per socket:                      16
+Socket(s):                               1
+CPU(s) scaling MHz:                      77%
+CPU max MHz:                             5200.0000
+               total        used        free      shared  buff/cache   available
+Mem:     134810402816 80291704832 17313280000 50891780096 89304817664 54518697984
+Swap:     8589930496  8589930496           0
+Filesystem        1B-blocks         Used   Available Use% Mounted on
+/dev/nvme0n1p5 307384156160 254399766528 37295333376  88% /
+/dev/nvme0n1p5 307384156160 254399766528 37295333376  88% /
+ 21:32:34 up 13 days, 12 min,  3 users,  load average: 11.56, 11.51, 11.10

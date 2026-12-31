@@ -1,0 +1,56 @@
+Section 5 tool and input assessment on this PC (2026-12-30T21:55:49+05:00); nothing was installed or pulled.
+
+## Tools named by experiments/cost/README.md (Verilator, sv2v, Yosys with ABC, Icarus, OpenSTA)
+verilator  <OSS_CAD_SUITE>/bin/verilator
+sv2v       MISSING on PATH
+yosys      <OSS_CAD_SUITE>/bin/yosys
+yosys-abc  <OSS_CAD_SUITE>/bin/yosys-abc
+abc        MISSING on PATH
+iverilog   <OSS_CAD_SUITE>/bin/iverilog
+sta        MISSING on PATH
+openroad   MISSING on PATH
+klayout    /usr/bin/klayout
+magic      MISSING on PATH
+netgen     MISSING on PATH
+docker     /usr/bin/docker
+
+## Second tool install (not on PATH)
+iverilog verilator yosys 
+
+## Inputs the flow reads
+ABSENT   rtl/asic/cache
+ABSENT   rtl/asic/cache/sky130hd
+ABSENT   rtl/asic/cache/sky130_sram
+present  rtl/asic/macro_views.json
+(same paths in the main checkout:)
+ABSENT   <REPO>/rtl/asic/cache
+ABSENT   <REPO>/rtl/asic/cache/sky130hd
+ABSENT   <REPO>/rtl/asic/cache/sky130_sram
+
+## Local container images (no pull attempted)
+ghcr.io/sayatabdikul/orfs:c81c12f1  4.62GB
+openroad/orfs:<none>  4.62GB
+
+## Result: blocked on this PC as the flow is written
+- rtl/asic/tools/block_flow.py and hierarchical_shell.py call `sv2v` on the host; it is not installed.
+- The SKY130HD cell library cache (rtl/asic/cache/sky130hd: tt_025C_1v80 Liberty, merged LEF) is absent.
+- The pinned SRAM macro views (rtl/asic/cache/sky130_sram, four files pinned in rtl/asic/macro_views.json) are absent.
+- OpenSTA is not on the host; it exists only inside the local container image listed above (experiments/cost/logic.py
+  accepts --docker-image for that step, but it needs the mapped netlists from the two blocked steps first).
+Minimum to unblock: an sv2v binary, the SKY130HD Liberty + merged LEF, and the four pinned macro view files.
+No block timing, area, SRAM, setup/hold or power result was produced here.
+
+## Inside the local image ghcr.io/sayatabdikul/orfs:c81c12f1 (run with --network none)
+sv2v: MISSING
+sta: MISSING
+yosys: /usr/local/bin/yosys
+openroad: MISSING
+sky130_dummy_io.lib
+sky130_fd_sc_hd__tt_025C_1v80.lib
+sky130_fd_sc_hd.tlef
+sky130_fd_sc_hd_merged.lef
+sky130io_fill.lef
+openroad sta 
+sv2v files found: 0
+sv2v is in neither place, so the two mapping steps cannot start. The image does hold the SKY130HD Liberty and merged LEF
+(platforms/sky130hd), but not the pinned SRAM macro views.

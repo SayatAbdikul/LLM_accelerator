@@ -1,0 +1,77 @@
+verilator: <OSS_CAD_SUITE>/bin/verilator
+Verilator 5.037 devel rev v5.036-106-ge84fe3651
+make: GNU Make 4.3
+g++: g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+patch: GNU patch 2.7.6
+git: git version 2.43.0
+bash: 5.2.21(1)-release
+python: <VENV>/bin/python
+python 3.12.3 (main, Dec 15 2026, 18:28:39) [GCC 13.3.0] x86_64
+numpy 2.5.4
+torch 2.15.0+cu132
+safetensors 0.8.0
+tokenizers 0.23.3
+pytest 9.2.0
+scipy 1.18.1
+transformers 5.22.1
+Build Dependencies:
+  blas:
+    detection method: pkgconfig
+    found: true
+    include directory: /opt/_internal/cpython-3.12.13/lib/python3.12/site-packages/scipy_openblas64/include
+    lib directory: /opt/_internal/cpython-3.12.13/lib/python3.12/site-packages/scipy_openblas64/lib
+    name: scipy-openblas
+    openblas configuration: OpenBLAS 0.3.34.106.0  USE64BITINT DYNAMIC_ARCH NO_AFFINITY
+      SkylakeX MAX_THREADS=64
+    pc file directory: /project/.openblas
+    version: 0.3.34.106.0
+  lapack:
+    detection method: pkgconfig
+    found: true
+    include directory: /opt/_internal/cpython-3.12.13/lib/python3.12/site-packages/scipy_openblas64/include
+    lib directory: /opt/_internal/cpython-3.12.13/lib/python3.12/site-packages/scipy_openblas64/lib
+    name: scipy-openblas
+    openblas configuration: OpenBLAS 0.3.34.106.0  USE64BITINT DYNAMIC_ARCH NO_AFFINITY
+      SkylakeX MAX_THREADS=64
+    pc file directory: /project/.openblas
+    version: 0.3.34.106.0
+Compilers:
+  c:
+    commands: cc
+    linker: ld.bfd
+    name: gcc
+    version: 14.2.1
+  c++:
+    commands: c++
+    linker: ld.bfd
+    name: gcc
+    version: 14.2.1
+  cython:
+    commands: cython
+    linker: cython
+    name: cython
+    version: 3.3.0
+Machine Information:
+  build:
+    cpu: x86_64
+    endian: little
+    family: x86_64
+    system: linux
+  host:
+    cpu: x86_64
+    endian: little
+    family: x86_64
+    system: linux
+Python Information:
+  path: /tmp/build-env-ptu49_tp/bin/python
+  version: '3.12'
+SIMD Extensions:
+  baseline:
+  - X86_V2
+  found:
+  - X86_V3
+  not found:
+  - X86_V4
+  - AVX512_ICL
+  - AVX512_SPR
+

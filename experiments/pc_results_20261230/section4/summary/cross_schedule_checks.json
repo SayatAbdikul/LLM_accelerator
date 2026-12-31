@@ -1,0 +1,380 @@
+[
+ {
+  "batch": 1,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 2,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 0,
+  "schedules": [
+   "b1_array",
+   "b1_vector"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 1,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 2,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 1,
+  "schedules": [
+   "b1_array",
+   "b1_vector"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 1,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 2,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 2,
+  "schedules": [
+   "b1_array",
+   "b1_vector"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 1,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 2,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 62,
+  "schedules": [
+   "b1_array",
+   "b1_vector"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 1,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 2,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 63,
+  "schedules": [
+   "b1_array",
+   "b1_vector"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 1,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 0,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 254,
+  "schedules": [
+   "b1_array",
+   "b1_vector"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 1,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 2,
+  "input_cache_identical": true,
+  "input_on_software_history": false,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 255,
+  "schedules": [
+   "b1_array",
+   "b1_vector"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 1,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 2,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 510,
+  "schedules": [
+   "b1_array",
+   "b1_vector"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 1,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 2,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 511,
+  "schedules": [
+   "b1_array",
+   "b1_vector"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 16,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 0,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 0,
+  "schedules": [
+   "b16_array",
+   "b16_packed_full",
+   "b16_packed_live",
+   "b16_packed_trim",
+   "b16_separate_full",
+   "b16_separate_live",
+   "b16_separate_skip_zero_full",
+   "b16_separate_skip_zero_live",
+   "b16_stock_full",
+   "b16_vector"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 16,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 10,
+  "input_cache_identical": true,
+  "input_on_software_history": false,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 1,
+  "schedules": [
+   "b16_array",
+   "b16_packed_full",
+   "b16_packed_live",
+   "b16_packed_trim",
+   "b16_separate_full",
+   "b16_separate_live",
+   "b16_separate_skip_zero_full",
+   "b16_separate_skip_zero_live",
+   "b16_stock_full",
+   "b16_vector"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 16,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 10,
+  "input_cache_identical": true,
+  "input_on_software_history": false,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 2,
+  "schedules": [
+   "b16_array",
+   "b16_packed_full",
+   "b16_packed_live",
+   "b16_packed_trim",
+   "b16_separate_full",
+   "b16_separate_live",
+   "b16_separate_skip_zero_full",
+   "b16_separate_skip_zero_live",
+   "b16_stock_full",
+   "b16_vector"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 16,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 10,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 62,
+  "schedules": [
+   "b16_array",
+   "b16_packed_full",
+   "b16_packed_live",
+   "b16_packed_trim",
+   "b16_separate_full",
+   "b16_separate_live",
+   "b16_separate_skip_zero_full",
+   "b16_separate_skip_zero_live",
+   "b16_stock_full",
+   "b16_vector"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 16,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 0,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 63,
+  "schedules": [
+   "b16_array",
+   "b16_packed_full",
+   "b16_packed_live",
+   "b16_packed_trim",
+   "b16_separate_full",
+   "b16_separate_live",
+   "b16_separate_skip_zero_full",
+   "b16_separate_skip_zero_live",
+   "b16_stock_full",
+   "b16_vector"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 16,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 10,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 254,
+  "schedules": [
+   "b16_array",
+   "b16_packed_full",
+   "b16_packed_live",
+   "b16_packed_trim",
+   "b16_separate_full",
+   "b16_separate_live",
+   "b16_separate_skip_zero_full",
+   "b16_separate_skip_zero_live",
+   "b16_stock_full",
+   "b16_vector"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 16,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 0,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 255,
+  "schedules": [
+   "b16_array",
+   "b16_packed_full",
+   "b16_packed_live",
+   "b16_packed_trim",
+   "b16_separate_full",
+   "b16_separate_live",
+   "b16_separate_skip_zero_full",
+   "b16_separate_skip_zero_live",
+   "b16_stock_full",
+   "b16_vector"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 16,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 10,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 510,
+  "schedules": [
+   "b16_array",
+   "b16_packed_full",
+   "b16_packed_live",
+   "b16_packed_trim",
+   "b16_separate_full",
+   "b16_separate_live",
+   "b16_separate_skip_zero_full",
+   "b16_separate_skip_zero_live",
+   "b16_stock_full",
+   "b16_vector"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 16,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 10,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 511,
+  "schedules": [
+   "b16_array",
+   "b16_packed_full",
+   "b16_packed_live",
+   "b16_packed_trim",
+   "b16_separate_full",
+   "b16_separate_live",
+   "b16_separate_skip_zero_full",
+   "b16_separate_skip_zero_live",
+   "b16_stock_full",
+   "b16_vector"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ }
+]

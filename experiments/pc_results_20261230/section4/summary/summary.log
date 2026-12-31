@@ -1,0 +1,3 @@
+108 step records; 18 positions compared; 0 with differing logits or cache
+hardware against the plain software run: 0 steps byte-identical, 76 with scratch differences only, 32 with logits or cache differences; all of these inside the documented GELU band (companion run reproduced the hardware image)
+software history: {"b1": {"complete": true, "complete_through": 511, "negative_control_changed_logits": true}, "b16": {"complete": true, "complete_through": 511, "negative_control_changed_logits": true}}

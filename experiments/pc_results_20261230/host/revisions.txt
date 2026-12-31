@@ -1,0 +1,5 @@
+stock   66c599e4c689d90e04de6a370e88ff7a36bf7c58
+current 71e8bf0732335ce825c149748fe2af4c5ba78b12
+<REPO>                        71e8bf0 [main]
+<SCRATCH>/current  71e8bf0 (detached HEAD)
+<SCRATCH>/stock    66c599e (detached HEAD)

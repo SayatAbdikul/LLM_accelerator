@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stand-in for `patch` used only for experiments/attention/run.py prepare (see apply_exact.py).
+exec "${PYTHON:-python3}" -B "$(dirname "$0")/apply_exact.py" "$@"
