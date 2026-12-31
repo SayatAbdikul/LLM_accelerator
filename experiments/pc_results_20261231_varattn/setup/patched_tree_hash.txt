@@ -1,0 +1,5 @@
+git tree of the patched worktree (temporary index: read-tree HEAD, add -A, write-tree): e7b2df36c72778c73d1e75d78ae780673122bf61
+git tree of upstream commit ba01f9538280360bfe42e2590360f2017d0db543: e7b2df36c72778c73d1e75d78ae780673122bf61
+To check a supplied patch on another machine: apply it to a clean checkout of c4eb083b782fca8ddf11956154328b18c407e8ca, then run
+  git add -A && git write-tree        (expect e7b2df36c72778c73d1e75d78ae780673122bf61)
+or run  sha256sum -c patched_files.sha256  from the root of that tree.

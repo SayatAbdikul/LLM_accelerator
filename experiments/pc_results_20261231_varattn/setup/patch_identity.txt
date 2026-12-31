@@ -1,0 +1,4 @@
+patch file used: diff c4eb083b782fca8ddf11956154328b18c407e8ca..ba01f9538280360bfe42e2590360f2017d0db543 (git diff --full-index --binary)
+bytes: 38637
+sha256: fa26cc65db412f066fbf78847534e63a6b367ca78ebcdb6b89bc871c591b4b91
+pinned sha256 of the supplied variable-attention.patch: 2ac7a9670ee6237d854a29dbf6f9edffed7ecdfd3fadd2d1ddca91b91d43f6c3

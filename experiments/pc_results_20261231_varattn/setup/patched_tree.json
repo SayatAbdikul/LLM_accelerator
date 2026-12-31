@@ -1,0 +1,51 @@
+{
+ "every_changed_file_equals_upstream_blob": true,
+ "files_changed_by_upstream_commit": [
+  "experiments/evaluation/README.md",
+  "experiments/evaluation/gpt.py",
+  "experiments/evaluation/live_keys.py",
+  "software/taccel/compiler/codegen.py",
+  "software/taccel/compiler/decoder_bundle.py",
+  "software/taccel/compiler/emit/kv.py",
+  "software/taccel/compiler/options.py",
+  "software/taccel/compiler/variable_attention.py",
+  "software/taccel/compiler/w8a16_emit/attention.py",
+  "software/taccel/compiler/w8a16_emit/packed_attn.py",
+  "software/taccel/runtime/host_runner.py",
+  "software/tests/test_optimization_matrix.py",
+  "software/tests/test_variable_attention.py",
+  "software/tests/test_vector_integration.py",
+  "software/tools/optimization_matrix.py"
+ ],
+ "files_changed_in_patched_tree": [
+  "experiments/evaluation/README.md",
+  "experiments/evaluation/gpt.py",
+  "experiments/evaluation/live_keys.py",
+  "software/taccel/compiler/codegen.py",
+  "software/taccel/compiler/decoder_bundle.py",
+  "software/taccel/compiler/emit/kv.py",
+  "software/taccel/compiler/options.py",
+  "software/taccel/compiler/variable_attention.py",
+  "software/taccel/compiler/w8a16_emit/attention.py",
+  "software/taccel/compiler/w8a16_emit/packed_attn.py",
+  "software/taccel/runtime/host_runner.py",
+  "software/tests/test_optimization_matrix.py",
+  "software/tests/test_variable_attention.py",
+  "software/tests/test_vector_integration.py",
+  "software/tools/optimization_matrix.py"
+ ],
+ "rtl_tree": "5e574a82dbda6b61b2bf411e12b2307c66b9f0d7",
+ "rtl_tree_upstream": "5e574a82dbda6b61b2bf411e12b2307c66b9f0d7",
+ "same_file_list": true,
+ "unchanged_areas": {
+  "experiments/pc_results_20261230": true,
+  "experiments/simulator_124m": true,
+  "rtl": true,
+  "software/taccel/assembler": true,
+  "software/taccel/golden_model": true,
+  "software/taccel/isa": true,
+  "software/tests/fixtures": true,
+  "software/tools/check_reference_manifest.py": true
+ },
+ "upstream_tree": "e7b2df36c72778c73d1e75d78ae780673122bf61"
+}

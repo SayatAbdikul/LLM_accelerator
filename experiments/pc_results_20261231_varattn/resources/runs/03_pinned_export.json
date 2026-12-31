@@ -1,0 +1,54 @@
+{
+ "argv": [
+  "<python>",
+  "-B",
+  "<pinned-tree>/experiments/simulator_124m/sim124m.py",
+  "replay",
+  "--src",
+  "<pinned-tree>",
+  "--work",
+  "<scratch>/pinwork",
+  "--runner",
+  "<scratch>/build/run_program_synth/Vtaccel_top",
+  "--software-only"
+ ],
+ "cpu": 6,
+ "cpu_choice": {
+  "busy_percent": [
+   1.0,
+   0.0
+  ],
+  "kind": "P-core, both threads idle",
+  "waited_s": 1
+ },
+ "cwd": "<results>",
+ "disk_after": 1380362306,
+ "disk_before": 810084418,
+ "disk_peak_sampled": 1380362306,
+ "exit_code": 0,
+ "finished": "2026-12-31T23:22:12+0500",
+ "hard_cap": 8000000000,
+ "harness_sha256": null,
+ "killed": null,
+ "loadavg_end": [
+  4.41748046875,
+  4.20849609375,
+  3.953125
+ ],
+ "loadavg_start": [
+  4.00927734375,
+  3.64697265625,
+  3.6728515625
+ ],
+ "name": "03_pinned_export",
+ "over_plan_cap": false,
+ "peak_rss_by_name": {
+  "python": 3940569088
+ },
+ "peak_session_rss_bytes": 3940569088,
+ "plan_cap": 8000000000,
+ "started": "2026-12-31T23:15:11+0500",
+ "swap_used_after": 8589930496,
+ "swap_used_before": 8589930496,
+ "wall_seconds": 420.747
+}

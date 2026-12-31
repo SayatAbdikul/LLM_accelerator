@@ -1,0 +1,49 @@
+{
+ "argv": [
+  "bash",
+  "scripts/01_weights.sh"
+ ],
+ "cpu": 2,
+ "cpu_choice": {
+  "busy_percent": [
+   0.0,
+   0.0
+  ],
+  "kind": "P-core, both threads idle",
+  "waited_s": 1
+ },
+ "cwd": "<results>",
+ "disk_after": 620730434,
+ "disk_before": 122718274,
+ "disk_peak_sampled": 1666840642,
+ "exit_code": 0,
+ "finished": "2026-12-31T23:13:46+0500",
+ "hard_cap": 8000000000,
+ "harness_sha256": null,
+ "killed": null,
+ "loadavg_end": [
+  3.56591796875,
+  3.46923828125,
+  3.62109375
+ ],
+ "loadavg_start": [
+  3.46435546875,
+  3.44677734375,
+  3.6181640625
+ ],
+ "name": "01_weights",
+ "over_plan_cap": false,
+ "peak_rss_by_name": {
+  "bash": 5734400,
+  "curl": 22188032,
+  "cut": 1970176,
+  "python": 1381752832,
+  "sha256sum": 3661824
+ },
+ "peak_session_rss_bytes": 1385492480,
+ "plan_cap": 8000000000,
+ "started": "2026-12-31T23:13:18+0500",
+ "swap_used_after": 8589930496,
+ "swap_used_before": 8589930496,
+ "wall_seconds": 27.979
+}

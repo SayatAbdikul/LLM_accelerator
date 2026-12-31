@@ -1,0 +1,420 @@
+{
+ "passed": true,
+ "problems": [],
+ "replay": {
+  "by_build": {
+   "Clang": "MISSING: the replay was not run on a Clang build",
+   "optimized (400229d), GCC": {
+    "job_seconds": 805.479,
+    "peak_memory_bytes_by_program": {
+     "Vtaccel_top": 381227008,
+     "python": 509710336
+    },
+    "peak_memory_bytes_together": 890814464,
+    "replay_seconds": 802.4708929620683,
+    "runner_sha256": "cead58fed039fff1249180c136002ea7d5094b51418b051f1ac4e53cc905d0db"
+   },
+   "original (525cc46), GCC": {
+    "job_seconds": 826.659,
+    "peak_memory_bytes_by_program": {
+     "Vtaccel_top": 1876791296,
+     "python": 1677185024
+    },
+    "peak_memory_bytes_together": 2827120640,
+    "runner_sha256": "b67157fc859f581dd2abcca53173cc045d7e386f68b62a627ce58ab1c7529cfc"
+   },
+   "profile-guided": "MISSING: the replay was not run on a profile-guided build"
+  },
+  "compared_with_archived_report": {
+   "counter_differences": 0,
+   "every_program_dump_and_cache_equal": true,
+   "report_sha256": "9e014952e30cb822410ca4ba70a150ace01a9baf93abda914b10e16124478528",
+   "runner_sha256": "82541a9cbc53e93059b7711c35d01aeef01b0561584b42eb13fbcff0a57711a8"
+  },
+  "compared_with_original_simulator": {
+   "counter_differences": 0,
+   "every_program_dump_and_cache_equal": true,
+   "report_sha256": "6fba12482f6f2625a4c64964cfcb3454ca1f7596691f05c8059e13eec40358c2",
+   "runner_sha256": "b67157fc859f581dd2abcca53173cc045d7e386f68b62a627ce58ab1c7529cfc"
+  },
+  "cycles": [
+   32378793,
+   34166338,
+   34166625
+  ],
+  "cycles_equal_control": true,
+  "exact_logits_and_complete_cache_every_step": true,
+  "hardware_to_hardware_cache_links": 2,
+  "historical_control_cycles": [
+   32378793,
+   34166338,
+   34166625
+  ],
+  "quality": {
+   "fp32_ppl_increase": 0.04053624716787829,
+   "report_sha256": "9b35055190a1fb93cf276a209b09ed72674813c28effd352bc1dbaeacb249291",
+   "scales_sha256": "6cbefff561b16db9c1628f72c27adda3e72d2ae2f2b5373dbbf02454d67b8f4a",
+   "target_count": 256,
+   "token_count": 257
+  },
+  "replay_exit_status": 0,
+  "software_only_export": {
+   "job_peak_memory_bytes": 3983515648,
+   "note": "software only: not a hardware pass",
+   "seconds": 507.2
+  },
+  "step_hashes": [
+   {
+    "cycles": 32378793,
+    "dump": "d8bdf2f962b399d254ffa154970868be1ece0c875cd413bae8d2a35749174bb4",
+    "input": "empty cache",
+    "input_kv": "0f6412c73e8eb08468224093bb7c01793f5ce5b8011be10f62a534d7b2fb1aa7",
+    "logits": "15f993be75342f744882066e3fc5564033581f6bf02e3a0e3cc90f772beeb04b",
+    "output_kv": "9e703c0224dff2b2731a52ba60b3eb5573bc0ae6ae12fe6900471bb69270dade",
+    "program": "f080aa28e753e5f276dad6f808517a15eab648c03ee49b573170171c0cdba15a",
+    "step": 0
+   },
+   {
+    "cycles": 34166338,
+    "dump": "5fbcdd806e84a312ea26c1d8214f178dbcb3d9f73d9334d4b23477f429e8f854",
+    "input": "hardware cache of step 0",
+    "input_kv": "9e703c0224dff2b2731a52ba60b3eb5573bc0ae6ae12fe6900471bb69270dade",
+    "logits": "9b5a940faebcdd1b599bb7fa7f518520be41b0775504a0db051b5507fd2a94bf",
+    "output_kv": "210682fbec6a5489e2292bbfdd5e56e46e2559fcff3e8419ccef68f225206f49",
+    "program": "035c8cb0a74c36da7dc5447bd60239dfc5b765def63104ce0b4eb3358ffd99c8",
+    "step": 1
+   },
+   {
+    "cycles": 34166625,
+    "dump": "1119a7a88b7d09e35d3e39d052a9ff8360258d6208773675e4eb011bdbdd065f",
+    "input": "hardware cache of step 1",
+    "input_kv": "210682fbec6a5489e2292bbfdd5e56e46e2559fcff3e8419ccef68f225206f49",
+    "logits": "2cc6766b43abf773e57261e19935a8c2d5ecc8bb24792ef6b50f1c822ff531a2",
+    "output_kv": "9e059c24e20235ac7d5f9a5d1a92bc8cb704bfbbe1001ce6e4b40baafe6fe3fb",
+    "program": "449035a30d28ab8c7a17d024d14ca1ac11341e38342510610bb3e15146edecd6",
+    "step": 2
+   }
+  ],
+  "steps": 3
+ },
+ "reports": {
+  "test1_replay_software.json": {
+   "command": "replay",
+   "establishes_hardware_pass": false,
+   "kind": "software only",
+   "name_in_work_directory": "replay_software.json",
+   "passed": true,
+   "runner_sha256": "cead58fed039fff1249180c136002ea7d5094b51418b051f1ac4e53cc905d0db",
+   "seconds": 507.2,
+   "source": {
+    "head": "400229d47ad66e9bd8ab3bacc0e9825cee5d089a",
+    "rtl_and_software_equal": "400229d47ad66e9bd8ab3bacc0e9825cee5d089a"
+   },
+   "started": "2026-12-31T17:30:48+0500"
+  },
+  "test1_replay_vs_archive.json": {
+   "command": "replay",
+   "establishes_hardware_pass": true,
+   "kind": "hardware",
+   "name_in_work_directory": "replay.json (run with the optimized GCC runner, compared with the archived report)",
+   "passed": true,
+   "runner_sha256": "cead58fed039fff1249180c136002ea7d5094b51418b051f1ac4e53cc905d0db",
+   "seconds": 805.2,
+   "source": {
+    "head": "400229d47ad66e9bd8ab3bacc0e9825cee5d089a",
+    "rtl_and_software_equal": "400229d47ad66e9bd8ab3bacc0e9825cee5d089a"
+   },
+   "started": "2026-12-31T17:39:17+0500"
+  },
+  "test1_replay_vs_parent.json": {
+   "command": "replay",
+   "establishes_hardware_pass": false,
+   "kind": "comparison of two hardware replays",
+   "name_in_work_directory": "replay.json rerun in reuse mode against the original simulator's report",
+   "passed": true,
+   "runner_sha256": "cead58fed039fff1249180c136002ea7d5094b51418b051f1ac4e53cc905d0db",
+   "seconds": 2.9,
+   "source": {
+    "head": "400229d47ad66e9bd8ab3bacc0e9825cee5d089a",
+    "rtl_and_software_equal": "400229d47ad66e9bd8ab3bacc0e9825cee5d089a"
+   },
+   "started": "2026-12-31T18:06:57+0500"
+  },
+  "test2_time.json": {
+   "command": "time",
+   "establishes_hardware_pass": true,
+   "kind": "hardware, timing",
+   "name_in_work_directory": "time.json (default output name `time`)",
+   "passed": true,
+   "runner_sha256": null,
+   "seconds": 6119.4,
+   "source": null,
+   "started": "2026-12-31T19:02:28+0500"
+  },
+  "test2_time_more.json": {
+   "command": "time",
+   "establishes_hardware_pass": true,
+   "kind": "hardware, timing",
+   "name_in_work_directory": "time_more.json (custom output name `time_more`)",
+   "passed": true,
+   "runner_sha256": null,
+   "seconds": 3783.8,
+   "source": null,
+   "started": "2026-12-31T20:44:43+0500"
+  },
+  "test2_vector.json": {
+   "command": "vector",
+   "establishes_hardware_pass": true,
+   "kind": "hardware",
+   "name_in_work_directory": "vector.json",
+   "passed": true,
+   "runner_sha256": "cead58fed039fff1249180c136002ea7d5094b51418b051f1ac4e53cc905d0db",
+   "seconds": 793.4,
+   "source": {
+    "head": "400229d47ad66e9bd8ab3bacc0e9825cee5d089a",
+    "rtl_and_software_equal": "400229d47ad66e9bd8ab3bacc0e9825cee5d089a"
+   },
+   "started": "2026-12-31T18:47:22+0500"
+  },
+  "test2_vector_final.json": {
+   "command": "vector",
+   "establishes_hardware_pass": false,
+   "kind": "re-check of the stored hardware records",
+   "name_in_work_directory": "vector.json rerun in reuse mode with the final harness",
+   "passed": true,
+   "runner_sha256": "cead58fed039fff1249180c136002ea7d5094b51418b051f1ac4e53cc905d0db",
+   "seconds": 1.4,
+   "source": {
+    "head": "400229d47ad66e9bd8ab3bacc0e9825cee5d089a",
+    "rtl_and_software_equal": "400229d47ad66e9bd8ab3bacc0e9825cee5d089a"
+   },
+   "started": "2026-12-31T21:49:18+0500"
+  },
+  "test2_vector_software.json": {
+   "command": "vector",
+   "establishes_hardware_pass": false,
+   "kind": "software only",
+   "name_in_work_directory": "vector_software.json",
+   "passed": true,
+   "runner_sha256": "cead58fed039fff1249180c136002ea7d5094b51418b051f1ac4e53cc905d0db",
+   "seconds": 1901.7,
+   "source": {
+    "head": "400229d47ad66e9bd8ab3bacc0e9825cee5d089a",
+    "rtl_and_software_equal": "400229d47ad66e9bd8ab3bacc0e9825cee5d089a"
+   },
+   "started": "2026-12-31T18:15:39+0500"
+  }
+ },
+ "runner_rebuilt_today": {
+  "identical_to_previous_optimized_gcc_runner": true,
+  "sha256": "cead58fed039fff1249180c136002ea7d5094b51418b051f1ac4e53cc905d0db"
+ },
+ "timing_position_511": {
+  "by_build": {
+   "new-clang": {
+    "compiler": "clang++ 18.1.3",
+    "cycles": [
+     43172550
+    ],
+    "every_sample_equal_to_reference": true,
+    "fastest_wall_seconds": 302.32,
+    "kind": "optimized, Clang",
+    "median_user_seconds": 309.523,
+    "median_wall_seconds": 310.032,
+    "peak_memory_bytes": 675672064,
+    "runner_sha256": "57702157368baf93e5baf18cce75cb8c51acd567f25a5c42557d845fbe4270aa",
+    "samples": 5,
+    "samples_in_time_json": 3,
+    "samples_in_time_more_json": 2,
+    "simulator_source": "400229d",
+    "slowest_wall_seconds": 343.66,
+    "wall_seconds": [
+     308.104,
+     310.032,
+     343.66,
+     312.286,
+     302.32
+    ]
+   },
+   "new-clang-O2": {
+    "compiler": "clang++ 18.1.3, OPT_FAST=-O2",
+    "cycles": [
+     43172550
+    ],
+    "every_sample_equal_to_reference": true,
+    "fastest_wall_seconds": 302.293,
+    "kind": "optimized, Clang, the PGO build's flags without a profile (control)",
+    "median_user_seconds": 307.247,
+    "median_wall_seconds": 307.736,
+    "peak_memory_bytes": 675692544,
+    "runner_sha256": "c68e8f1b3181681d73ff483cf2ab9dbe5fe84f87263d9cdaf05130e548949310",
+    "samples": 5,
+    "samples_in_time_json": 3,
+    "samples_in_time_more_json": 2,
+    "simulator_source": "400229d",
+    "slowest_wall_seconds": 334.648,
+    "wall_seconds": [
+     307.736,
+     324.564,
+     334.648,
+     307.281,
+     302.293
+    ]
+   },
+   "new-clang-pgo": {
+    "compiler": "clang++ 18.1.3, run_program_synth_pgo",
+    "cycles": [
+     43172550
+    ],
+    "every_sample_equal_to_reference": true,
+    "fastest_wall_seconds": 266.781,
+    "kind": "optimized, Clang, profile-guided (trained on the README's small program)",
+    "median_user_seconds": 270.216,
+    "median_wall_seconds": 270.714,
+    "peak_memory_bytes": 675844096,
+    "runner_sha256": "40b25fd591f1de6d974677c8b40ab5bf505c1c37491bfd7d997246cd66b19fd2",
+    "samples": 5,
+    "samples_in_time_json": 3,
+    "samples_in_time_more_json": 2,
+    "simulator_source": "400229d",
+    "slowest_wall_seconds": 308.355,
+    "wall_seconds": [
+     308.355,
+     270.714,
+     288.801,
+     266.781,
+     266.942
+    ]
+   },
+   "new-clang-pgo-vector": {
+    "compiler": "clang++ 18.1.3, run_program_synth_pgo",
+    "cycles": [
+     43172550
+    ],
+    "every_sample_equal_to_reference": true,
+    "fastest_wall_seconds": 268.515,
+    "kind": "optimized, Clang, profile-guided (trained on a small vector program)",
+    "median_user_seconds": 271.854,
+    "median_wall_seconds": 272.302,
+    "peak_memory_bytes": 675749888,
+    "runner_sha256": "e157c3f8a31486c478aebf61f6ca61d3b785b2a02579e1e47d40a23fb6475fd2",
+    "samples": 5,
+    "samples_in_time_json": 3,
+    "samples_in_time_more_json": 2,
+    "simulator_source": "400229d",
+    "slowest_wall_seconds": 317.215,
+    "wall_seconds": [
+     272.302,
+     272.825,
+     317.215,
+     268.814,
+     268.515
+    ]
+   },
+   "new-gcc": {
+    "compiler": "g++ 13.3.0",
+    "cycles": [
+     43172550
+    ],
+    "every_sample_equal_to_reference": true,
+    "fastest_wall_seconds": 356.056,
+    "kind": "optimized",
+    "median_user_seconds": 364.353,
+    "median_wall_seconds": 364.954,
+    "peak_memory_bytes": 676171776,
+    "runner_sha256": "cead58fed039fff1249180c136002ea7d5094b51418b051f1ac4e53cc905d0db",
+    "samples": 5,
+    "samples_in_time_json": 3,
+    "samples_in_time_more_json": 2,
+    "simulator_source": "400229d (optimized simulator)",
+    "slowest_wall_seconds": 425.829,
+    "wall_seconds": [
+     370.538,
+     364.954,
+     425.829,
+     362.726,
+     356.056
+    ]
+   },
+   "parent-gcc": {
+    "compiler": "g++ 13.3.0",
+    "cycles": [
+     43172550
+    ],
+    "every_sample_equal_to_reference": true,
+    "fastest_wall_seconds": 361.847,
+    "kind": "original",
+    "median_user_seconds": 379.219,
+    "median_wall_seconds": 381.071,
+    "peak_memory_bytes": 3355443200,
+    "runner_sha256": "b67157fc859f581dd2abcca53173cc045d7e386f68b62a627ce58ab1c7529cfc",
+    "samples": 5,
+    "samples_in_time_json": 3,
+    "samples_in_time_more_json": 2,
+    "simulator_source": "525cc46 (original simulator)",
+    "slowest_wall_seconds": 528.91,
+    "wall_seconds": [
+     381.071,
+     375.766,
+     528.91,
+     400.345,
+     361.847
+    ]
+   }
+  },
+  "cycles": 43172550,
+  "every_sample_equal_to_reference": true,
+  "input": "hardware cache of position 510, 276cde65d02fdb07f9307f444d315b5e1b7e3b3f4c6d972758bfb3bbc41e2917",
+  "missing": [
+   "original simulator with Clang: not built",
+   "original simulator with a profile-guided build: not built",
+   "profile-guided GCC build: not built (the Makefile's PGO target is Clang's)"
+  ],
+  "note": "host wall time on a shared PC: single samples differ by 10 to 40 percent with the load; the medians inside time.json are over its 3 samples per build, the figures here over all 5",
+  "program_sha256": "6ec644e9fba8a85f9bfff762e749d3e58d3653b4abdcfb4c58a9b17fc6bc3e61",
+  "samples_time_json": 18,
+  "samples_time_more_json": 12,
+  "samples_total": 30
+ },
+ "vector": {
+  "archived_block_record_equal": true,
+  "archived_table_columns_compared": 42,
+  "archived_table_differences": 0,
+  "equals_control": true,
+  "historical_control": {
+   "cycles": 43172550,
+   "program_sha256": "6ec644e9fba8a85f9bfff762e749d3e58d3653b4abdcfb4c58a9b17fc6bc3e61",
+   "vector_busy_cycles": 5677056,
+   "vector_dispatches": 2304
+  },
+  "job_seconds": 793.821,
+  "peak_memory_bytes_by_program": {
+   "Vtaccel_top": 676278272,
+   "python": 6859710464
+  },
+  "position_510": {
+   "cycles": 43167964,
+   "program_sha256": "1d0e203bd7c7f2636a18df756351062ea248d4121ff7fe19e09de6df7c517c25",
+   "simulator_seconds": 374.0240705059841
+  },
+  "position_511": {
+   "cycles": 43172550,
+   "data_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+   "input_kv_sha256": "276cde65d02fdb07f9307f444d315b5e1b7e3b3f4c6d972758bfb3bbc41e2917",
+   "kv_sha256": "be2cc422f0fef9e5395e494f1ed2091b3dbc3658424e3cd86723430665c98f3c",
+   "logits_sha256": "c964c50ef2b84f94b34c82f275b3ee657d087ad664482bb0891151554f79f550",
+   "program_sha256": "6ec644e9fba8a85f9bfff762e749d3e58d3653b4abdcfb4c58a9b17fc6bc3e61",
+   "simulator_seconds": 372.20400378201157,
+   "software_comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "vector_busy_cycles": 5677056,
+   "vector_dispatches": 2304
+  },
+  "runner_sha256": "cead58fed039fff1249180c136002ea7d5094b51418b051f1ac4e53cc905d0db",
+  "software_only_stage": {
+   "job_peak_memory_bytes": 6339448832,
+   "note": "software only: not a hardware pass",
+   "seconds": 1901.7
+  }
+ },
+ "work_directory": "removed after its reports were preserved in the simulator-test package; the reports below are that package's copies, verified with its SHA256SUMS"
+}

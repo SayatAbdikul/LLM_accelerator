@@ -1,0 +1,14 @@
+$ test "$(git rev-parse HEAD)" = c4eb083b782fca8ddf11956154328b18c407e8ca
+exit 0
+$ printf "%s  %s\n" 2ac7a9670ee6237d854a29dbf6f9edffed7ecdfd3fadd2d1ddca91b91d43f6c3 "$PATCH" | sha256sum -c -
+<scratch>/patch/variable-attention.patch: FAILED
+sha256sum: WARNING: 1 computed checksum did NOT match
+exit 1   (NOT VERIFIED: the supplied file is not on this PC; continuing with the diff of ba01f9538280360bfe42e2590360f2017d0db543 as the user chose)
+$ git apply --check "$PATCH"
+exit 0
+$ git apply "$PATCH"
+exit 0
+$ git diff --check
+exit 0
+$ test -f software/taccel/compiler/variable_attention.py
+exit 0

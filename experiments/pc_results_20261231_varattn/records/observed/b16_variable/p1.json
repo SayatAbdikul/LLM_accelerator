@@ -1,0 +1,189 @@
+{
+ "compile": {
+  "attention_sites": 16128,
+  "bundle_class": "VariableAttentionBundle",
+  "compiler_options": {
+   "deduplicate_data": false,
+   "indexed_liveness": false,
+   "qkt_vector": true,
+   "real_row_fc2_loads": false,
+   "reuse_fc2_quantization": false,
+   "reuse_qkv_quantization": false,
+   "shared_data_layout": false,
+   "variable_attention": true
+  },
+  "decode_instrs_sha256": "98fd0e98785d08442149e30016e9b74507fdc602ce37332dcfc856dc6f00abad",
+  "head_products": 2304,
+  "schedule": "variable",
+  "variable_attention_events": {
+   "decode": [
+    {
+     "enabled": true,
+     "heads": 2304,
+     "keys": 512,
+     "kind": "variable_attention",
+     "sites": 16128
+    }
+   ],
+   "prefill": []
+  },
+  "vector_products_in_decode": 2304
+ },
+ "data_base": 3577312,
+ "data_sha256": "2c7a1149e7b1f04cb216eb9655965c09379328b2d83b096579d22b419361bfd8",
+ "instruction_sha256": "f12cca435b9f9dab30bd0c4b44279225d719c980405e581487b47d6950f825a5",
+ "instruction_words": 212642,
+ "kv_bytes": 301989888,
+ "kv_sha256": "68f39e4b5ea7f15d96ec97f0d229ed382575192028020512377337f2a096d2d4",
+ "live_keys": 2,
+ "logits_all_finite": true,
+ "logits_bytes": 1608224,
+ "logits_rows": 16,
+ "logits_sha256": "a5d61f064de1ac1a6cc522b055c708442526cea120f9277d4dce6fc80bcfbc28",
+ "position": 1,
+ "program_sha256": "b3174bee0fcab079e057594e969af18c7fb90da817187f382bb33609b8d21bfb",
+ "python_peak_rss_bytes_so_far": 6592593920,
+ "runner": {
+  "done": true,
+  "fault": false,
+  "fault_code": 0,
+  "forbidden_overlap_violation": false,
+  "parse_error": null,
+  "status": "halted",
+  "timeout": false,
+  "violations": []
+ },
+ "schedule": "variable",
+ "simulator": {
+  "peak_rss_bytes": 6592593920,
+  "system_seconds": 0.37395799999999996,
+  "user_seconds": 206.969891,
+  "wall_seconds": 207.3680190660525
+ },
+ "stream": "decode",
+ "tag": "b16_variable",
+ "tiles": 1,
+ "weights_bytes": 352468352,
+ "weights_region_equals_compiled_weights": true,
+ "weights_region_sha256": "e6094ec459d9f7be31bff39c6d4ab86732155844925b1f4c2a6e873dbf8ae488",
+ "widths": {
+  "by_role": {
+   "av": {
+    "field": "K",
+    "runtime_values": {
+     "0": 2304
+    },
+    "sites": 2304,
+    "sites_at_width_for_live_keys": 2304,
+    "sites_equal_to_template": 0,
+    "template_values": {
+     "31": 2304
+    },
+    "values_for_live_keys": {
+     "0": 2304
+    }
+   },
+   "dequant": {
+    "field": "N",
+    "runtime_values": {
+     "0": 2304
+    },
+    "sites": 2304,
+    "sites_at_width_for_live_keys": 2304,
+    "sites_equal_to_template": 0,
+    "template_values": {
+     "31": 2304
+    },
+    "values_for_live_keys": {
+     "0": 2304
+    }
+   },
+   "key": {
+    "field": "xfer_len",
+    "runtime_values": {
+     "64": 2304
+    },
+    "sites": 2304,
+    "sites_at_width_for_live_keys": 2304,
+    "sites_equal_to_template": 0,
+    "template_values": {
+     "2048": 2304
+    },
+    "values_for_live_keys": {
+     "64": 2304
+    }
+   },
+   "quant": {
+    "field": "N",
+    "runtime_values": {
+     "0": 2304
+    },
+    "sites": 2304,
+    "sites_at_width_for_live_keys": 2304,
+    "sites_equal_to_template": 0,
+    "template_values": {
+     "31": 2304
+    },
+    "values_for_live_keys": {
+     "0": 2304
+    }
+   },
+   "scale": {
+    "field": "xfer_len",
+    "runtime_values": {
+     "2": 2304
+    },
+    "sites": 2304,
+    "sites_at_width_for_live_keys": 2304,
+    "sites_equal_to_template": 0,
+    "template_values": {
+     "64": 2304
+    },
+    "values_for_live_keys": {
+     "2": 2304
+    }
+   },
+   "score": {
+    "field": "N",
+    "runtime_values": {
+     "0": 2304
+    },
+    "sites": 2304,
+    "sites_at_width_for_live_keys": 2304,
+    "sites_equal_to_template": 0,
+    "template_values": {
+     "31": 2304
+    },
+    "values_for_live_keys": {
+     "0": 2304
+    }
+   },
+   "value": {
+    "field": "xfer_len",
+    "runtime_values": {
+     "64": 2304
+    },
+    "sites": 2304,
+    "sites_at_width_for_live_keys": 2304,
+    "sites_equal_to_template": 0,
+    "template_values": {
+     "2048": 2304
+    },
+    "values_for_live_keys": {
+     "64": 2304
+    }
+   }
+  },
+  "every_site_at_width_for_live_keys": true,
+  "every_site_equals_template": false,
+  "full_tiles": 32,
+  "live_keys": 2,
+  "load_bytes_runtime": 4792320,
+  "load_bytes_saved_against_template": 148561920,
+  "load_bytes_template": 153354240,
+  "sites": 16128,
+  "sites_differing_from_template": 16128,
+  "tiles": 1
+ },
+ "wrapper_sha256": "a35e71160fb45d6783a34aff6fbac17cc6630f396203c085bc34e62584fa2820"
+}

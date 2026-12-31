@@ -1,0 +1,180 @@
+{
+ "compile": {
+  "bundle_class": "ProgramBundle",
+  "compiler_options": {
+   "deduplicate_data": false,
+   "indexed_liveness": false,
+   "qkt_vector": true,
+   "real_row_fc2_loads": false,
+   "reuse_fc2_quantization": false,
+   "reuse_qkv_quantization": false,
+   "shared_data_layout": false,
+   "variable_attention": false
+  },
+  "decode_instrs_sha256": "98fd0e98785d08442149e30016e9b74507fdc602ce37332dcfc856dc6f00abad",
+  "head_products": 2304,
+  "schedule": "vector",
+  "variable_attention_events": {
+   "decode": [],
+   "prefill": []
+  },
+  "vector_products_in_decode": 2304
+ },
+ "data_base": 3577312,
+ "data_sha256": "3d74d9c660c74b5efd0624b8390d4976caee8e03ce6df46f74e311ac62fb2b9c",
+ "instruction_sha256": "48bd06eceee055ef8f541358c956c283e1c34f01c94d3dee95d1f2ad1a1f0c84",
+ "instruction_words": 212642,
+ "kv_bytes": 301989888,
+ "kv_sha256": "739e452180af769851dab7a97f507df82cac27980f14c16c397fa5c0a11e5e12",
+ "live_keys": 255,
+ "logits_all_finite": true,
+ "logits_bytes": 1608224,
+ "logits_rows": 16,
+ "logits_sha256": "229607835e3a84e9fd4d716c3f463f8bbde7bc5ae621feb246a86ef06221b55b",
+ "position": 254,
+ "program_sha256": "3153e4f58162ea62d44c9c7441419eb5253cf39c163b9e40e5f3dc6583236c77",
+ "python_peak_rss_bytes_so_far": 5617094656,
+ "runner": {
+  "done": true,
+  "fault": false,
+  "fault_code": 0,
+  "forbidden_overlap_violation": false,
+  "parse_error": null,
+  "status": "halted",
+  "timeout": false,
+  "violations": []
+ },
+ "schedule": "vector",
+ "simulator": {
+  "peak_rss_bytes": 5617094656,
+  "system_seconds": 0.356985,
+  "user_seconds": 350.586832,
+  "wall_seconds": 350.9590387560893
+ },
+ "stream": "decode",
+ "tag": "b16_vector",
+ "tiles": 16,
+ "weights_bytes": 352468352,
+ "weights_region_equals_compiled_weights": true,
+ "weights_region_sha256": "e6094ec459d9f7be31bff39c6d4ab86732155844925b1f4c2a6e873dbf8ae488",
+ "widths": {
+  "by_role": {
+   "av": {
+    "field": "K",
+    "runtime_values": {
+     "31": 2304
+    },
+    "sites": 2304,
+    "sites_at_width_for_live_keys": 0,
+    "sites_equal_to_template": 2304,
+    "template_values": {
+     "31": 2304
+    },
+    "values_for_live_keys": {
+     "15": 2304
+    }
+   },
+   "dequant": {
+    "field": "N",
+    "runtime_values": {
+     "31": 2304
+    },
+    "sites": 2304,
+    "sites_at_width_for_live_keys": 0,
+    "sites_equal_to_template": 2304,
+    "template_values": {
+     "31": 2304
+    },
+    "values_for_live_keys": {
+     "15": 2304
+    }
+   },
+   "key": {
+    "field": "xfer_len",
+    "runtime_values": {
+     "2048": 2304
+    },
+    "sites": 2304,
+    "sites_at_width_for_live_keys": 0,
+    "sites_equal_to_template": 2304,
+    "template_values": {
+     "2048": 2304
+    },
+    "values_for_live_keys": {
+     "1024": 2304
+    }
+   },
+   "quant": {
+    "field": "N",
+    "runtime_values": {
+     "31": 2304
+    },
+    "sites": 2304,
+    "sites_at_width_for_live_keys": 0,
+    "sites_equal_to_template": 2304,
+    "template_values": {
+     "31": 2304
+    },
+    "values_for_live_keys": {
+     "15": 2304
+    }
+   },
+   "scale": {
+    "field": "xfer_len",
+    "runtime_values": {
+     "64": 2304
+    },
+    "sites": 2304,
+    "sites_at_width_for_live_keys": 0,
+    "sites_equal_to_template": 2304,
+    "template_values": {
+     "64": 2304
+    },
+    "values_for_live_keys": {
+     "32": 2304
+    }
+   },
+   "score": {
+    "field": "N",
+    "runtime_values": {
+     "31": 2304
+    },
+    "sites": 2304,
+    "sites_at_width_for_live_keys": 0,
+    "sites_equal_to_template": 2304,
+    "template_values": {
+     "31": 2304
+    },
+    "values_for_live_keys": {
+     "15": 2304
+    }
+   },
+   "value": {
+    "field": "xfer_len",
+    "runtime_values": {
+     "2048": 2304
+    },
+    "sites": 2304,
+    "sites_at_width_for_live_keys": 0,
+    "sites_equal_to_template": 2304,
+    "template_values": {
+     "2048": 2304
+    },
+    "values_for_live_keys": {
+     "1024": 2304
+    }
+   }
+  },
+  "every_site_at_width_for_live_keys": false,
+  "every_site_equals_template": true,
+  "full_tiles": 32,
+  "live_keys": 255,
+  "load_bytes_runtime": 153354240,
+  "load_bytes_saved_against_template": 0,
+  "load_bytes_template": 153354240,
+  "sites": 16128,
+  "sites_differing_from_template": 0,
+  "tiles": 16
+ },
+ "wrapper_sha256": "a35e71160fb45d6783a34aff6fbac17cc6630f396203c085bc34e62584fa2820"
+}

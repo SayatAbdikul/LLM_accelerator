@@ -1,0 +1,1740 @@
+{
+ "archived_control": {
+  "archived_fixed_decode_cycles_total": 163861296,
+  "table_comparison": "not applicable: the archived table is of trained GPT-2 124M",
+  "table_sha256": "69f252ceca7dbbecfa79bed2a723c95acc41c325ff0dfa08f49447e5dbe6425b"
+ },
+ "batch": 16,
+ "blocks_run": [
+  [
+   0,
+   1,
+   2
+  ],
+  [
+   62,
+   63
+  ]
+ ],
+ "cache_continuity": [
+  {
+   "as_required": true,
+   "input_kv_sha256": "empty",
+   "position": 0,
+   "schedule": "b16_vector",
+   "source": "empty"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "1c7c35883f8dc6044163cd69cd45def6bc5448a7021345a9b15c5124fc258038",
+   "position": 1,
+   "schedule": "b16_vector",
+   "source": "this schedule's own hardware output of position 0"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "7c112b92ff7a9d799b77e260fb584a09b3e98b701962823183bec47218b4b45c",
+   "position": 2,
+   "schedule": "b16_vector",
+   "source": "this schedule's own hardware output of position 1"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "bdfb328f78c954d0e6d09349e0809ade12831d37e9dc34f0d12ecfe53baa9816",
+   "position": 62,
+   "schedule": "b16_vector",
+   "source": "software checkpoint after 62 tokens"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "6fd8019068a0b51ddf4c08ccc88a234038e35d48875dd9b472a90d13faebae25",
+   "position": 63,
+   "schedule": "b16_vector",
+   "source": "this schedule's own hardware output of position 62"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "empty",
+   "position": 0,
+   "schedule": "b16_array@on",
+   "source": "empty"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "1c7c35883f8dc6044163cd69cd45def6bc5448a7021345a9b15c5124fc258038",
+   "position": 1,
+   "schedule": "b16_array@on",
+   "source": "this schedule's own hardware output of position 0"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "7c112b92ff7a9d799b77e260fb584a09b3e98b701962823183bec47218b4b45c",
+   "position": 2,
+   "schedule": "b16_array@on",
+   "source": "this schedule's own hardware output of position 1"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "empty",
+   "position": 0,
+   "schedule": "b16_variable",
+   "source": "empty"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "1c7c35883f8dc6044163cd69cd45def6bc5448a7021345a9b15c5124fc258038",
+   "position": 1,
+   "schedule": "b16_variable",
+   "source": "this schedule's own hardware output of position 0"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "7c112b92ff7a9d799b77e260fb584a09b3e98b701962823183bec47218b4b45c",
+   "position": 2,
+   "schedule": "b16_variable",
+   "source": "this schedule's own hardware output of position 1"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "bdfb328f78c954d0e6d09349e0809ade12831d37e9dc34f0d12ecfe53baa9816",
+   "position": 62,
+   "schedule": "b16_variable",
+   "source": "software checkpoint after 62 tokens"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "6fd8019068a0b51ddf4c08ccc88a234038e35d48875dd9b472a90d13faebae25",
+   "position": 63,
+   "schedule": "b16_variable",
+   "source": "this schedule's own hardware output of position 62"
+  }
+ ],
+ "checks": [
+  {
+   "check": "fixed schedule options",
+   "passed": true
+  },
+  {
+   "check": "variable schedule options",
+   "passed": true
+  },
+  {
+   "check": "compiler event",
+   "passed": true
+  },
+  {
+   "check": "every decode product on the vector unit",
+   "passed": true
+  },
+  {
+   "check": "fixed and variable plans equal apart from the instruction templates",
+   "passed": true
+  },
+  {
+   "check": "weights and prefill program identical across the plans",
+   "passed": true
+  },
+  {
+   "check": "software history: complete, negative control, same model and weights",
+   "passed": true
+  },
+  {
+   "check": "software history made with the stock program compiled here",
+   "passed": true
+  },
+  {
+   "check": "data address record: largest default of the original plans, covers every schedule",
+   "passed": true
+  },
+  {
+   "check": "b16_vector block_0.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "b16_vector block_62.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "b16_variable block_0.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "b16_variable block_62.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on block_0.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "the two schedules cover the same positions",
+   "passed": true
+  },
+  {
+   "check": "one runner for every step",
+   "passed": true
+  },
+  {
+   "check": "runner configuration: vector unit explicit, synthesizable helper and SFU, fetch buffer",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p0 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p0 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p0: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p0: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p0: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p0: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p0: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p0: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p1 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p1 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p1: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p1: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p1: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p1: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p1: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p1: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p2 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p2 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p2: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p2: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p2: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p2: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p2: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p2: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p62 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p62 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p62: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p62: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p62: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p62: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p62: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p62: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p63 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p63 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p63: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p63: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p63: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p63: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p63: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p63: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p0 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p0 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p0: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p0: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p0: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p0: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p0: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p0: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p1 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p1 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p1: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p1: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p1: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p1: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p1: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p1: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p2 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p2 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p2: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p2: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p2: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p2: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p2: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p2: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p0 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p0 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p0: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p0: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p0: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p0: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p0: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p0: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p1 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p1 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p1: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p1: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p1: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p1: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p1: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p1: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p2 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p2 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p2: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p2: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p2: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p2: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p2: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p2: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p0: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p1: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p2: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p62: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p63: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p0: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p1: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p2: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p0: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p1: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p2: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: input cache",
+   "passed": true
+  },
+  {
+   "check": "p0: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "p0: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p0: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p0: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "p0: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "p0: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "p0: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "prefill programs identical",
+   "passed": true
+  },
+  {
+   "check": "prefill: no vector work, same counters",
+   "passed": true
+  },
+  {
+   "check": "p1: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "p1: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p1: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p1: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "p1: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "p1: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "p1: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "p1: fixed schedule ran at full width",
+   "passed": true
+  },
+  {
+   "check": "p1: variable schedule width",
+   "passed": true
+  },
+  {
+   "check": "p1: instruction words differing between the schedules",
+   "passed": true
+  },
+  {
+   "check": "p1: programs identical exactly when the live keys fill the window",
+   "passed": true
+  },
+  {
+   "check": "p1: vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "p1: variable vector busy cycles proportional to the tiles",
+   "passed": true
+  },
+  {
+   "check": "p1: DMA read bytes saved equal the shortened loads",
+   "passed": true
+  },
+  {
+   "check": "p2: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "p2: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p2: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p2: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "p2: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "p2: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "p2: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "p2: fixed schedule ran at full width",
+   "passed": true
+  },
+  {
+   "check": "p2: variable schedule width",
+   "passed": true
+  },
+  {
+   "check": "p2: instruction words differing between the schedules",
+   "passed": true
+  },
+  {
+   "check": "p2: programs identical exactly when the live keys fill the window",
+   "passed": true
+  },
+  {
+   "check": "p2: vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "p2: variable vector busy cycles proportional to the tiles",
+   "passed": true
+  },
+  {
+   "check": "p2: DMA read bytes saved equal the shortened loads",
+   "passed": true
+  },
+  {
+   "check": "p62: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: fixed schedule ran at full width",
+   "passed": true
+  },
+  {
+   "check": "p62: variable schedule width",
+   "passed": true
+  },
+  {
+   "check": "p62: instruction words differing between the schedules",
+   "passed": true
+  },
+  {
+   "check": "p62: programs identical exactly when the live keys fill the window",
+   "passed": true
+  },
+  {
+   "check": "p62: vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "p62: variable vector busy cycles proportional to the tiles",
+   "passed": true
+  },
+  {
+   "check": "p62: DMA read bytes saved equal the shortened loads",
+   "passed": true
+  },
+  {
+   "check": "p62: counters identical at the full window",
+   "passed": true
+  },
+  {
+   "check": "p63: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: fixed schedule ran at full width",
+   "passed": true
+  },
+  {
+   "check": "p63: variable schedule width",
+   "passed": true
+  },
+  {
+   "check": "p63: instruction words differing between the schedules",
+   "passed": true
+  },
+  {
+   "check": "p63: programs identical exactly when the live keys fill the window",
+   "passed": true
+  },
+  {
+   "check": "p63: vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "p63: variable vector busy cycles proportional to the tiles",
+   "passed": true
+  },
+  {
+   "check": "p63: DMA read bytes saved equal the shortened loads",
+   "passed": true
+  },
+  {
+   "check": "p63: counters identical at the full window",
+   "passed": true
+  },
+  {
+   "check": "stock p0: logits_identical_to_fixed",
+   "passed": true
+  },
+  {
+   "check": "stock p0: cache_identical_to_fixed",
+   "passed": true
+  },
+  {
+   "check": "stock p0: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "stock p0: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "stock p0: no vector work",
+   "passed": true
+  },
+  {
+   "check": "stock p1: logits_identical_to_fixed",
+   "passed": true
+  },
+  {
+   "check": "stock p1: cache_identical_to_fixed",
+   "passed": true
+  },
+  {
+   "check": "stock p1: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "stock p1: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "stock p1: no vector work",
+   "passed": true
+  },
+  {
+   "check": "stock p2: logits_identical_to_fixed",
+   "passed": true
+  },
+  {
+   "check": "stock p2: cache_identical_to_fixed",
+   "passed": true
+  },
+  {
+   "check": "stock p2: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "stock p2: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "stock p2: no vector work",
+   "passed": true
+  },
+  {
+   "check": "a stock record for every position off the software history",
+   "passed": true
+  }
+ ],
+ "checks_failed": 0,
+ "checks_run": 217,
+ "decode_totals": {
+  "aggregate_cycle_reduction_percent": 8.022757853732866,
+  "aggregate_speedup_fixed_over_variable": 1.0872254665015357,
+  "cycles_saved": 65288,
+  "fixed_cycles": 813785,
+  "fixed_cycles_per_token": 12715.390625,
+  "note": "chip cycles are deterministic counters of the simulated design; wall and CPU seconds are this host's simulator speed and say nothing about the chip",
+  "positions": [
+   1,
+   2,
+   62,
+   63
+  ],
+  "simulator_user_seconds": {
+   "fixed": 6.636104,
+   "variable": 6.152438999999999
+  },
+  "simulator_wall_seconds": {
+   "fixed": 6.648356363642961,
+   "variable": 6.163714514579624
+  },
+  "steps": 4,
+  "tokens": 64,
+  "variable_cycles": 748497,
+  "variable_cycles_per_token": 11695.265625
+ },
+ "failures": [],
+ "fixed_against_variable": [
+  {
+   "cache_bytes_compared": 262144,
+   "cache_identical": true,
+   "counters_differing": [],
+   "cycle_reduction_percent": 0.0,
+   "cycles": [
+    213697,
+    213697
+   ],
+   "cycles_saved": 0,
+   "deterministic_counters_identical": true,
+   "dma_read_bytes": [
+    492480,
+    492480
+   ],
+   "dma_read_bytes_saved": 0,
+   "dma_write_bytes": [
+    69728,
+    69728
+   ],
+   "fixed_to_variable_cycle_ratio": 1.0,
+   "hardware_against_plain_software": [
+    "exact: whole data image equals the plain software run",
+    "exact: whole data image equals the plain software run"
+   ],
+   "input_cache_identical": true,
+   "input_on_software_history": [
+    true,
+    true
+   ],
+   "input_source_identical": true,
+   "kv_sha256": [
+    "1c7c35883f8dc6044163cd69cd45def6bc5448a7021345a9b15c5124fc258038",
+    "1c7c35883f8dc6044163cd69cd45def6bc5448a7021345a9b15c5124fc258038"
+   ],
+   "live_keys": null,
+   "logit_rows_compared": 1,
+   "logit_words_compared": 33,
+   "logits_identical": true,
+   "logits_sha256": [
+    "e5837774fc11d5f26d19a0c9fc82997ef563665a14b413fc3f98dda05c4473ef",
+    "e5837774fc11d5f26d19a0c9fc82997ef563665a14b413fc3f98dda05c4473ef"
+   ],
+   "position": 0,
+   "program_identical": true,
+   "software_equals_history": [
+    true,
+    true
+   ],
+   "software_image_identical": true,
+   "software_outputs_identical": true,
+   "stream": "prefill",
+   "tiles": null,
+   "tokens_identical": true,
+   "vector_busy_cycles": [
+    0,
+    0
+   ],
+   "vector_dispatches": [
+    0,
+    0
+   ],
+   "weights_identical": true,
+   "whole_data_image_identical": true
+  },
+  {
+   "cache_bytes_compared": 262144,
+   "cache_identical": true,
+   "counters_differing": [
+    "array_steps",
+    "busy_cycles",
+    "cycles",
+    "dma",
+    "fetch_ar_stall_cycles",
+    "port_a",
+    "sram_accesses",
+    "sync_wait_cycles",
+    "systolic_phases",
+    "vector_busy_cycles"
+   ],
+   "cycle_reduction_percent": 16.696844151194313,
+   "cycles": [
+    195510,
+    162866
+   ],
+   "cycles_saved": 32644,
+   "deterministic_counters_identical": false,
+   "differing_words_all_at_attention_sites": true,
+   "dma_read_bytes": [
+    459712,
+    250816
+   ],
+   "dma_read_bytes_saved": 208896,
+   "dma_write_bytes": [
+    71168,
+    71168
+   ],
+   "fixed_runtime_values": {
+    "av": {
+     "3": 128
+    },
+    "dequant": {
+     "3": 128
+    },
+    "key": {
+     "64": 128
+    },
+    "quant": {
+     "3": 128
+    },
+    "scale": {
+     "8": 128
+    },
+    "score": {
+     "3": 128
+    },
+    "value": {
+     "64": 128
+    }
+   },
+   "fixed_sites_equal_template": true,
+   "fixed_to_variable_cycle_ratio": 1.2004347131998083,
+   "hardware_against_plain_software": [
+    "exact: whole data image equals the plain software run",
+    "exact: whole data image equals the plain software run"
+   ],
+   "input_cache_identical": true,
+   "input_on_software_history": [
+    true,
+    true
+   ],
+   "input_source_identical": true,
+   "instruction_words": 8297,
+   "instruction_words_differing": 896,
+   "kv_sha256": [
+    "7c112b92ff7a9d799b77e260fb584a09b3e98b701962823183bec47218b4b45c",
+    "7c112b92ff7a9d799b77e260fb584a09b3e98b701962823183bec47218b4b45c"
+   ],
+   "live_keys": 2,
+   "load_bytes_saved_by_width": 208896,
+   "logit_rows_compared": 16,
+   "logit_words_compared": 528,
+   "logits_identical": true,
+   "logits_sha256": [
+    "286bd8202fede3363b7bb6f0e81119c42c1562d8a54f53315c53bf0efd956030",
+    "286bd8202fede3363b7bb6f0e81119c42c1562d8a54f53315c53bf0efd956030"
+   ],
+   "position": 1,
+   "program_identical": false,
+   "software_equals_history": [
+    true,
+    true
+   ],
+   "software_image_identical": true,
+   "software_outputs_identical": true,
+   "stream": "decode",
+   "tiles": 1,
+   "tokens_identical": true,
+   "variable_runtime_values": {
+    "av": {
+     "0": 128
+    },
+    "dequant": {
+     "0": 128
+    },
+    "key": {
+     "16": 128
+    },
+    "quant": {
+     "0": 128
+    },
+    "scale": {
+     "2": 128
+    },
+    "score": {
+     "0": 128
+    },
+    "value": {
+     "16": 128
+    }
+   },
+   "variable_sites_at_width_for_live_keys": true,
+   "variable_sites_differing_from_template": 896,
+   "vector_busy_cycles": [
+    14848,
+    3712
+   ],
+   "vector_dispatches": [
+    128,
+    128
+   ],
+   "weights_identical": true,
+   "whole_data_image_identical": true
+  },
+  {
+   "cache_bytes_compared": 262144,
+   "cache_identical": true,
+   "counters_differing": [
+    "array_steps",
+    "busy_cycles",
+    "cycles",
+    "dma",
+    "fetch_ar_stall_cycles",
+    "port_a",
+    "sram_accesses",
+    "sync_wait_cycles",
+    "systolic_phases",
+    "vector_busy_cycles"
+   ],
+   "cycle_reduction_percent": 16.67500996087165,
+   "cycles": [
+    195766,
+    163122
+   ],
+   "cycles_saved": 32644,
+   "deterministic_counters_identical": false,
+   "differing_words_all_at_attention_sites": true,
+   "dma_read_bytes": [
+    459712,
+    250816
+   ],
+   "dma_read_bytes_saved": 208896,
+   "dma_write_bytes": [
+    71168,
+    71168
+   ],
+   "fixed_runtime_values": {
+    "av": {
+     "3": 128
+    },
+    "dequant": {
+     "3": 128
+    },
+    "key": {
+     "64": 128
+    },
+    "quant": {
+     "3": 128
+    },
+    "scale": {
+     "8": 128
+    },
+    "score": {
+     "3": 128
+    },
+    "value": {
+     "64": 128
+    }
+   },
+   "fixed_sites_equal_template": true,
+   "fixed_to_variable_cycle_ratio": 1.2001201554664607,
+   "hardware_against_plain_software": [
+    "exact: whole data image equals the plain software run",
+    "exact: whole data image equals the plain software run"
+   ],
+   "input_cache_identical": true,
+   "input_on_software_history": [
+    true,
+    true
+   ],
+   "input_source_identical": true,
+   "instruction_words": 8297,
+   "instruction_words_differing": 896,
+   "kv_sha256": [
+    "11fdf656de68a6961d6656ac0b640a42f847f3bfe22a8c8d141dba61c0bb587a",
+    "11fdf656de68a6961d6656ac0b640a42f847f3bfe22a8c8d141dba61c0bb587a"
+   ],
+   "live_keys": 3,
+   "load_bytes_saved_by_width": 208896,
+   "logit_rows_compared": 16,
+   "logit_words_compared": 528,
+   "logits_identical": true,
+   "logits_sha256": [
+    "3fc50680d4c5a372fe7d1b7dc1ae383e90bbc934afe2e9fc0d3be1f11132525b",
+    "3fc50680d4c5a372fe7d1b7dc1ae383e90bbc934afe2e9fc0d3be1f11132525b"
+   ],
+   "position": 2,
+   "program_identical": false,
+   "software_equals_history": [
+    true,
+    true
+   ],
+   "software_image_identical": true,
+   "software_outputs_identical": true,
+   "stream": "decode",
+   "tiles": 1,
+   "tokens_identical": true,
+   "variable_runtime_values": {
+    "av": {
+     "0": 128
+    },
+    "dequant": {
+     "0": 128
+    },
+    "key": {
+     "16": 128
+    },
+    "quant": {
+     "0": 128
+    },
+    "scale": {
+     "2": 128
+    },
+    "score": {
+     "0": 128
+    },
+    "value": {
+     "16": 128
+    }
+   },
+   "variable_sites_at_width_for_live_keys": true,
+   "variable_sites_differing_from_template": 896,
+   "vector_busy_cycles": [
+    14848,
+    3712
+   ],
+   "vector_dispatches": [
+    128,
+    128
+   ],
+   "weights_identical": true,
+   "whole_data_image_identical": true
+  },
+  {
+   "cache_bytes_compared": 262144,
+   "cache_identical": true,
+   "counters_differing": [],
+   "cycle_reduction_percent": 0.0,
+   "cycles": [
+    211127,
+    211127
+   ],
+   "cycles_saved": 0,
+   "deterministic_counters_identical": true,
+   "differing_words_all_at_attention_sites": true,
+   "dma_read_bytes": [
+    459712,
+    459712
+   ],
+   "dma_read_bytes_saved": 0,
+   "dma_write_bytes": [
+    71168,
+    71168
+   ],
+   "fixed_runtime_values": {
+    "av": {
+     "3": 128
+    },
+    "dequant": {
+     "3": 128
+    },
+    "key": {
+     "64": 128
+    },
+    "quant": {
+     "3": 128
+    },
+    "scale": {
+     "8": 128
+    },
+    "score": {
+     "3": 128
+    },
+    "value": {
+     "64": 128
+    }
+   },
+   "fixed_sites_equal_template": true,
+   "fixed_to_variable_cycle_ratio": 1.0,
+   "hardware_against_plain_software": [
+    "exact: whole data image equals the plain software run",
+    "exact: whole data image equals the plain software run"
+   ],
+   "input_cache_identical": true,
+   "input_on_software_history": [
+    true,
+    true
+   ],
+   "input_source_identical": true,
+   "instruction_words": 8297,
+   "instruction_words_differing": 0,
+   "kv_sha256": [
+    "6fd8019068a0b51ddf4c08ccc88a234038e35d48875dd9b472a90d13faebae25",
+    "6fd8019068a0b51ddf4c08ccc88a234038e35d48875dd9b472a90d13faebae25"
+   ],
+   "live_keys": 63,
+   "load_bytes_saved_by_width": 0,
+   "logit_rows_compared": 16,
+   "logit_words_compared": 528,
+   "logits_identical": true,
+   "logits_sha256": [
+    "cab6b1824f3f2ffe99278a8acfb1d034d0752d8ad822108db0ef918e197367f0",
+    "cab6b1824f3f2ffe99278a8acfb1d034d0752d8ad822108db0ef918e197367f0"
+   ],
+   "position": 62,
+   "program_identical": true,
+   "software_equals_history": [
+    true,
+    true
+   ],
+   "software_image_identical": true,
+   "software_outputs_identical": true,
+   "stream": "decode",
+   "tiles": 4,
+   "tokens_identical": true,
+   "variable_runtime_values": {
+    "av": {
+     "3": 128
+    },
+    "dequant": {
+     "3": 128
+    },
+    "key": {
+     "64": 128
+    },
+    "quant": {
+     "3": 128
+    },
+    "scale": {
+     "8": 128
+    },
+    "score": {
+     "3": 128
+    },
+    "value": {
+     "64": 128
+    }
+   },
+   "variable_sites_at_width_for_live_keys": true,
+   "variable_sites_differing_from_template": 0,
+   "vector_busy_cycles": [
+    14848,
+    14848
+   ],
+   "vector_dispatches": [
+    128,
+    128
+   ],
+   "weights_identical": true,
+   "whole_data_image_identical": true
+  },
+  {
+   "cache_bytes_compared": 262144,
+   "cache_identical": true,
+   "counters_differing": [],
+   "cycle_reduction_percent": 0.0,
+   "cycles": [
+    211382,
+    211382
+   ],
+   "cycles_saved": 0,
+   "deterministic_counters_identical": true,
+   "differing_words_all_at_attention_sites": true,
+   "dma_read_bytes": [
+    459712,
+    459712
+   ],
+   "dma_read_bytes_saved": 0,
+   "dma_write_bytes": [
+    71168,
+    71168
+   ],
+   "fixed_runtime_values": {
+    "av": {
+     "3": 128
+    },
+    "dequant": {
+     "3": 128
+    },
+    "key": {
+     "64": 128
+    },
+    "quant": {
+     "3": 128
+    },
+    "scale": {
+     "8": 128
+    },
+    "score": {
+     "3": 128
+    },
+    "value": {
+     "64": 128
+    }
+   },
+   "fixed_sites_equal_template": true,
+   "fixed_to_variable_cycle_ratio": 1.0,
+   "hardware_against_plain_software": [
+    "exact: whole data image equals the plain software run",
+    "exact: whole data image equals the plain software run"
+   ],
+   "input_cache_identical": true,
+   "input_on_software_history": [
+    true,
+    true
+   ],
+   "input_source_identical": true,
+   "instruction_words": 8297,
+   "instruction_words_differing": 0,
+   "kv_sha256": [
+    "0b7a14e5ce6cbb89d39ab581ed57758282ad51dfd564e7f3b0db5890a1c5112f",
+    "0b7a14e5ce6cbb89d39ab581ed57758282ad51dfd564e7f3b0db5890a1c5112f"
+   ],
+   "live_keys": 64,
+   "load_bytes_saved_by_width": 0,
+   "logit_rows_compared": 16,
+   "logit_words_compared": 528,
+   "logits_identical": true,
+   "logits_sha256": [
+    "7a4e3267b7cbc7bbaf2879b1dac30611117debcaa74b217ef131f51c0bf25612",
+    "7a4e3267b7cbc7bbaf2879b1dac30611117debcaa74b217ef131f51c0bf25612"
+   ],
+   "position": 63,
+   "program_identical": true,
+   "software_equals_history": [
+    true,
+    true
+   ],
+   "software_image_identical": true,
+   "software_outputs_identical": true,
+   "stream": "decode",
+   "tiles": 4,
+   "tokens_identical": true,
+   "variable_runtime_values": {
+    "av": {
+     "3": 128
+    },
+    "dequant": {
+     "3": 128
+    },
+    "key": {
+     "64": 128
+    },
+    "quant": {
+     "3": 128
+    },
+    "scale": {
+     "8": 128
+    },
+    "score": {
+     "3": 128
+    },
+    "value": {
+     "64": 128
+    }
+   },
+   "variable_sites_at_width_for_live_keys": true,
+   "variable_sites_differing_from_template": 0,
+   "vector_busy_cycles": [
+    14848,
+    14848
+   ],
+   "vector_dispatches": [
+    128,
+    128
+   ],
+   "weights_identical": true,
+   "whole_data_image_identical": true
+  }
+ ],
+ "model": "tiny",
+ "passed": true,
+ "plain_software_differences": [],
+ "plans": {
+  "attention_sites": 896,
+  "bases_record": {
+   "b16": 131472,
+   "defaults": {
+    "b16": {
+     "array": 130192,
+     "variable": 131472,
+     "vector": 131472
+    }
+   }
+  },
+  "data_base_default": {
+   "fixed": 131472,
+   "stock": 130192,
+   "variable": 131472
+  },
+  "data_base_used": 131472,
+  "decode_template_identical": true,
+  "differences_between_fixed_and_variable_plan": [],
+  "fixed_events": [],
+  "fixed_options": {
+   "deduplicate_data": false,
+   "indexed_liveness": false,
+   "qkt_vector": true,
+   "real_row_fc2_loads": false,
+   "reuse_fc2_quantization": false,
+   "reuse_qkv_quantization": false,
+   "shared_data_layout": false,
+   "variable_attention": false
+  },
+  "hashes": {
+   "fixed": {
+    "decode_instrs": "34aef1d75bbb0bde258546cdc661c9376a4e44b52aeeb8cc5afbd0cfa7964a18",
+    "prefill_instrs": "38e543a8281ebc16e7e25f1f8e47ea33a64f426645b31c2d8877ab5229a69e37",
+    "shared_data": "80f5ed01eee9d36cffbc3f2d7003edb999fcb5e29fe6b7d89da7cf30bf9d3912"
+   },
+   "stock": {
+    "decode_instrs": "dc74d5d61b8ce2dd55a14e3a6a1c06235312959c7df1c296543313217c784211",
+    "prefill_instrs": "38e543a8281ebc16e7e25f1f8e47ea33a64f426645b31c2d8877ab5229a69e37",
+    "shared_data": "80f5ed01eee9d36cffbc3f2d7003edb999fcb5e29fe6b7d89da7cf30bf9d3912"
+   },
+   "variable": {
+    "decode_instrs": "34aef1d75bbb0bde258546cdc661c9376a4e44b52aeeb8cc5afbd0cfa7964a18",
+    "prefill_instrs": "38e543a8281ebc16e7e25f1f8e47ea33a64f426645b31c2d8877ab5229a69e37",
+    "shared_data": "80f5ed01eee9d36cffbc3f2d7003edb999fcb5e29fe6b7d89da7cf30bf9d3912"
+   }
+  },
+  "head_products": 128,
+  "prefill_program_identical": true,
+  "sites_by_role": {
+   "av": 128,
+   "dequant": 128,
+   "key": 128,
+   "quant": 128,
+   "scale": 128,
+   "score": 128,
+   "value": 128
+  },
+  "stock_options": null,
+  "variable_event": [
+   {
+    "enabled": true,
+    "heads": 128,
+    "keys": 64,
+    "kind": "variable_attention",
+    "sites": 896
+   }
+  ],
+  "variable_options": {
+   "deduplicate_data": false,
+   "indexed_liveness": false,
+   "qkt_vector": true,
+   "real_row_fc2_loads": false,
+   "reuse_fc2_quantization": false,
+   "reuse_qkv_quantization": false,
+   "shared_data_layout": false,
+   "variable_attention": true
+  },
+  "vector_products": {
+   "fixed": 128,
+   "variable": 128
+  },
+  "weights_identical": true
+ },
+ "positions": [
+  0,
+  1,
+  2,
+  62,
+  63
+ ],
+ "positions_off_software_history": [],
+ "runner": {
+  "parameters": {
+   "DRAM_SIZE": "1073741824",
+   "FETCH_BUFFER_ENABLE": "1'b1",
+   "GEMV_ENABLE": "1'b1",
+   "HELPER_SYNTH_MODE": "1",
+   "SFU_SYNTH_MODE": "1",
+   "SYSTOLIC_ARCH_MODE": "1"
+  },
+  "sha256": [
+   "cead58fed039fff1249180c136002ea7d5094b51418b051f1ac4e53cc905d0db"
+  ]
+ },
+ "schedules": {
+  "fixed": "b16_vector",
+  "stock": "b16_array@on",
+  "variable": "b16_variable"
+ },
+ "schedules_match": true,
+ "simulator_memory": {
+  "by_schedule_and_position": {
+   "b16_array@on": {},
+   "b16_variable": {},
+   "b16_vector": {}
+  },
+  "note": "peak resident memory of the simulator process, measured outside the wrapper; the wrapper's own ru_maxrss figure in records/observed is not used (it includes the forking driver's memory)"
+ },
+ "software_history": {
+  "checkpoints": {
+   "62": "bdfb328f78c954d0e6d09349e0809ade12831d37e9dc34f0d12ecfe53baa9816"
+  },
+  "complete": true,
+  "model_identity": {
+   "scales": "defaults",
+   "weights": "experiments/attention/numpy_weights.make()"
+  },
+  "negative_control_changed_logits": true,
+  "stock_program_identical_to_this_tree": true
+ },
+ "stock_program": [
+  {
+   "cache_identical_to_fixed": true,
+   "cycles": 213697,
+   "input_cache_identical": true,
+   "logits_identical_to_fixed": true,
+   "position": 0,
+   "runner_role": "on",
+   "software_outputs_identical": true,
+   "vector_dispatches": 0
+  },
+  {
+   "cache_identical_to_fixed": true,
+   "cycles": 214132,
+   "input_cache_identical": true,
+   "logits_identical_to_fixed": true,
+   "position": 1,
+   "runner_role": "on",
+   "software_outputs_identical": true,
+   "vector_dispatches": 0
+  },
+  {
+   "cache_identical_to_fixed": true,
+   "cycles": 214388,
+   "input_cache_identical": true,
+   "logits_identical_to_fixed": true,
+   "position": 2,
+   "runner_role": "on",
+   "software_outputs_identical": true,
+   "vector_dispatches": 0
+  }
+ ],
+ "window": 64
+}

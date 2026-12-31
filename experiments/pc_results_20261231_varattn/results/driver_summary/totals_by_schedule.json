@@ -1,0 +1,65 @@
+[
+ {
+  "batch": 16,
+  "cycles": 139158603,
+  "hardware_seconds": 1164.7894550729543,
+  "mean_cycles_per_step": 46386201.0,
+  "positions": [
+   0,
+   1,
+   2
+  ],
+  "simulated_cycles_per_wall_second": 119471.0360691616,
+  "steps": 3,
+  "tag": "b16_array@on",
+  "tokens": 48,
+  "tokens_per_s_at_30ns": 11.497672192067064,
+  "tokens_per_s_at_40ns": 8.623254144050296
+ },
+ {
+  "batch": 16,
+  "cycles": 300861145,
+  "hardware_seconds": 2553.2044778876007,
+  "mean_cycles_per_step": 33429016.111111112,
+  "positions": [
+   0,
+   1,
+   2,
+   254,
+   255,
+   510,
+   511,
+   62,
+   63
+  ],
+  "simulated_cycles_per_wall_second": 117836.68233611988,
+  "steps": 9,
+  "tag": "b16_variable",
+  "tokens": 144,
+  "tokens_per_s_at_30ns": 15.95420372411333,
+  "tokens_per_s_at_40ns": 11.965652793084995
+ },
+ {
+  "batch": 16,
+  "cycles": 380374489,
+  "hardware_seconds": 3260.596554423915,
+  "mean_cycles_per_step": 42263832.11111111,
+  "positions": [
+   0,
+   1,
+   2,
+   254,
+   255,
+   510,
+   511,
+   62,
+   63
+  ],
+  "simulated_cycles_per_wall_second": 116657.9436158439,
+  "steps": 9,
+  "tag": "b16_vector",
+  "tokens": 144,
+  "tokens_per_s_at_30ns": 12.619142815332182,
+  "tokens_per_s_at_40ns": 9.464357111499137
+ }
+]

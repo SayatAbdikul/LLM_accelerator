@@ -1,0 +1,19 @@
+{
+ "passed": true,
+ "programs_expected": {
+  "decode_instrs": "9ddca4755503a8af25388f26fe08497b3fcac1390def194e81859022bfabefcd",
+  "prefill_instrs": "1f44edb4ec181db0d540e10cdfd0ac8b8f22e870ba921f0893e36501bbad0031",
+  "shared_data": "0be56dbe237142601fbcde42eb865874d84f1f5aa1d3a9f14d928e514435049b"
+ },
+ "programs_got": {
+  "decode_instrs": "9ddca4755503a8af25388f26fe08497b3fcac1390def194e81859022bfabefcd",
+  "prefill_instrs": "1f44edb4ec181db0d540e10cdfd0ac8b8f22e870ba921f0893e36501bbad0031",
+  "shared_data": "0be56dbe237142601fbcde42eb865874d84f1f5aa1d3a9f14d928e514435049b"
+ },
+ "quality_report": "<scratch>/pinwork/quality/report.json",
+ "scale_map_entries": 1121,
+ "scale_map_equals_retained_scales_json": true,
+ "scales_expected": "6cbefff561b16db9c1628f72c27adda3e72d2ae2f2b5373dbbf02454d67b8f4a",
+ "scales_got": "6cbefff561b16db9c1628f72c27adda3e72d2ae2f2b5373dbbf02454d67b8f4a",
+ "window": 256
+}

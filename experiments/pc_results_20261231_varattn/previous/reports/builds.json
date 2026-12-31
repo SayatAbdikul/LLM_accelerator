@@ -1,0 +1,130 @@
+{
+ "new-clang": {
+  "compile_commands_by_flags": {
+   "Verilator runtime (verilated*.cpp): -Os -O2": 3,
+   "model, fast part: -Os -O2": 36,
+   "model, slow part: -O2": 39,
+   "precompiled header, fast part: -Os -O2": 1,
+   "precompiled header, slow part: -O2": 1,
+   "the runner's own file (run_program.cpp): -O2 -Os": 1
+  },
+  "job": "07_build_new_clang",
+  "runner_bytes": 2359928,
+  "runner_sha256": "57702157368baf93e5baf18cce75cb8c51acd567f25a5c42557d845fbe4270aa",
+  "verfiles_sha256": "072bb80991dbb9fa0f5854e0de73a9dca9e196fc0d35ee3b913fab26f7bed93f",
+  "verilator_arguments": "-GGEMV_ENABLE=1'b1 --cc --exe --build --timing -Wall -Wno-UNUSED -Wno-UNDRIVEN --x-assign fast --x-initial fast -I../common/src -DSFU_SYNTH_NO_DPI -GSYSTOLIC_ARCH_MODE=1 -GSFU_SYNTH_MODE=1 -GHELPER_SYNTH_MODE=1 -GFETCH_BUFFER_ENABLE=1'b1 -GDRAM_SIZE=1073741824 -I../common/src/include -I../common/src/systolic --top-module taccel_top --assert --Mdir $SCRATCH/build-new-clang/run_program_synth"
+ },
+ "new-clang-O2": {
+  "compile_commands_by_flags": {
+   "Verilator runtime (verilated*.cpp): -Os -O2": 3,
+   "model, fast part: -O2 -O2": 36,
+   "model, slow part: -O2": 39,
+   "precompiled header, fast part: -O2 -O2": 1,
+   "precompiled header, slow part: -O2": 1,
+   "the runner's own file (run_program.cpp): -O2 -O2": 1
+  },
+  "job": "08d_build_new_clang_O2",
+  "runner_bytes": 2360088,
+  "runner_sha256": "c68e8f1b3181681d73ff483cf2ab9dbe5fe84f87263d9cdaf05130e548949310",
+  "verfiles_sha256": "9921c4bd7f6fffaef0d4777ac6fdccbbae63ad10143bebc9c3362ce718f98c9d",
+  "verilator_arguments": "-GGEMV_ENABLE=1'b1 --cc --exe --build --timing -Wall -Wno-UNUSED -Wno-UNDRIVEN --x-assign fast --x-initial fast -I../common/src -DSFU_SYNTH_NO_DPI -GSYSTOLIC_ARCH_MODE=1 -GSFU_SYNTH_MODE=1 -GHELPER_SYNTH_MODE=1 -GFETCH_BUFFER_ENABLE=1'b1 -GDRAM_SIZE=1073741824 -I../common/src/include -I../common/src/systolic --top-module taccel_top --assert --Mdir $SCRATCH/build-new-clang-O2/run_program_synth"
+ },
+ "new-clang-pgo": {
+  "compile_commands_by_flags": {
+   "Verilator runtime (verilated*.cpp): -Os -O2": 3,
+   "model, fast part: -O2 -fprofile-use=\u2026 -O2": 36,
+   "model, slow part: -O2": 39,
+   "precompiled header, fast part: -O2 -fprofile-use=\u2026 -O2": 1,
+   "precompiled header, slow part: -O2": 1,
+   "the runner's own file (run_program.cpp): -O2 -O2 -fprofile-use=\u2026": 1
+  },
+  "job": "08_build_new_pgo",
+  "profile_bytes": 444464,
+  "profile_sha256": "50e34c5f8d2154e888230d679178a09ac4a41483b8851ac1c1d5b7858f17c884",
+  "runner_bytes": 2456328,
+  "runner_sha256": "40b25fd591f1de6d974677c8b40ab5bf505c1c37491bfd7d997246cd66b19fd2",
+  "verfiles_sha256": "d292cafad01f19a322672c923021116b05942dcd3ba33bb3fc83ec3cb7a9ed1d",
+  "verilator_arguments": "-GGEMV_ENABLE=1'b1 --cc --exe --build --timing -Wall -Wno-UNUSED -Wno-UNDRIVEN --x-assign fast --x-initial fast -I../common/src -DSFU_SYNTH_NO_DPI -GSYSTOLIC_ARCH_MODE=1 -GSFU_SYNTH_MODE=1 -GHELPER_SYNTH_MODE=1 -GFETCH_BUFFER_ENABLE=1'b1 -GDRAM_SIZE=1073741824 -I../common/src/include -I../common/src/systolic --top-module taccel_top --assert --Mdir $SCRATCH/build-new-pgo/pgo/use/run_program_synth"
+ },
+ "new-clang-pgo (training build)": {
+  "compile_commands_by_flags": {
+   "Verilator runtime (verilated*.cpp): -Os -O2": 3,
+   "model, fast part: -O2 -fprofile-generate -O2": 36,
+   "model, slow part: -O2": 39,
+   "precompiled header, fast part: -O2 -fprofile-generate -O2": 1,
+   "precompiled header, slow part: -O2": 1,
+   "the runner's own file (run_program.cpp): -O2 -O2 -fprofile-generate": 1
+  },
+  "job": "08_build_new_pgo",
+  "profile_bytes": 444464,
+  "profile_sha256": "50e34c5f8d2154e888230d679178a09ac4a41483b8851ac1c1d5b7858f17c884",
+  "runner_bytes": 3413464,
+  "runner_sha256": "64dcfb9165192415d45fd92de4fa688c76721f45e5449e638a6b6cf4308022a6",
+  "verfiles_sha256": "4c99777216a0516f9e57b9f0eabae4ce238d2960aba460ff77ac586375d48303",
+  "verilator_arguments": "-GGEMV_ENABLE=1'b1 --cc --exe --build --timing -Wall -Wno-UNUSED -Wno-UNDRIVEN --x-assign fast --x-initial fast -I../common/src -DSFU_SYNTH_NO_DPI -GSYSTOLIC_ARCH_MODE=1 -GSFU_SYNTH_MODE=1 -GHELPER_SYNTH_MODE=1 -GFETCH_BUFFER_ENABLE=1'b1 -GDRAM_SIZE=1073741824 -I../common/src/include -I../common/src/systolic --top-module taccel_top --assert --Mdir $SCRATCH/build-new-pgo/pgo/train/run_program_synth"
+ },
+ "new-clang-pgo-vector": {
+  "compile_commands_by_flags": {
+   "Verilator runtime (verilated*.cpp): -Os -O2": 3,
+   "model, fast part: -O2 -fprofile-use=\u2026 -O2": 36,
+   "model, slow part: -O2": 39,
+   "precompiled header, fast part: -O2 -fprofile-use=\u2026 -O2": 1,
+   "precompiled header, slow part: -O2": 1,
+   "the runner's own file (run_program.cpp): -O2 -O2 -fprofile-use=\u2026": 1
+  },
+  "job": "08b_build_new_pgo_vector",
+  "profile_bytes": 444464,
+  "profile_sha256": "fcec46375fe393cc34758fa0aa2adc509bd205a872cb1a38a0a8829c0dc6504d",
+  "runner_bytes": 2460672,
+  "runner_sha256": "e157c3f8a31486c478aebf61f6ca61d3b785b2a02579e1e47d40a23fb6475fd2",
+  "verfiles_sha256": "d1e2613b0fb3641dbeb8d6b5c9575b5e5c6f336af9aabdabf54e7d8ec9a053b5",
+  "verilator_arguments": "-GGEMV_ENABLE=1'b1 --cc --exe --build --timing -Wall -Wno-UNUSED -Wno-UNDRIVEN --x-assign fast --x-initial fast -I../common/src -DSFU_SYNTH_NO_DPI -GSYSTOLIC_ARCH_MODE=1 -GSFU_SYNTH_MODE=1 -GHELPER_SYNTH_MODE=1 -GFETCH_BUFFER_ENABLE=1'b1 -GDRAM_SIZE=1073741824 -I../common/src/include -I../common/src/systolic --top-module taccel_top --assert --Mdir $SCRATCH/build-new-pgo-vector/pgo/use/run_program_synth"
+ },
+ "new-clang-pgo-vector (training build)": {
+  "compile_commands_by_flags": {
+   "Verilator runtime (verilated*.cpp): -Os -O2": 3,
+   "model, fast part: -O2 -fprofile-generate -O2": 36,
+   "model, slow part: -O2": 39,
+   "precompiled header, fast part: -O2 -fprofile-generate -O2": 1,
+   "precompiled header, slow part: -O2": 1,
+   "the runner's own file (run_program.cpp): -O2 -O2 -fprofile-generate": 1
+  },
+  "job": "08b_build_new_pgo_vector",
+  "profile_bytes": 444464,
+  "profile_sha256": "fcec46375fe393cc34758fa0aa2adc509bd205a872cb1a38a0a8829c0dc6504d",
+  "runner_bytes": 3413464,
+  "runner_sha256": "64dcfb9165192415d45fd92de4fa688c76721f45e5449e638a6b6cf4308022a6",
+  "verfiles_sha256": "90f34e01103ddd4ac3d3ecfcae8c57ff4cecdafde1ac68f8e640313d26eb9897",
+  "verilator_arguments": "-GGEMV_ENABLE=1'b1 --cc --exe --build --timing -Wall -Wno-UNUSED -Wno-UNDRIVEN --x-assign fast --x-initial fast -I../common/src -DSFU_SYNTH_NO_DPI -GSYSTOLIC_ARCH_MODE=1 -GSFU_SYNTH_MODE=1 -GHELPER_SYNTH_MODE=1 -GFETCH_BUFFER_ENABLE=1'b1 -GDRAM_SIZE=1073741824 -I../common/src/include -I../common/src/systolic --top-module taccel_top --assert --Mdir $SCRATCH/build-new-pgo-vector/pgo/train/run_program_synth"
+ },
+ "new-gcc": {
+  "compile_commands_by_flags": {
+   "Verilator runtime (verilated*.cpp): -Os -O2": 3,
+   "model, fast part: -Os -O2": 36,
+   "model, slow part: -O2": 39,
+   "precompiled header, fast part: -Os -O2": 1,
+   "precompiled header, slow part: -O2": 1,
+   "the runner's own file (run_program.cpp): -O2 -Os": 1
+  },
+  "job": "02_build_new_gcc",
+  "runner_bytes": 2716320,
+  "runner_sha256": "cead58fed039fff1249180c136002ea7d5094b51418b051f1ac4e53cc905d0db",
+  "verfiles_sha256": "892924601071748f7b4e713c632144ebe0ea965b72a02cad1fc28fdd4a1ec226",
+  "verilator_arguments": "-GGEMV_ENABLE=1'b1 --cc --exe --build --timing -Wall -Wno-UNUSED -Wno-UNDRIVEN --x-assign fast --x-initial fast -I../common/src -DSFU_SYNTH_NO_DPI -GSYSTOLIC_ARCH_MODE=1 -GSFU_SYNTH_MODE=1 -GHELPER_SYNTH_MODE=1 -GFETCH_BUFFER_ENABLE=1'b1 -GDRAM_SIZE=1073741824 -I../common/src/include -I../common/src/systolic --top-module taccel_top --assert --Mdir $SCRATCH/build-new-gcc/run_program_synth"
+ },
+ "parent-gcc": {
+  "compile_commands_by_flags": {
+   "Verilator runtime (verilated*.cpp): -Os -O2": 3,
+   "model, fast part: -Os -O2": 36,
+   "model, slow part: -O2": 39,
+   "precompiled header, fast part: -Os -O2": 1,
+   "precompiled header, slow part: -O2": 1,
+   "the runner's own file (run_program.cpp): -O2 -Os": 1
+  },
+  "job": "02_build_parent_gcc",
+  "runner_bytes": 2710544,
+  "runner_sha256": "b67157fc859f581dd2abcca53173cc045d7e386f68b62a627ce58ab1c7529cfc",
+  "verfiles_sha256": "25e5449d466978753afc8620742fb889e8a492507a8f882dcd451f91e0b4d740",
+  "verilator_arguments": "-GGEMV_ENABLE=1'b1 --cc --exe --build --timing -Wall -Wno-UNUSED -Wno-UNDRIVEN --x-assign fast --x-initial fast -I../common/src -DSFU_SYNTH_NO_DPI -GSYSTOLIC_ARCH_MODE=1 -GSFU_SYNTH_MODE=1 -GHELPER_SYNTH_MODE=1 -GFETCH_BUFFER_ENABLE=1'b1 -GDRAM_SIZE=1073741824 -I../common/src/include -I../common/src/systolic --top-module taccel_top --assert --Mdir $SCRATCH/build-parent-gcc/run_program_synth"
+ }
+}

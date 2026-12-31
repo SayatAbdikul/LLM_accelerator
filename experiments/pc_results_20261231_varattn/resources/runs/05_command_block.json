@@ -1,0 +1,46 @@
+{
+ "argv": [
+  "bash",
+  "scripts/05_command_block.sh"
+ ],
+ "cpu": 8,
+ "cpu_choice": {
+  "busy_percent": [
+   0.0,
+   0.0
+  ],
+  "kind": "P-core, both threads idle",
+  "waited_s": 1
+ },
+ "cwd": "<results>",
+ "disk_after": 1249876034,
+ "disk_before": 1242761282,
+ "disk_peak_sampled": 1249876034,
+ "exit_code": 0,
+ "finished": "2026-12-31T23:21:47+0500",
+ "hard_cap": 8000000000,
+ "harness_sha256": "531b1a494382dcb877ba35f70365f15c0143aec6e32dff585bb85ac11a3b8c20",
+ "killed": null,
+ "loadavg_end": [
+  4.27880859375,
+  4.1728515625,
+  3.9345703125
+ ],
+ "loadavg_start": [
+  4.2158203125,
+  4.15869140625,
+  3.9287109375
+ ],
+ "name": "05_command_block",
+ "over_plan_cap": false,
+ "peak_rss_by_name": {
+  "bash": 3657728,
+  "python": 624132096
+ },
+ "peak_session_rss_bytes": 627789824,
+ "plan_cap": 8000000000,
+ "started": "2026-12-31T23:21:41+0500",
+ "swap_used_after": 8589930496,
+ "swap_used_before": 8589930496,
+ "wall_seconds": 6.103
+}

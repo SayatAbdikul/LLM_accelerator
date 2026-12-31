@@ -1,0 +1,6 @@
+main checkout: branch main, HEAD c4eb083b782fca8ddf11956154328b18c407e8ca, 0 changed files, 1 worktree (the two scratch worktrees were removed with git worktree remove --force, then git worktree prune)
+origin/main, fetched only and not merged: ba01f9538280360bfe42e2590360f2017d0db543
+scratch folder of this experiment: emptied (0 files left)
+results folder without the ZIP: 2448617472 bytes allocated (du -s -B1); kept_replay 1337540608; work 1108803584
+with the 76511298 bytes of the earlier runs: 2525128770 of 8000000000
+report: Final state: scratch emptied, both worktrees removed, the main checkout unchanged at `c4eb083` on `main` and clean (`origin/main` only fetched). The results folder holds 2,448,617,472 bytes without the ZIP (kept replay 1,337,540,608, stored outputs and records 1,108,803,584); with the earlier 76,511,298 bytes that is **2,525,128,770 of 8,000,000,000**.

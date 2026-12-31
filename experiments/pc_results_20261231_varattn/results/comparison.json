@@ -1,0 +1,4635 @@
+{
+ "archived_control": {
+  "archived_fixed_decode_cycles_total": 334183023,
+  "block_record_differences": {},
+  "block_record_fields_left_out": [
+   "attempt",
+   "companion_seconds",
+   "compile_seconds",
+   "peak_rss_bytes",
+   "runner",
+   "seconds",
+   "wall_time_s"
+  ],
+  "block_records_compared": [
+   "b16_array/block_0",
+   "b16_vector/block_0",
+   "b16_vector/block_254",
+   "b16_vector/block_510",
+   "b16_vector/block_62"
+  ],
+  "columns_not_compared": [
+   "hardware_seconds",
+   "software_seconds",
+   "tag"
+  ],
+  "fixed_columns_compared": 41,
+  "fixed_rows_compared": 9,
+  "fixed_table_differences": [],
+  "plan_b16_array_equals_archived": true,
+  "plan_b16_vector_equals_archived": true,
+  "software_history_equals_archived": true,
+  "stock_outputs_equal_archived": true,
+  "stock_rows_compared": 3,
+  "stock_table_differences": [],
+  "table_sha256": "69f252ceca7dbbecfa79bed2a723c95acc41c325ff0dfa08f49447e5dbe6425b"
+ },
+ "batch": 16,
+ "blocks_run": [
+  [
+   0,
+   1,
+   2
+  ],
+  [
+   62,
+   63
+  ],
+  [
+   254,
+   255
+  ],
+  [
+   510,
+   511
+  ]
+ ],
+ "cache_continuity": [
+  {
+   "as_required": true,
+   "input_kv_sha256": "empty",
+   "position": 0,
+   "schedule": "b16_vector",
+   "source": "empty"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "512c06af7a518daa633ae1d757fe37f4ba146dcdd3eff06901ec6a7cd2077f91",
+   "position": 1,
+   "schedule": "b16_vector",
+   "source": "this schedule's own hardware output of position 0"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "68f39e4b5ea7f15d96ec97f0d229ed382575192028020512377337f2a096d2d4",
+   "position": 2,
+   "schedule": "b16_vector",
+   "source": "this schedule's own hardware output of position 1"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "ac902bf48070aca016f3305d4b70c1f9842c3cdd6ae95ccbddfdb3336f77973b",
+   "position": 62,
+   "schedule": "b16_vector",
+   "source": "software checkpoint after 62 tokens"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "7eac22850c17ff6cc0cc555a8202b3d272f0f77cdc54cfb6d197b10a7493a4cf",
+   "position": 63,
+   "schedule": "b16_vector",
+   "source": "this schedule's own hardware output of position 62"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "666040f7d18ac8e8cfd86c2a87932754d669587f8c03f339abf2baf3cdba5322",
+   "position": 254,
+   "schedule": "b16_vector",
+   "source": "software checkpoint after 254 tokens"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "739e452180af769851dab7a97f507df82cac27980f14c16c397fa5c0a11e5e12",
+   "position": 255,
+   "schedule": "b16_vector",
+   "source": "this schedule's own hardware output of position 254"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "1a8d1d349c9be67f7e1ebce9dafee0f0054af4b7d2308b93ce15d73745cea0bc",
+   "position": 510,
+   "schedule": "b16_vector",
+   "source": "software checkpoint after 510 tokens"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "276cde65d02fdb07f9307f444d315b5e1b7e3b3f4c6d972758bfb3bbc41e2917",
+   "position": 511,
+   "schedule": "b16_vector",
+   "source": "this schedule's own hardware output of position 510"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "empty",
+   "position": 0,
+   "schedule": "b16_array@on",
+   "source": "empty"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "512c06af7a518daa633ae1d757fe37f4ba146dcdd3eff06901ec6a7cd2077f91",
+   "position": 1,
+   "schedule": "b16_array@on",
+   "source": "this schedule's own hardware output of position 0"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "68f39e4b5ea7f15d96ec97f0d229ed382575192028020512377337f2a096d2d4",
+   "position": 2,
+   "schedule": "b16_array@on",
+   "source": "this schedule's own hardware output of position 1"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "empty",
+   "position": 0,
+   "schedule": "b16_variable",
+   "source": "empty"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "512c06af7a518daa633ae1d757fe37f4ba146dcdd3eff06901ec6a7cd2077f91",
+   "position": 1,
+   "schedule": "b16_variable",
+   "source": "this schedule's own hardware output of position 0"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "68f39e4b5ea7f15d96ec97f0d229ed382575192028020512377337f2a096d2d4",
+   "position": 2,
+   "schedule": "b16_variable",
+   "source": "this schedule's own hardware output of position 1"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "ac902bf48070aca016f3305d4b70c1f9842c3cdd6ae95ccbddfdb3336f77973b",
+   "position": 62,
+   "schedule": "b16_variable",
+   "source": "software checkpoint after 62 tokens"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "7eac22850c17ff6cc0cc555a8202b3d272f0f77cdc54cfb6d197b10a7493a4cf",
+   "position": 63,
+   "schedule": "b16_variable",
+   "source": "this schedule's own hardware output of position 62"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "666040f7d18ac8e8cfd86c2a87932754d669587f8c03f339abf2baf3cdba5322",
+   "position": 254,
+   "schedule": "b16_variable",
+   "source": "software checkpoint after 254 tokens"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "739e452180af769851dab7a97f507df82cac27980f14c16c397fa5c0a11e5e12",
+   "position": 255,
+   "schedule": "b16_variable",
+   "source": "this schedule's own hardware output of position 254"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "1a8d1d349c9be67f7e1ebce9dafee0f0054af4b7d2308b93ce15d73745cea0bc",
+   "position": 510,
+   "schedule": "b16_variable",
+   "source": "software checkpoint after 510 tokens"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "276cde65d02fdb07f9307f444d315b5e1b7e3b3f4c6d972758bfb3bbc41e2917",
+   "position": 511,
+   "schedule": "b16_variable",
+   "source": "this schedule's own hardware output of position 510"
+  }
+ ],
+ "checks": [
+  {
+   "check": "fixed schedule options",
+   "passed": true
+  },
+  {
+   "check": "variable schedule options",
+   "passed": true
+  },
+  {
+   "check": "compiler event",
+   "passed": true
+  },
+  {
+   "check": "every decode product on the vector unit",
+   "passed": true
+  },
+  {
+   "check": "fixed and variable plans equal apart from the instruction templates",
+   "passed": true
+  },
+  {
+   "check": "weights and prefill program identical across the plans",
+   "passed": true
+  },
+  {
+   "check": "software history: complete, negative control, same model and weights",
+   "passed": true
+  },
+  {
+   "check": "software history made with the stock program compiled here",
+   "passed": true
+  },
+  {
+   "check": "data address record: largest default of the original plans, covers every schedule",
+   "passed": true
+  },
+  {
+   "check": "original data address 3577312 from the ten original batch-16 plans",
+   "passed": true
+  },
+  {
+   "check": "b16_vector block_0.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "b16_vector block_254.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "b16_vector block_510.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "b16_vector block_62.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "b16_variable block_0.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "b16_variable block_254.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "b16_variable block_510.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "b16_variable block_62.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on block_0.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "the two schedules cover the same positions",
+   "passed": true
+  },
+  {
+   "check": "nine positions per vector schedule",
+   "passed": true
+  },
+  {
+   "check": "one runner for every step",
+   "passed": true
+  },
+  {
+   "check": "runner configuration: vector unit explicit, synthesizable helper and SFU, fetch buffer",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p0 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p0 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p0: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p0: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p0: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p0: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p0: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p0: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p1 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p1 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p1: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p1: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p1: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p1: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p1: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p1: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p2 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p2 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p2: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p2: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p2: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p2: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p2: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p2: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p62 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p62 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p62: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p62: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p62: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p62: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p62: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p62: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p63 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p63 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p63: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p63: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p63: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p63: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p63: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p63: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p254 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p254 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p254: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p254: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p254: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p254: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p254: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p254: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p255 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p255 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p255: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p255: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p255: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p255: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p255: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p255: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p510 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p510 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p510: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p510: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p510: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p510: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p510: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p510: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p511 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p511 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p511: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p511: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p511: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p511: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p511: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p511: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p0 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p0 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p0: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p0: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p0: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p0: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p0: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p0: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p1 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p1 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p1: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p1: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p1: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p1: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p1: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p1: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p2 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p2 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p2: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p2: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p2: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p2: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p2: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p2: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p0 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p0 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p0: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p0: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p0: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p0: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p0: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p0: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p1 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p1 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p1: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p1: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p1: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p1: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p1: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p1: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p2 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p2 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p2: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p2: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p2: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p2: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p2: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p2: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p254 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p254 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p254: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p254: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p254: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p254: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p254: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p254: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p255 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p255 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p255: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p255: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p255: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p255: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p255: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p255: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511 halted without fault",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p0: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p1: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p2: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p62: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p63: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p254: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p255: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p510: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_vector p511: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p0: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p1: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_array@on p2: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p0: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p1: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p2: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p254: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p255: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511: input cache",
+   "passed": true
+  },
+  {
+   "check": "p0: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "p0: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p0: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p0: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "p0: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "p0: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "p0: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "prefill programs identical",
+   "passed": true
+  },
+  {
+   "check": "prefill: no vector work, same counters",
+   "passed": true
+  },
+  {
+   "check": "p1: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "p1: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p1: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p1: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "p1: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "p1: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "p1: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "p1: fixed schedule ran at full width",
+   "passed": true
+  },
+  {
+   "check": "p1: variable schedule width",
+   "passed": true
+  },
+  {
+   "check": "p1: instruction words differing between the schedules",
+   "passed": true
+  },
+  {
+   "check": "p1: programs identical exactly when the live keys fill the window",
+   "passed": true
+  },
+  {
+   "check": "p1: vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "p1: variable vector busy cycles proportional to the tiles",
+   "passed": true
+  },
+  {
+   "check": "p1: DMA read bytes saved equal the shortened loads",
+   "passed": true
+  },
+  {
+   "check": "p1: fixed vector busy cycles",
+   "passed": true
+  },
+  {
+   "check": "p1: variable vector busy cycles",
+   "passed": true
+  },
+  {
+   "check": "p2: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "p2: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p2: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p2: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "p2: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "p2: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "p2: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "p2: fixed schedule ran at full width",
+   "passed": true
+  },
+  {
+   "check": "p2: variable schedule width",
+   "passed": true
+  },
+  {
+   "check": "p2: instruction words differing between the schedules",
+   "passed": true
+  },
+  {
+   "check": "p2: programs identical exactly when the live keys fill the window",
+   "passed": true
+  },
+  {
+   "check": "p2: vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "p2: variable vector busy cycles proportional to the tiles",
+   "passed": true
+  },
+  {
+   "check": "p2: DMA read bytes saved equal the shortened loads",
+   "passed": true
+  },
+  {
+   "check": "p2: fixed vector busy cycles",
+   "passed": true
+  },
+  {
+   "check": "p2: variable vector busy cycles",
+   "passed": true
+  },
+  {
+   "check": "p62: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: fixed schedule ran at full width",
+   "passed": true
+  },
+  {
+   "check": "p62: variable schedule width",
+   "passed": true
+  },
+  {
+   "check": "p62: instruction words differing between the schedules",
+   "passed": true
+  },
+  {
+   "check": "p62: programs identical exactly when the live keys fill the window",
+   "passed": true
+  },
+  {
+   "check": "p62: vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "p62: variable vector busy cycles proportional to the tiles",
+   "passed": true
+  },
+  {
+   "check": "p62: DMA read bytes saved equal the shortened loads",
+   "passed": true
+  },
+  {
+   "check": "p62: fixed vector busy cycles",
+   "passed": true
+  },
+  {
+   "check": "p62: variable vector busy cycles",
+   "passed": true
+  },
+  {
+   "check": "p63: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: fixed schedule ran at full width",
+   "passed": true
+  },
+  {
+   "check": "p63: variable schedule width",
+   "passed": true
+  },
+  {
+   "check": "p63: instruction words differing between the schedules",
+   "passed": true
+  },
+  {
+   "check": "p63: programs identical exactly when the live keys fill the window",
+   "passed": true
+  },
+  {
+   "check": "p63: vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "p63: variable vector busy cycles proportional to the tiles",
+   "passed": true
+  },
+  {
+   "check": "p63: DMA read bytes saved equal the shortened loads",
+   "passed": true
+  },
+  {
+   "check": "p63: fixed vector busy cycles",
+   "passed": true
+  },
+  {
+   "check": "p63: variable vector busy cycles",
+   "passed": true
+  },
+  {
+   "check": "p254: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "p254: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p254: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p254: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "p254: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "p254: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "p254: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "p254: fixed schedule ran at full width",
+   "passed": true
+  },
+  {
+   "check": "p254: variable schedule width",
+   "passed": true
+  },
+  {
+   "check": "p254: instruction words differing between the schedules",
+   "passed": true
+  },
+  {
+   "check": "p254: programs identical exactly when the live keys fill the window",
+   "passed": true
+  },
+  {
+   "check": "p254: vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "p254: variable vector busy cycles proportional to the tiles",
+   "passed": true
+  },
+  {
+   "check": "p254: DMA read bytes saved equal the shortened loads",
+   "passed": true
+  },
+  {
+   "check": "p254: fixed vector busy cycles",
+   "passed": true
+  },
+  {
+   "check": "p254: variable vector busy cycles",
+   "passed": true
+  },
+  {
+   "check": "p255: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "p255: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p255: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p255: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "p255: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "p255: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "p255: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "p255: fixed schedule ran at full width",
+   "passed": true
+  },
+  {
+   "check": "p255: variable schedule width",
+   "passed": true
+  },
+  {
+   "check": "p255: instruction words differing between the schedules",
+   "passed": true
+  },
+  {
+   "check": "p255: programs identical exactly when the live keys fill the window",
+   "passed": true
+  },
+  {
+   "check": "p255: vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "p255: variable vector busy cycles proportional to the tiles",
+   "passed": true
+  },
+  {
+   "check": "p255: DMA read bytes saved equal the shortened loads",
+   "passed": true
+  },
+  {
+   "check": "p255: fixed vector busy cycles",
+   "passed": true
+  },
+  {
+   "check": "p255: variable vector busy cycles",
+   "passed": true
+  },
+  {
+   "check": "p510: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "p510: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p510: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p510: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "p510: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "p510: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "p510: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "p510: fixed schedule ran at full width",
+   "passed": true
+  },
+  {
+   "check": "p510: variable schedule width",
+   "passed": true
+  },
+  {
+   "check": "p510: instruction words differing between the schedules",
+   "passed": true
+  },
+  {
+   "check": "p510: programs identical exactly when the live keys fill the window",
+   "passed": true
+  },
+  {
+   "check": "p510: vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "p510: variable vector busy cycles proportional to the tiles",
+   "passed": true
+  },
+  {
+   "check": "p510: DMA read bytes saved equal the shortened loads",
+   "passed": true
+  },
+  {
+   "check": "p510: counters identical at the full window",
+   "passed": true
+  },
+  {
+   "check": "p510: fixed vector busy cycles",
+   "passed": true
+  },
+  {
+   "check": "p510: variable vector busy cycles",
+   "passed": true
+  },
+  {
+   "check": "p511: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "p511: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p511: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p511: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "p511: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "p511: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "p511: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "p511: fixed schedule ran at full width",
+   "passed": true
+  },
+  {
+   "check": "p511: variable schedule width",
+   "passed": true
+  },
+  {
+   "check": "p511: instruction words differing between the schedules",
+   "passed": true
+  },
+  {
+   "check": "p511: programs identical exactly when the live keys fill the window",
+   "passed": true
+  },
+  {
+   "check": "p511: vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "p511: variable vector busy cycles proportional to the tiles",
+   "passed": true
+  },
+  {
+   "check": "p511: DMA read bytes saved equal the shortened loads",
+   "passed": true
+  },
+  {
+   "check": "p511: counters identical at the full window",
+   "passed": true
+  },
+  {
+   "check": "p511: fixed vector busy cycles",
+   "passed": true
+  },
+  {
+   "check": "p511: variable vector busy cycles",
+   "passed": true
+  },
+  {
+   "check": "stock p0: logits_identical_to_fixed",
+   "passed": true
+  },
+  {
+   "check": "stock p0: cache_identical_to_fixed",
+   "passed": true
+  },
+  {
+   "check": "stock p0: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "stock p0: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "stock p0: no vector work",
+   "passed": true
+  },
+  {
+   "check": "stock p1: logits_identical_to_fixed",
+   "passed": true
+  },
+  {
+   "check": "stock p1: cache_identical_to_fixed",
+   "passed": true
+  },
+  {
+   "check": "stock p1: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "stock p1: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "stock p1: no vector work",
+   "passed": true
+  },
+  {
+   "check": "stock p2: logits_identical_to_fixed",
+   "passed": true
+  },
+  {
+   "check": "stock p2: cache_identical_to_fixed",
+   "passed": true
+  },
+  {
+   "check": "stock p2: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "stock p2: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "stock p2: no vector work",
+   "passed": true
+  },
+  {
+   "check": "a stock record for every position off the software history",
+   "passed": true
+  },
+  {
+   "check": "fixed control equals the archived table",
+   "passed": true
+  },
+  {
+   "check": "stock program and outputs equal the archived rows",
+   "passed": true
+  },
+  {
+   "check": "block records of the fixed control equal the archived records",
+   "passed": true
+  },
+  {
+   "check": "plan b16_vector equals the archived plan",
+   "passed": true
+  },
+  {
+   "check": "plan b16_array equals the archived plan",
+   "passed": true
+  },
+  {
+   "check": "software history equals the archived record",
+   "passed": true
+  },
+  {
+   "check": "position 511 was run",
+   "passed": true
+  },
+  {
+   "check": "position 511 of the fixed control: stated program hash and cycles",
+   "passed": true
+  },
+  {
+   "check": "fixed decode cycle total equals the archived and the stated total",
+   "passed": true
+  },
+  {
+   "check": "position 63 was run",
+   "passed": true
+  },
+  {
+   "check": "64 live keys: stated vector busy cycles and DMA read bytes saved",
+   "passed": true
+  },
+  {
+   "check": "p510: identical programs and counters at the full window",
+   "passed": true
+  },
+  {
+   "check": "p511: identical programs and counters at the full window",
+   "passed": true
+  },
+  {
+   "check": "eight decode steps",
+   "passed": true
+  }
+ ],
+ "checks_failed": 0,
+ "checks_run": 381,
+ "decode_totals": {
+  "aggregate_cycle_reduction_percent": 23.79335230323774,
+  "aggregate_speedup_fixed_over_variable": 1.3122214796524716,
+  "cycles_saved": 79513344,
+  "fixed_cycles": 334183023,
+  "fixed_cycles_per_token": 2610804.8671875,
+  "note": "chip cycles are deterministic counters of the simulated design; wall and CPU seconds are this host's simulator speed and say nothing about the chip",
+  "positions": [
+   1,
+   2,
+   62,
+   63,
+   254,
+   255,
+   510,
+   511
+  ],
+  "simulator_user_seconds": {
+   "fixed": 2769.8608679999998,
+   "variable": 2130.19123
+  },
+  "simulator_wall_seconds": {
+   "fixed": 2854.8914550479967,
+   "variable": 2163.8589751694817
+  },
+  "steps": 8,
+  "tokens": 128,
+  "variable_cycles": 254669679,
+  "variable_cycles_per_token": 1989606.8671875
+ },
+ "failures": [],
+ "fixed_against_variable": [
+  {
+   "cache_bytes_compared": 301989888,
+   "cache_identical": true,
+   "counters_differing": [],
+   "cycle_reduction_percent": 0.0,
+   "cycles": [
+    46191466,
+    46191466
+   ],
+   "cycles_saved": 0,
+   "deterministic_counters_identical": true,
+   "dma_read_bytes": [
+    300770880,
+    300770880
+   ],
+   "dma_read_bytes_saved": 0,
+   "dma_write_bytes": [
+    10851520,
+    10851520
+   ],
+   "fixed_to_variable_cycle_ratio": 1.0,
+   "hardware_against_plain_software": [
+    "within the GELU band: logits or cache differ from the plain software run",
+    "within the GELU band: logits or cache differ from the plain software run"
+   ],
+   "input_cache_identical": true,
+   "input_on_software_history": [
+    true,
+    true
+   ],
+   "input_source_identical": true,
+   "kv_sha256": [
+    "512c06af7a518daa633ae1d757fe37f4ba146dcdd3eff06901ec6a7cd2077f91",
+    "512c06af7a518daa633ae1d757fe37f4ba146dcdd3eff06901ec6a7cd2077f91"
+   ],
+   "live_keys": null,
+   "logit_rows_compared": 1,
+   "logit_words_compared": 50257,
+   "logits_identical": true,
+   "logits_sha256": [
+    "8e79a1a80842085dc3fc744339acdb178d3792b113dd1e2aad5a7825b270febd",
+    "8e79a1a80842085dc3fc744339acdb178d3792b113dd1e2aad5a7825b270febd"
+   ],
+   "position": 0,
+   "program_identical": true,
+   "software_equals_history": [
+    true,
+    true
+   ],
+   "software_image_identical": true,
+   "software_outputs_identical": true,
+   "stream": "prefill",
+   "tiles": null,
+   "tokens_identical": true,
+   "vector_busy_cycles": [
+    0,
+    0
+   ],
+   "vector_dispatches": [
+    0,
+    0
+   ],
+   "weights_identical": true,
+   "whole_data_image_identical": true
+  },
+  {
+   "cache_bytes_compared": 301989888,
+   "cache_identical": true,
+   "counters_differing": [
+    "array_steps",
+    "busy_cycles",
+    "cycles",
+    "dma",
+    "fetch_ar_stall_cycles",
+    "port_a",
+    "sram_accesses",
+    "sync_wait_cycles",
+    "systolic_phases",
+    "vector_busy_cycles"
+   ],
+   "cycle_reduction_percent": 40.28275505419552,
+   "cycles": [
+    40822471,
+    24378055
+   ],
+   "cycles_saved": 16444416,
+   "deterministic_counters_identical": false,
+   "differing_words_all_at_attention_sites": true,
+   "dma_read_bytes": [
+    299919744,
+    151357824
+   ],
+   "dma_read_bytes_saved": 148561920,
+   "dma_write_bytes": [
+    12359680,
+    12359680
+   ],
+   "fixed_runtime_values": {
+    "av": {
+     "31": 2304
+    },
+    "dequant": {
+     "31": 2304
+    },
+    "key": {
+     "2048": 2304
+    },
+    "quant": {
+     "31": 2304
+    },
+    "scale": {
+     "64": 2304
+    },
+    "score": {
+     "31": 2304
+    },
+    "value": {
+     "2048": 2304
+    }
+   },
+   "fixed_sites_equal_template": true,
+   "fixed_to_variable_cycle_ratio": 1.674558163069203,
+   "hardware_against_plain_software": [
+    "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+    "within the GELU band: logits and cache equal the plain software run; scratch tensors differ"
+   ],
+   "input_cache_identical": true,
+   "input_on_software_history": [
+    false,
+    false
+   ],
+   "input_source_identical": true,
+   "instruction_words": 212642,
+   "instruction_words_differing": 16128,
+   "kv_sha256": [
+    "68f39e4b5ea7f15d96ec97f0d229ed382575192028020512377337f2a096d2d4",
+    "68f39e4b5ea7f15d96ec97f0d229ed382575192028020512377337f2a096d2d4"
+   ],
+   "live_keys": 2,
+   "load_bytes_saved_by_width": 148561920,
+   "logit_rows_compared": 16,
+   "logit_words_compared": 804112,
+   "logits_identical": true,
+   "logits_sha256": [
+    "a5d61f064de1ac1a6cc522b055c708442526cea120f9277d4dce6fc80bcfbc28",
+    "a5d61f064de1ac1a6cc522b055c708442526cea120f9277d4dce6fc80bcfbc28"
+   ],
+   "position": 1,
+   "program_identical": false,
+   "software_equals_history": [
+    false,
+    false
+   ],
+   "software_image_identical": true,
+   "software_outputs_identical": true,
+   "stream": "decode",
+   "tiles": 1,
+   "tokens_identical": true,
+   "variable_runtime_values": {
+    "av": {
+     "0": 2304
+    },
+    "dequant": {
+     "0": 2304
+    },
+    "key": {
+     "64": 2304
+    },
+    "quant": {
+     "0": 2304
+    },
+    "scale": {
+     "2": 2304
+    },
+    "score": {
+     "0": 2304
+    },
+    "value": {
+     "64": 2304
+    }
+   },
+   "variable_sites_at_width_for_live_keys": true,
+   "variable_sites_differing_from_template": 16128,
+   "variable_vector_busy_expected": 177408,
+   "vector_busy_cycles": [
+    5677056,
+    177408
+   ],
+   "vector_dispatches": [
+    2304,
+    2304
+   ],
+   "weights_identical": true,
+   "whole_data_image_identical": true
+  },
+  {
+   "cache_bytes_compared": 301989888,
+   "cache_identical": true,
+   "counters_differing": [
+    "array_steps",
+    "busy_cycles",
+    "cycles",
+    "dma",
+    "fetch_ar_stall_cycles",
+    "port_a",
+    "sram_accesses",
+    "sync_wait_cycles",
+    "systolic_phases",
+    "vector_busy_cycles"
+   ],
+   "cycle_reduction_percent": 40.27820553033891,
+   "cycles": [
+    40827082,
+    24382666
+   ],
+   "cycles_saved": 16444416,
+   "deterministic_counters_identical": false,
+   "differing_words_all_at_attention_sites": true,
+   "dma_read_bytes": [
+    299919744,
+    151357824
+   ],
+   "dma_read_bytes_saved": 148561920,
+   "dma_write_bytes": [
+    12359680,
+    12359680
+   ],
+   "fixed_runtime_values": {
+    "av": {
+     "31": 2304
+    },
+    "dequant": {
+     "31": 2304
+    },
+    "key": {
+     "2048": 2304
+    },
+    "quant": {
+     "31": 2304
+    },
+    "scale": {
+     "64": 2304
+    },
+    "score": {
+     "31": 2304
+    },
+    "value": {
+     "2048": 2304
+    }
+   },
+   "fixed_sites_equal_template": true,
+   "fixed_to_variable_cycle_ratio": 1.6744305975400722,
+   "hardware_against_plain_software": [
+    "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+    "within the GELU band: logits and cache equal the plain software run; scratch tensors differ"
+   ],
+   "input_cache_identical": true,
+   "input_on_software_history": [
+    false,
+    false
+   ],
+   "input_source_identical": true,
+   "instruction_words": 212642,
+   "instruction_words_differing": 16128,
+   "kv_sha256": [
+    "87a5b6e69b575236e0ffd15d9e1b4525d3874889bb6f36c47910a778f748c9d2",
+    "87a5b6e69b575236e0ffd15d9e1b4525d3874889bb6f36c47910a778f748c9d2"
+   ],
+   "live_keys": 3,
+   "load_bytes_saved_by_width": 148561920,
+   "logit_rows_compared": 16,
+   "logit_words_compared": 804112,
+   "logits_identical": true,
+   "logits_sha256": [
+    "355cc40c48da829d967a1a2a3224eb4f551ad5a3a602ac972a1dad434325c70f",
+    "355cc40c48da829d967a1a2a3224eb4f551ad5a3a602ac972a1dad434325c70f"
+   ],
+   "position": 2,
+   "program_identical": false,
+   "software_equals_history": [
+    false,
+    false
+   ],
+   "software_image_identical": true,
+   "software_outputs_identical": true,
+   "stream": "decode",
+   "tiles": 1,
+   "tokens_identical": true,
+   "variable_runtime_values": {
+    "av": {
+     "0": 2304
+    },
+    "dequant": {
+     "0": 2304
+    },
+    "key": {
+     "64": 2304
+    },
+    "quant": {
+     "0": 2304
+    },
+    "scale": {
+     "2": 2304
+    },
+    "score": {
+     "0": 2304
+    },
+    "value": {
+     "64": 2304
+    }
+   },
+   "variable_sites_at_width_for_live_keys": true,
+   "variable_sites_differing_from_template": 16128,
+   "variable_vector_busy_expected": 177408,
+   "vector_busy_cycles": [
+    5677056,
+    177408
+   ],
+   "vector_dispatches": [
+    2304,
+    2304
+   ],
+   "weights_identical": true,
+   "whole_data_image_identical": true
+  },
+  {
+   "cache_bytes_compared": 301989888,
+   "cache_identical": true,
+   "counters_differing": [
+    "array_steps",
+    "busy_cycles",
+    "cycles",
+    "dma",
+    "fetch_ar_stall_cycles",
+    "port_a",
+    "sram_accesses",
+    "sync_wait_cycles",
+    "systolic_phases",
+    "vector_busy_cycles"
+   ],
+   "cycle_reduction_percent": 36.09192543247332,
+   "cycles": [
+    41103576,
+    26268504
+   ],
+   "cycles_saved": 14835072,
+   "deterministic_counters_identical": false,
+   "differing_words_all_at_attention_sites": true,
+   "dma_read_bytes": [
+    299919744,
+    165734784
+   ],
+   "dma_read_bytes_saved": 134184960,
+   "dma_write_bytes": [
+    12359680,
+    12359680
+   ],
+   "fixed_runtime_values": {
+    "av": {
+     "31": 2304
+    },
+    "dequant": {
+     "31": 2304
+    },
+    "key": {
+     "2048": 2304
+    },
+    "quant": {
+     "31": 2304
+    },
+    "scale": {
+     "64": 2304
+    },
+    "score": {
+     "31": 2304
+    },
+    "value": {
+     "2048": 2304
+    }
+   },
+   "fixed_sites_equal_template": true,
+   "fixed_to_variable_cycle_ratio": 1.5647475014184287,
+   "hardware_against_plain_software": [
+    "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+    "within the GELU band: logits and cache equal the plain software run; scratch tensors differ"
+   ],
+   "input_cache_identical": true,
+   "input_on_software_history": [
+    true,
+    true
+   ],
+   "input_source_identical": true,
+   "instruction_words": 212642,
+   "instruction_words_differing": 16128,
+   "kv_sha256": [
+    "7eac22850c17ff6cc0cc555a8202b3d272f0f77cdc54cfb6d197b10a7493a4cf",
+    "7eac22850c17ff6cc0cc555a8202b3d272f0f77cdc54cfb6d197b10a7493a4cf"
+   ],
+   "live_keys": 63,
+   "load_bytes_saved_by_width": 134184960,
+   "logit_rows_compared": 16,
+   "logit_words_compared": 804112,
+   "logits_identical": true,
+   "logits_sha256": [
+    "f39221c17f4c62611459788fbcb31b046fac1cea132714b4c5381926ac577acb",
+    "f39221c17f4c62611459788fbcb31b046fac1cea132714b4c5381926ac577acb"
+   ],
+   "position": 62,
+   "program_identical": false,
+   "software_equals_history": [
+    true,
+    true
+   ],
+   "software_image_identical": true,
+   "software_outputs_identical": true,
+   "stream": "decode",
+   "tiles": 4,
+   "tokens_identical": true,
+   "variable_runtime_values": {
+    "av": {
+     "3": 2304
+    },
+    "dequant": {
+     "3": 2304
+    },
+    "key": {
+     "256": 2304
+    },
+    "quant": {
+     "3": 2304
+    },
+    "scale": {
+     "8": 2304
+    },
+    "score": {
+     "3": 2304
+    },
+    "value": {
+     "256": 2304
+    }
+   },
+   "variable_sites_at_width_for_live_keys": true,
+   "variable_sites_differing_from_template": 16128,
+   "variable_vector_busy_expected": 709632,
+   "vector_busy_cycles": [
+    5677056,
+    709632
+   ],
+   "vector_dispatches": [
+    2304,
+    2304
+   ],
+   "weights_identical": true,
+   "whole_data_image_identical": true
+  },
+  {
+   "cache_bytes_compared": 301989888,
+   "cache_identical": true,
+   "counters_differing": [
+    "array_steps",
+    "busy_cycles",
+    "cycles",
+    "dma",
+    "fetch_ar_stall_cycles",
+    "port_a",
+    "sram_accesses",
+    "sync_wait_cycles",
+    "systolic_phases",
+    "vector_busy_cycles"
+   ],
+   "cycle_reduction_percent": 36.08789465120155,
+   "cycles": [
+    41108167,
+    26273095
+   ],
+   "cycles_saved": 14835072,
+   "deterministic_counters_identical": false,
+   "differing_words_all_at_attention_sites": true,
+   "dma_read_bytes": [
+    299919744,
+    165734784
+   ],
+   "dma_read_bytes_saved": 134184960,
+   "dma_write_bytes": [
+    12359680,
+    12359680
+   ],
+   "fixed_runtime_values": {
+    "av": {
+     "31": 2304
+    },
+    "dequant": {
+     "31": 2304
+    },
+    "key": {
+     "2048": 2304
+    },
+    "quant": {
+     "31": 2304
+    },
+    "scale": {
+     "64": 2304
+    },
+    "score": {
+     "31": 2304
+    },
+    "value": {
+     "2048": 2304
+    }
+   },
+   "fixed_sites_equal_template": true,
+   "fixed_to_variable_cycle_ratio": 1.5646488165935533,
+   "hardware_against_plain_software": [
+    "within the GELU band: logits or cache differ from the plain software run",
+    "within the GELU band: logits or cache differ from the plain software run"
+   ],
+   "input_cache_identical": true,
+   "input_on_software_history": [
+    true,
+    true
+   ],
+   "input_source_identical": true,
+   "instruction_words": 212642,
+   "instruction_words_differing": 16128,
+   "kv_sha256": [
+    "8a93f1be5dc97150a3dfdabe8d4d04ee0619693fcdb2cc9adbc1706bb235793c",
+    "8a93f1be5dc97150a3dfdabe8d4d04ee0619693fcdb2cc9adbc1706bb235793c"
+   ],
+   "live_keys": 64,
+   "load_bytes_saved_by_width": 134184960,
+   "logit_rows_compared": 16,
+   "logit_words_compared": 804112,
+   "logits_identical": true,
+   "logits_sha256": [
+    "c3f5aece9658f13a157c365ce66799d424da992affb7074e2320b0e4c5f065d2",
+    "c3f5aece9658f13a157c365ce66799d424da992affb7074e2320b0e4c5f065d2"
+   ],
+   "position": 63,
+   "program_identical": false,
+   "software_equals_history": [
+    true,
+    true
+   ],
+   "software_image_identical": true,
+   "software_outputs_identical": true,
+   "stream": "decode",
+   "tiles": 4,
+   "tokens_identical": true,
+   "variable_runtime_values": {
+    "av": {
+     "3": 2304
+    },
+    "dequant": {
+     "3": 2304
+    },
+    "key": {
+     "256": 2304
+    },
+    "quant": {
+     "3": 2304
+    },
+    "scale": {
+     "8": 2304
+    },
+    "score": {
+     "3": 2304
+    },
+    "value": {
+     "256": 2304
+    }
+   },
+   "variable_sites_at_width_for_live_keys": true,
+   "variable_sites_differing_from_template": 16128,
+   "variable_vector_busy_expected": 709632,
+   "vector_busy_cycles": [
+    5677056,
+    709632
+   ],
+   "vector_dispatches": [
+    2304,
+    2304
+   ],
+   "weights_identical": true,
+   "whole_data_image_identical": true
+  },
+  {
+   "cache_bytes_compared": 301989888,
+   "cache_identical": true,
+   "counters_differing": [
+    "array_steps",
+    "busy_cycles",
+    "cycles",
+    "dma",
+    "fetch_ar_stall_cycles",
+    "port_a",
+    "sram_accesses",
+    "sync_wait_cycles",
+    "systolic_phases",
+    "vector_busy_cycles"
+   ],
+   "cycle_reduction_percent": 20.189391289846895,
+   "cycles": [
+    41988309,
+    33511125
+   ],
+   "cycles_saved": 8477184,
+   "deterministic_counters_identical": false,
+   "differing_words_all_at_attention_sites": true,
+   "dma_read_bytes": [
+    299919744,
+    223242624
+   ],
+   "dma_read_bytes_saved": 76677120,
+   "dma_write_bytes": [
+    12359680,
+    12359680
+   ],
+   "fixed_runtime_values": {
+    "av": {
+     "31": 2304
+    },
+    "dequant": {
+     "31": 2304
+    },
+    "key": {
+     "2048": 2304
+    },
+    "quant": {
+     "31": 2304
+    },
+    "scale": {
+     "64": 2304
+    },
+    "score": {
+     "31": 2304
+    },
+    "value": {
+     "2048": 2304
+    }
+   },
+   "fixed_sites_equal_template": true,
+   "fixed_to_variable_cycle_ratio": 1.2529662612043015,
+   "hardware_against_plain_software": [
+    "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+    "within the GELU band: logits and cache equal the plain software run; scratch tensors differ"
+   ],
+   "input_cache_identical": true,
+   "input_on_software_history": [
+    true,
+    true
+   ],
+   "input_source_identical": true,
+   "instruction_words": 212642,
+   "instruction_words_differing": 16128,
+   "kv_sha256": [
+    "739e452180af769851dab7a97f507df82cac27980f14c16c397fa5c0a11e5e12",
+    "739e452180af769851dab7a97f507df82cac27980f14c16c397fa5c0a11e5e12"
+   ],
+   "live_keys": 255,
+   "load_bytes_saved_by_width": 76677120,
+   "logit_rows_compared": 16,
+   "logit_words_compared": 804112,
+   "logits_identical": true,
+   "logits_sha256": [
+    "229607835e3a84e9fd4d716c3f463f8bbde7bc5ae621feb246a86ef06221b55b",
+    "229607835e3a84e9fd4d716c3f463f8bbde7bc5ae621feb246a86ef06221b55b"
+   ],
+   "position": 254,
+   "program_identical": false,
+   "software_equals_history": [
+    true,
+    true
+   ],
+   "software_image_identical": true,
+   "software_outputs_identical": true,
+   "stream": "decode",
+   "tiles": 16,
+   "tokens_identical": true,
+   "variable_runtime_values": {
+    "av": {
+     "15": 2304
+    },
+    "dequant": {
+     "15": 2304
+    },
+    "key": {
+     "1024": 2304
+    },
+    "quant": {
+     "15": 2304
+    },
+    "scale": {
+     "32": 2304
+    },
+    "score": {
+     "15": 2304
+    },
+    "value": {
+     "1024": 2304
+    }
+   },
+   "variable_sites_at_width_for_live_keys": true,
+   "variable_sites_differing_from_template": 16128,
+   "variable_vector_busy_expected": 2838528,
+   "vector_busy_cycles": [
+    5677056,
+    2838528
+   ],
+   "vector_dispatches": [
+    2304,
+    2304
+   ],
+   "weights_identical": true,
+   "whole_data_image_identical": true
+  },
+  {
+   "cache_bytes_compared": 301989888,
+   "cache_identical": true,
+   "counters_differing": [
+    "array_steps",
+    "busy_cycles",
+    "cycles",
+    "dma",
+    "fetch_ar_stall_cycles",
+    "port_a",
+    "sram_accesses",
+    "sync_wait_cycles",
+    "systolic_phases",
+    "vector_busy_cycles"
+   ],
+   "cycle_reduction_percent": 20.18718210105212,
+   "cycles": [
+    41992904,
+    33515720
+   ],
+   "cycles_saved": 8477184,
+   "deterministic_counters_identical": false,
+   "differing_words_all_at_attention_sites": true,
+   "dma_read_bytes": [
+    299919744,
+    223242624
+   ],
+   "dma_read_bytes_saved": 76677120,
+   "dma_write_bytes": [
+    12359680,
+    12359680
+   ],
+   "fixed_runtime_values": {
+    "av": {
+     "31": 2304
+    },
+    "dequant": {
+     "31": 2304
+    },
+    "key": {
+     "2048": 2304
+    },
+    "quant": {
+     "31": 2304
+    },
+    "scale": {
+     "64": 2304
+    },
+    "score": {
+     "31": 2304
+    },
+    "value": {
+     "2048": 2304
+    }
+   },
+   "fixed_sites_equal_template": true,
+   "fixed_to_variable_cycle_ratio": 1.252931579569229,
+   "hardware_against_plain_software": [
+    "within the GELU band: logits or cache differ from the plain software run",
+    "within the GELU band: logits or cache differ from the plain software run"
+   ],
+   "input_cache_identical": true,
+   "input_on_software_history": [
+    true,
+    true
+   ],
+   "input_source_identical": true,
+   "instruction_words": 212642,
+   "instruction_words_differing": 16128,
+   "kv_sha256": [
+    "fc92a5f169779acc066fee85591dbd523e9a088ea096f81c0db354b3b323179f",
+    "fc92a5f169779acc066fee85591dbd523e9a088ea096f81c0db354b3b323179f"
+   ],
+   "live_keys": 256,
+   "load_bytes_saved_by_width": 76677120,
+   "logit_rows_compared": 16,
+   "logit_words_compared": 804112,
+   "logits_identical": true,
+   "logits_sha256": [
+    "a254fc49c367d0f6fea8e6eaad67f86d67211ba4da2bed35f9ee55012fa08de4",
+    "a254fc49c367d0f6fea8e6eaad67f86d67211ba4da2bed35f9ee55012fa08de4"
+   ],
+   "position": 255,
+   "program_identical": false,
+   "software_equals_history": [
+    true,
+    true
+   ],
+   "software_image_identical": true,
+   "software_outputs_identical": true,
+   "stream": "decode",
+   "tiles": 16,
+   "tokens_identical": true,
+   "variable_runtime_values": {
+    "av": {
+     "15": 2304
+    },
+    "dequant": {
+     "15": 2304
+    },
+    "key": {
+     "1024": 2304
+    },
+    "quant": {
+     "15": 2304
+    },
+    "scale": {
+     "32": 2304
+    },
+    "score": {
+     "15": 2304
+    },
+    "value": {
+     "1024": 2304
+    }
+   },
+   "variable_sites_at_width_for_live_keys": true,
+   "variable_sites_differing_from_template": 16128,
+   "variable_vector_busy_expected": 2838528,
+   "vector_busy_cycles": [
+    5677056,
+    2838528
+   ],
+   "vector_dispatches": [
+    2304,
+    2304
+   ],
+   "weights_identical": true,
+   "whole_data_image_identical": true
+  },
+  {
+   "cache_bytes_compared": 301989888,
+   "cache_identical": true,
+   "counters_differing": [],
+   "cycle_reduction_percent": 0.0,
+   "cycles": [
+    43167964,
+    43167964
+   ],
+   "cycles_saved": 0,
+   "deterministic_counters_identical": true,
+   "differing_words_all_at_attention_sites": true,
+   "dma_read_bytes": [
+    299919744,
+    299919744
+   ],
+   "dma_read_bytes_saved": 0,
+   "dma_write_bytes": [
+    12359680,
+    12359680
+   ],
+   "fixed_runtime_values": {
+    "av": {
+     "31": 2304
+    },
+    "dequant": {
+     "31": 2304
+    },
+    "key": {
+     "2048": 2304
+    },
+    "quant": {
+     "31": 2304
+    },
+    "scale": {
+     "64": 2304
+    },
+    "score": {
+     "31": 2304
+    },
+    "value": {
+     "2048": 2304
+    }
+   },
+   "fixed_sites_equal_template": true,
+   "fixed_to_variable_cycle_ratio": 1.0,
+   "hardware_against_plain_software": [
+    "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+    "within the GELU band: logits and cache equal the plain software run; scratch tensors differ"
+   ],
+   "input_cache_identical": true,
+   "input_on_software_history": [
+    true,
+    true
+   ],
+   "input_source_identical": true,
+   "instruction_words": 212642,
+   "instruction_words_differing": 0,
+   "kv_sha256": [
+    "276cde65d02fdb07f9307f444d315b5e1b7e3b3f4c6d972758bfb3bbc41e2917",
+    "276cde65d02fdb07f9307f444d315b5e1b7e3b3f4c6d972758bfb3bbc41e2917"
+   ],
+   "live_keys": 511,
+   "load_bytes_saved_by_width": 0,
+   "logit_rows_compared": 16,
+   "logit_words_compared": 804112,
+   "logits_identical": true,
+   "logits_sha256": [
+    "6cbde294932213a8da02d4eaeb53cae7a99ccacdd5865f5df64e1991bae59677",
+    "6cbde294932213a8da02d4eaeb53cae7a99ccacdd5865f5df64e1991bae59677"
+   ],
+   "position": 510,
+   "program_identical": true,
+   "software_equals_history": [
+    true,
+    true
+   ],
+   "software_image_identical": true,
+   "software_outputs_identical": true,
+   "stream": "decode",
+   "tiles": 32,
+   "tokens_identical": true,
+   "variable_runtime_values": {
+    "av": {
+     "31": 2304
+    },
+    "dequant": {
+     "31": 2304
+    },
+    "key": {
+     "2048": 2304
+    },
+    "quant": {
+     "31": 2304
+    },
+    "scale": {
+     "64": 2304
+    },
+    "score": {
+     "31": 2304
+    },
+    "value": {
+     "2048": 2304
+    }
+   },
+   "variable_sites_at_width_for_live_keys": true,
+   "variable_sites_differing_from_template": 0,
+   "variable_vector_busy_expected": 5677056,
+   "vector_busy_cycles": [
+    5677056,
+    5677056
+   ],
+   "vector_dispatches": [
+    2304,
+    2304
+   ],
+   "weights_identical": true,
+   "whole_data_image_identical": true
+  },
+  {
+   "cache_bytes_compared": 301989888,
+   "cache_identical": true,
+   "counters_differing": [],
+   "cycle_reduction_percent": 0.0,
+   "cycles": [
+    43172550,
+    43172550
+   ],
+   "cycles_saved": 0,
+   "deterministic_counters_identical": true,
+   "differing_words_all_at_attention_sites": true,
+   "dma_read_bytes": [
+    299919744,
+    299919744
+   ],
+   "dma_read_bytes_saved": 0,
+   "dma_write_bytes": [
+    12359680,
+    12359680
+   ],
+   "fixed_runtime_values": {
+    "av": {
+     "31": 2304
+    },
+    "dequant": {
+     "31": 2304
+    },
+    "key": {
+     "2048": 2304
+    },
+    "quant": {
+     "31": 2304
+    },
+    "scale": {
+     "64": 2304
+    },
+    "score": {
+     "31": 2304
+    },
+    "value": {
+     "2048": 2304
+    }
+   },
+   "fixed_sites_equal_template": true,
+   "fixed_to_variable_cycle_ratio": 1.0,
+   "hardware_against_plain_software": [
+    "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+    "within the GELU band: logits and cache equal the plain software run; scratch tensors differ"
+   ],
+   "input_cache_identical": true,
+   "input_on_software_history": [
+    true,
+    true
+   ],
+   "input_source_identical": true,
+   "instruction_words": 212642,
+   "instruction_words_differing": 0,
+   "kv_sha256": [
+    "be2cc422f0fef9e5395e494f1ed2091b3dbc3658424e3cd86723430665c98f3c",
+    "be2cc422f0fef9e5395e494f1ed2091b3dbc3658424e3cd86723430665c98f3c"
+   ],
+   "live_keys": 512,
+   "load_bytes_saved_by_width": 0,
+   "logit_rows_compared": 16,
+   "logit_words_compared": 804112,
+   "logits_identical": true,
+   "logits_sha256": [
+    "c964c50ef2b84f94b34c82f275b3ee657d087ad664482bb0891151554f79f550",
+    "c964c50ef2b84f94b34c82f275b3ee657d087ad664482bb0891151554f79f550"
+   ],
+   "position": 511,
+   "program_identical": true,
+   "software_equals_history": [
+    true,
+    true
+   ],
+   "software_image_identical": true,
+   "software_outputs_identical": true,
+   "stream": "decode",
+   "tiles": 32,
+   "tokens_identical": true,
+   "variable_runtime_values": {
+    "av": {
+     "31": 2304
+    },
+    "dequant": {
+     "31": 2304
+    },
+    "key": {
+     "2048": 2304
+    },
+    "quant": {
+     "31": 2304
+    },
+    "scale": {
+     "64": 2304
+    },
+    "score": {
+     "31": 2304
+    },
+    "value": {
+     "2048": 2304
+    }
+   },
+   "variable_sites_at_width_for_live_keys": true,
+   "variable_sites_differing_from_template": 0,
+   "variable_vector_busy_expected": 5677056,
+   "vector_busy_cycles": [
+    5677056,
+    5677056
+   ],
+   "vector_dispatches": [
+    2304,
+    2304
+   ],
+   "weights_identical": true,
+   "whole_data_image_identical": true
+  }
+ ],
+ "live_64": {
+  "cycle_reduction_percent": 36.08789465120155,
+  "cycles": [
+   41108167,
+   26273095
+  ],
+  "dma_read_bytes": [
+   299919744,
+   165734784
+  ],
+  "dma_read_bytes_saved": 134184960,
+  "expected": {
+   "dma_read_bytes_saved": 134184960,
+   "vector_busy_cycles": 709632
+  },
+  "fixed_to_variable_cycle_ratio": 1.5646488165935533,
+  "vector_busy_cycles": [
+   5677056,
+   709632
+  ]
+ },
+ "model": "gpt2",
+ "passed": true,
+ "plain_software_differences": [
+  {
+   "comparison": "within the GELU band: logits or cache differ from the plain software run",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 13186,
+     "logits": 54555,
+     "scratch": 2594429,
+     "tail": 0,
+     "weights": 0
+    },
+    "cache": {
+     "bytes": 301989888,
+     "differing_bytes": 13186,
+     "max_abs_integer_difference": 2
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 5.420894547831267,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 6802,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 5328,
+      "2": 1213,
+      "3": 261
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "logits": {
+     "differing_words": 50257,
+     "max_abs_difference": 0.71875,
+     "max_fp16_units": 57,
+     "rows_with_differences": 1,
+     "top1_changed_rows": 1,
+     "units_histogram": {
+      "12": 1,
+      "14": 5,
+      "15": 6,
+      "16": 21,
+      "17": 50,
+      "18": 113,
+      "19": 278,
+      "20": 555,
+      "21": 894,
+      "22": 1551,
+      "23": 2370,
+      "24": 3400,
+      "25": 4351,
+      "26": 5211,
+      "27": 5807,
+      "28": 5769,
+      "29": 5204,
+      "30": 4464,
+      "31": 3622,
+      "32": 2521,
+      "33": 1653,
+      "34": 1071,
+      "35": 555,
+      "36": 320,
+      "37": 158,
+      "38": 91,
+      "39": 96,
+      "40": 45,
+      "41": 16,
+      "42": 10,
+      "43": 12,
+      "44": 9,
+      "45": 4,
+      "46": 2,
+      "47": 2,
+      "48": 4,
+      "49": 2,
+      "50": 2,
+      "51": 3,
+      "52": 3,
+      "53": 2,
+      "54": 2,
+      "57": 1,
+      "9": 1
+     },
+     "words": 50257
+    },
+    "scratch_by_kind": {
+     "blockN_fcN_wNaN_out_fpN": {
+      "differing_words": 375853,
+      "max_fp16_units": 25695,
+      "tensors": 17
+     },
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 284971,
+      "max_fp16_units": 18053,
+      "tensors": 12
+     },
+     "blockN_out_proj_wNaN_out_fpN": {
+      "differing_words": 74350,
+      "max_fp16_units": 24401,
+      "tensors": 8
+     },
+     "fpN_spill_blockN_headN_attn_out": {
+      "differing_words": 7057,
+      "max_fp16_units": 10764,
+      "tensors": 90
+     },
+     "fpN_spill_blockN_headN_sN_attnv": {
+      "differing_words": 663877,
+      "max_fp16_units": 10764,
+      "tensors": 1335
+     },
+     "fpN_spill_blockN_lnN": {
+      "differing_words": 47151,
+      "max_fp16_units": 9596,
+      "tensors": 9
+     },
+     "fpN_spill_blockN_residualN": {
+      "differing_words": 102765,
+      "max_fp16_units": 24746,
+      "tensors": 18
+     },
+     "lm_head_wNaN_out_fpN": {
+      "differing_words": 791957,
+      "max_fp16_units": 83,
+      "tensors": 1
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 0,
+   "schedule": "b16_vector"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 837,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.68254185304977,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 837,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 733,
+      "2": 89,
+      "3": 15
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 837,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 1,
+   "schedule": "b16_vector"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 1158,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.6867229440249503,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1158,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1016,
+      "2": 126,
+      "3": 16
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 1158,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 2,
+   "schedule": "b16_vector"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 1440,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.6487989251036197,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1440,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1263,
+      "2": 158,
+      "3": 19
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 1440,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 62,
+   "schedule": "b16_vector"
+  },
+  {
+   "comparison": "within the GELU band: logits or cache differ from the plain software run",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 33805,
+     "logits": 763832,
+     "scratch": 2144297,
+     "tail": 0,
+     "weights": 0
+    },
+    "cache": {
+     "bytes": 301989888,
+     "differing_bytes": 33805,
+     "max_abs_integer_difference": 5
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.7448020961601287,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1504,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1319,
+      "2": 158,
+      "3": 27
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "logits": {
+     "differing_words": 730832,
+     "max_abs_difference": 5.0,
+     "max_fp16_units": 65,
+     "rows_with_differences": 16,
+     "top1_changed_rows": 1,
+     "units_histogram": {
+      "1": 112365,
+      "10": 7133,
+      "11": 7834,
+      "12": 8812,
+      "13": 10592,
+      "14": 15700,
+      "15": 23967,
+      "16": 29625,
+      "17": 31387,
+      "18": 32701,
+      "19": 28793,
+      "2": 73569,
+      "20": 18451,
+      "21": 8486,
+      "22": 2918,
+      "23": 1701,
+      "24": 2768,
+      "25": 5191,
+      "26": 8201,
+      "27": 9485,
+      "28": 7997,
+      "29": 4633,
+      "3": 65491,
+      "30": 2023,
+      "31": 1041,
+      "32": 1775,
+      "33": 7244,
+      "34": 24771,
+      "35": 28477,
+      "36": 15400,
+      "37": 9851,
+      "38": 7188,
+      "39": 4420,
+      "4": 23650,
+      "40": 2305,
+      "41": 1327,
+      "42": 2216,
+      "43": 5096,
+      "44": 9502,
+      "45": 12550,
+      "46": 10862,
+      "47": 6466,
+      "48": 3113,
+      "49": 1449,
+      "5": 3584,
+      "50": 775,
+      "51": 489,
+      "52": 492,
+      "53": 519,
+      "54": 446,
+      "55": 458,
+      "56": 330,
+      "57": 300,
+      "58": 204,
+      "59": 122,
+      "6": 1900,
+      "60": 56,
+      "61": 30,
+      "62": 16,
+      "63": 1,
+      "64": 1,
+      "65": 1,
+      "7": 5770,
+      "8": 9515,
+      "9": 7297
+     },
+     "words": 804112
+    },
+    "scratch_by_kind": {
+     "blockN_fcN_wNaN_out_fpN": {
+      "differing_words": 220446,
+      "max_fp16_units": 28724,
+      "tensors": 21
+     },
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 163937,
+      "max_fp16_units": 21383,
+      "tensors": 12
+     },
+     "blockN_out_proj_wNaN_out_fpN": {
+      "differing_words": 41923,
+      "max_fp16_units": 26468,
+      "tensors": 10
+     },
+     "fpN_spill_blockN_headN_attn_out": {
+      "differing_words": 34681,
+      "max_fp16_units": 19504,
+      "tensors": 118
+     },
+     "fpN_spill_blockN_headN_sN_attnv": {
+      "differing_words": 568513,
+      "max_fp16_units": 19504,
+      "tensors": 658
+     },
+     "fpN_spill_blockN_lnN": {
+      "differing_words": 40767,
+      "max_fp16_units": 22687,
+      "tensors": 10
+     },
+     "fpN_spill_blockN_residualN": {
+      "differing_words": 82123,
+      "max_fp16_units": 26976,
+      "tensors": 20
+     },
+     "lm_head_wNaN_out_fpN": {
+      "differing_words": 730832,
+      "max_fp16_units": 65,
+      "tensors": 1
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 63,
+   "schedule": "b16_vector"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 1579,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.725770428078249,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1579,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1368,
+      "2": 185,
+      "3": 26
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 1579,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 254,
+   "schedule": "b16_vector"
+  },
+  {
+   "comparison": "within the GELU band: logits or cache differ from the plain software run",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 10316,
+     "logits": 772469,
+     "scratch": 1252878,
+     "tail": 0,
+     "weights": 0
+    },
+    "cache": {
+     "bytes": 301989888,
+     "differing_bytes": 10316,
+     "max_abs_integer_difference": 4
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.682483279146254,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1385,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1191,
+      "2": 174,
+      "3": 20
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "logits": {
+     "differing_words": 758364,
+     "max_abs_difference": 1.5,
+     "max_fp16_units": 24,
+     "rows_with_differences": 16,
+     "top1_changed_rows": 0,
+     "units_histogram": {
+      "1": 118517,
+      "10": 25597,
+      "11": 24613,
+      "12": 21523,
+      "13": 10970,
+      "14": 2928,
+      "15": 957,
+      "16": 2132,
+      "17": 5628,
+      "18": 10591,
+      "19": 13782,
+      "2": 153527,
+      "20": 10816,
+      "21": 4750,
+      "22": 1121,
+      "23": 143,
+      "24": 8,
+      "3": 133242,
+      "4": 59525,
+      "5": 31568,
+      "6": 31053,
+      "7": 33055,
+      "8": 32312,
+      "9": 30006
+     },
+     "words": 804112
+    },
+    "scratch_by_kind": {
+     "blockN_fcN_wNaN_out_fpN": {
+      "differing_words": 94859,
+      "max_fp16_units": 26660,
+      "tensors": 9
+     },
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 66402,
+      "max_fp16_units": 19667,
+      "tensors": 12
+     },
+     "blockN_out_proj_wNaN_out_fpN": {
+      "differing_words": 16613,
+      "max_fp16_units": 24124,
+      "tensors": 4
+     },
+     "fpN_spill_blockN_headN_attn_out": {
+      "differing_words": 13543,
+      "max_fp16_units": 19285,
+      "tensors": 41
+     },
+     "fpN_spill_blockN_headN_sN_attnv": {
+      "differing_words": 183127,
+      "max_fp16_units": 19285,
+      "tensors": 254
+     },
+     "fpN_spill_blockN_lnN": {
+      "differing_words": 14933,
+      "max_fp16_units": 19788,
+      "tensors": 4
+     },
+     "fpN_spill_blockN_residualN": {
+      "differing_words": 31209,
+      "max_fp16_units": 25088,
+      "tensors": 8
+     },
+     "lm_head_wNaN_out_fpN": {
+      "differing_words": 758364,
+      "max_fp16_units": 24,
+      "tensors": 1
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 255,
+   "schedule": "b16_vector"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 1586,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.7424373030662537,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1586,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1383,
+      "2": 182,
+      "3": 21
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 1586,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 510,
+   "schedule": "b16_vector"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 1700,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.695132730063051,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1700,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1475,
+      "2": 190,
+      "3": 35
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 1700,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 511,
+   "schedule": "b16_vector"
+  },
+  {
+   "comparison": "within the GELU band: logits or cache differ from the plain software run",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 13186,
+     "logits": 54555,
+     "scratch": 2594429,
+     "tail": 0,
+     "weights": 0
+    },
+    "cache": {
+     "bytes": 301989888,
+     "differing_bytes": 13186,
+     "max_abs_integer_difference": 2
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 3.5776659480761737,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 6802,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 5328,
+      "2": 1213,
+      "3": 261
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "logits": {
+     "differing_words": 50257,
+     "max_abs_difference": 0.71875,
+     "max_fp16_units": 57,
+     "rows_with_differences": 1,
+     "top1_changed_rows": 1,
+     "units_histogram": {
+      "12": 1,
+      "14": 5,
+      "15": 6,
+      "16": 21,
+      "17": 50,
+      "18": 113,
+      "19": 278,
+      "20": 555,
+      "21": 894,
+      "22": 1551,
+      "23": 2370,
+      "24": 3400,
+      "25": 4351,
+      "26": 5211,
+      "27": 5807,
+      "28": 5769,
+      "29": 5204,
+      "30": 4464,
+      "31": 3622,
+      "32": 2521,
+      "33": 1653,
+      "34": 1071,
+      "35": 555,
+      "36": 320,
+      "37": 158,
+      "38": 91,
+      "39": 96,
+      "40": 45,
+      "41": 16,
+      "42": 10,
+      "43": 12,
+      "44": 9,
+      "45": 4,
+      "46": 2,
+      "47": 2,
+      "48": 4,
+      "49": 2,
+      "50": 2,
+      "51": 3,
+      "52": 3,
+      "53": 2,
+      "54": 2,
+      "57": 1,
+      "9": 1
+     },
+     "words": 50257
+    },
+    "scratch_by_kind": {
+     "blockN_fcN_wNaN_out_fpN": {
+      "differing_words": 375853,
+      "max_fp16_units": 25695,
+      "tensors": 17
+     },
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 284971,
+      "max_fp16_units": 18053,
+      "tensors": 12
+     },
+     "blockN_out_proj_wNaN_out_fpN": {
+      "differing_words": 74350,
+      "max_fp16_units": 24401,
+      "tensors": 8
+     },
+     "fpN_spill_blockN_headN_attn_out": {
+      "differing_words": 7057,
+      "max_fp16_units": 10764,
+      "tensors": 90
+     },
+     "fpN_spill_blockN_headN_sN_attnv": {
+      "differing_words": 663877,
+      "max_fp16_units": 10764,
+      "tensors": 1335
+     },
+     "fpN_spill_blockN_lnN": {
+      "differing_words": 47151,
+      "max_fp16_units": 9596,
+      "tensors": 9
+     },
+     "fpN_spill_blockN_residualN": {
+      "differing_words": 102765,
+      "max_fp16_units": 24746,
+      "tensors": 18
+     },
+     "lm_head_wNaN_out_fpN": {
+      "differing_words": 791957,
+      "max_fp16_units": 83,
+      "tensors": 1
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 0,
+   "schedule": "b16_array@on"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 837,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 3.364481898956001,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 837,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 733,
+      "2": 89,
+      "3": 15
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 837,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 1,
+   "schedule": "b16_array@on"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 1158,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 3.5605348099488765,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1158,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1016,
+      "2": 126,
+      "3": 16
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 1158,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 2,
+   "schedule": "b16_array@on"
+  },
+  {
+   "comparison": "within the GELU band: logits or cache differ from the plain software run",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 13186,
+     "logits": 54555,
+     "scratch": 2594429,
+     "tail": 0,
+     "weights": 0
+    },
+    "cache": {
+     "bytes": 301989888,
+     "differing_bytes": 13186,
+     "max_abs_integer_difference": 2
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 3.641542808851227,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 6802,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 5328,
+      "2": 1213,
+      "3": 261
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "logits": {
+     "differing_words": 50257,
+     "max_abs_difference": 0.71875,
+     "max_fp16_units": 57,
+     "rows_with_differences": 1,
+     "top1_changed_rows": 1,
+     "units_histogram": {
+      "12": 1,
+      "14": 5,
+      "15": 6,
+      "16": 21,
+      "17": 50,
+      "18": 113,
+      "19": 278,
+      "20": 555,
+      "21": 894,
+      "22": 1551,
+      "23": 2370,
+      "24": 3400,
+      "25": 4351,
+      "26": 5211,
+      "27": 5807,
+      "28": 5769,
+      "29": 5204,
+      "30": 4464,
+      "31": 3622,
+      "32": 2521,
+      "33": 1653,
+      "34": 1071,
+      "35": 555,
+      "36": 320,
+      "37": 158,
+      "38": 91,
+      "39": 96,
+      "40": 45,
+      "41": 16,
+      "42": 10,
+      "43": 12,
+      "44": 9,
+      "45": 4,
+      "46": 2,
+      "47": 2,
+      "48": 4,
+      "49": 2,
+      "50": 2,
+      "51": 3,
+      "52": 3,
+      "53": 2,
+      "54": 2,
+      "57": 1,
+      "9": 1
+     },
+     "words": 50257
+    },
+    "scratch_by_kind": {
+     "blockN_fcN_wNaN_out_fpN": {
+      "differing_words": 375853,
+      "max_fp16_units": 25695,
+      "tensors": 17
+     },
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 284971,
+      "max_fp16_units": 18053,
+      "tensors": 12
+     },
+     "blockN_out_proj_wNaN_out_fpN": {
+      "differing_words": 74350,
+      "max_fp16_units": 24401,
+      "tensors": 8
+     },
+     "fpN_spill_blockN_headN_attn_out": {
+      "differing_words": 7057,
+      "max_fp16_units": 10764,
+      "tensors": 90
+     },
+     "fpN_spill_blockN_headN_sN_attnv": {
+      "differing_words": 663877,
+      "max_fp16_units": 10764,
+      "tensors": 1335
+     },
+     "fpN_spill_blockN_lnN": {
+      "differing_words": 47151,
+      "max_fp16_units": 9596,
+      "tensors": 9
+     },
+     "fpN_spill_blockN_residualN": {
+      "differing_words": 102765,
+      "max_fp16_units": 24746,
+      "tensors": 18
+     },
+     "lm_head_wNaN_out_fpN": {
+      "differing_words": 791957,
+      "max_fp16_units": 83,
+      "tensors": 1
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 0,
+   "schedule": "b16_variable"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 837,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.0611905730329454,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 837,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 733,
+      "2": 89,
+      "3": 15
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 837,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 1,
+   "schedule": "b16_variable"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 1158,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.038470053812489,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1158,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1016,
+      "2": 126,
+      "3": 16
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 1158,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 2,
+   "schedule": "b16_variable"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 1440,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.1196007390972227,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1440,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1263,
+      "2": 158,
+      "3": 19
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 1440,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 62,
+   "schedule": "b16_variable"
+  },
+  {
+   "comparison": "within the GELU band: logits or cache differ from the plain software run",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 33805,
+     "logits": 763832,
+     "scratch": 2144297,
+     "tail": 0,
+     "weights": 0
+    },
+    "cache": {
+     "bytes": 301989888,
+     "differing_bytes": 33805,
+     "max_abs_integer_difference": 5
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.1519961359445006,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1504,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1319,
+      "2": 158,
+      "3": 27
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "logits": {
+     "differing_words": 730832,
+     "max_abs_difference": 5.0,
+     "max_fp16_units": 65,
+     "rows_with_differences": 16,
+     "top1_changed_rows": 1,
+     "units_histogram": {
+      "1": 112365,
+      "10": 7133,
+      "11": 7834,
+      "12": 8812,
+      "13": 10592,
+      "14": 15700,
+      "15": 23967,
+      "16": 29625,
+      "17": 31387,
+      "18": 32701,
+      "19": 28793,
+      "2": 73569,
+      "20": 18451,
+      "21": 8486,
+      "22": 2918,
+      "23": 1701,
+      "24": 2768,
+      "25": 5191,
+      "26": 8201,
+      "27": 9485,
+      "28": 7997,
+      "29": 4633,
+      "3": 65491,
+      "30": 2023,
+      "31": 1041,
+      "32": 1775,
+      "33": 7244,
+      "34": 24771,
+      "35": 28477,
+      "36": 15400,
+      "37": 9851,
+      "38": 7188,
+      "39": 4420,
+      "4": 23650,
+      "40": 2305,
+      "41": 1327,
+      "42": 2216,
+      "43": 5096,
+      "44": 9502,
+      "45": 12550,
+      "46": 10862,
+      "47": 6466,
+      "48": 3113,
+      "49": 1449,
+      "5": 3584,
+      "50": 775,
+      "51": 489,
+      "52": 492,
+      "53": 519,
+      "54": 446,
+      "55": 458,
+      "56": 330,
+      "57": 300,
+      "58": 204,
+      "59": 122,
+      "6": 1900,
+      "60": 56,
+      "61": 30,
+      "62": 16,
+      "63": 1,
+      "64": 1,
+      "65": 1,
+      "7": 5770,
+      "8": 9515,
+      "9": 7297
+     },
+     "words": 804112
+    },
+    "scratch_by_kind": {
+     "blockN_fcN_wNaN_out_fpN": {
+      "differing_words": 220446,
+      "max_fp16_units": 28724,
+      "tensors": 21
+     },
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 163937,
+      "max_fp16_units": 21383,
+      "tensors": 12
+     },
+     "blockN_out_proj_wNaN_out_fpN": {
+      "differing_words": 41923,
+      "max_fp16_units": 26468,
+      "tensors": 10
+     },
+     "fpN_spill_blockN_headN_attn_out": {
+      "differing_words": 34681,
+      "max_fp16_units": 19504,
+      "tensors": 118
+     },
+     "fpN_spill_blockN_headN_sN_attnv": {
+      "differing_words": 568513,
+      "max_fp16_units": 19504,
+      "tensors": 658
+     },
+     "fpN_spill_blockN_lnN": {
+      "differing_words": 40767,
+      "max_fp16_units": 22687,
+      "tensors": 10
+     },
+     "fpN_spill_blockN_residualN": {
+      "differing_words": 82123,
+      "max_fp16_units": 26976,
+      "tensors": 20
+     },
+     "lm_head_wNaN_out_fpN": {
+      "differing_words": 730832,
+      "max_fp16_units": 65,
+      "tensors": 1
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 63,
+   "schedule": "b16_variable"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 1579,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.367732082027942,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1579,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1368,
+      "2": 185,
+      "3": 26
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 1579,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 254,
+   "schedule": "b16_variable"
+  },
+  {
+   "comparison": "within the GELU band: logits or cache differ from the plain software run",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 10316,
+     "logits": 772469,
+     "scratch": 1252878,
+     "tail": 0,
+     "weights": 0
+    },
+    "cache": {
+     "bytes": 301989888,
+     "differing_bytes": 10316,
+     "max_abs_integer_difference": 4
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.3484159959480166,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1385,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1191,
+      "2": 174,
+      "3": 20
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "logits": {
+     "differing_words": 758364,
+     "max_abs_difference": 1.5,
+     "max_fp16_units": 24,
+     "rows_with_differences": 16,
+     "top1_changed_rows": 0,
+     "units_histogram": {
+      "1": 118517,
+      "10": 25597,
+      "11": 24613,
+      "12": 21523,
+      "13": 10970,
+      "14": 2928,
+      "15": 957,
+      "16": 2132,
+      "17": 5628,
+      "18": 10591,
+      "19": 13782,
+      "2": 153527,
+      "20": 10816,
+      "21": 4750,
+      "22": 1121,
+      "23": 143,
+      "24": 8,
+      "3": 133242,
+      "4": 59525,
+      "5": 31568,
+      "6": 31053,
+      "7": 33055,
+      "8": 32312,
+      "9": 30006
+     },
+     "words": 804112
+    },
+    "scratch_by_kind": {
+     "blockN_fcN_wNaN_out_fpN": {
+      "differing_words": 94859,
+      "max_fp16_units": 26660,
+      "tensors": 9
+     },
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 66402,
+      "max_fp16_units": 19667,
+      "tensors": 12
+     },
+     "blockN_out_proj_wNaN_out_fpN": {
+      "differing_words": 16613,
+      "max_fp16_units": 24124,
+      "tensors": 4
+     },
+     "fpN_spill_blockN_headN_attn_out": {
+      "differing_words": 13543,
+      "max_fp16_units": 19285,
+      "tensors": 41
+     },
+     "fpN_spill_blockN_headN_sN_attnv": {
+      "differing_words": 183127,
+      "max_fp16_units": 19285,
+      "tensors": 254
+     },
+     "fpN_spill_blockN_lnN": {
+      "differing_words": 14933,
+      "max_fp16_units": 19788,
+      "tensors": 4
+     },
+     "fpN_spill_blockN_residualN": {
+      "differing_words": 31209,
+      "max_fp16_units": 25088,
+      "tensors": 8
+     },
+     "lm_head_wNaN_out_fpN": {
+      "differing_words": 758364,
+      "max_fp16_units": 24,
+      "tensors": 1
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 255,
+   "schedule": "b16_variable"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 1586,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.7289646558929235,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1586,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1383,
+      "2": 182,
+      "3": 21
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 1586,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 510,
+   "schedule": "b16_variable"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 1700,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.713507767068222,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1700,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1475,
+      "2": 190,
+      "3": 35
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 1700,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 511,
+   "schedule": "b16_variable"
+  }
+ ],
+ "plans": {
+  "attention_sites": 16128,
+  "bases_record": {
+   "b1": 1488672,
+   "b16": 3577312,
+   "defaults": {
+    "b1": {
+     "array": 1488672,
+     "vector": 1484256
+    },
+    "b16": {
+     "array": 3331552,
+     "packed_full": 3362272,
+     "packed_live": 3362272,
+     "packed_trim": 3362272,
+     "separate_full": 3577312,
+     "separate_live": 3577312,
+     "separate_skip_zero_full": 3429856,
+     "separate_skip_zero_live": 3429856,
+     "stock_full": 3331552,
+     "vector": 3365344
+    }
+   }
+  },
+  "data_base_default": {
+   "fixed": 3365344,
+   "stock": 3331552,
+   "variable": 3365344
+  },
+  "data_base_used": 3577312,
+  "decode_template_identical": true,
+  "differences_between_fixed_and_variable_plan": [],
+  "fixed_events": [],
+  "fixed_options": {
+   "deduplicate_data": false,
+   "indexed_liveness": false,
+   "qkt_vector": true,
+   "real_row_fc2_loads": false,
+   "reuse_fc2_quantization": false,
+   "reuse_qkv_quantization": false,
+   "shared_data_layout": false,
+   "variable_attention": false
+  },
+  "hashes": {
+   "fixed": {
+    "decode_instrs": "98fd0e98785d08442149e30016e9b74507fdc602ce37332dcfc856dc6f00abad",
+    "prefill_instrs": "2a4bb47705e2c905415c997d299c37ce4f66d935d7c380a30a88a1e40fd3c344",
+    "shared_data": "e6094ec459d9f7be31bff39c6d4ab86732155844925b1f4c2a6e873dbf8ae488"
+   },
+   "stock": {
+    "decode_instrs": "ad0e83e300d8c444bb0871982f0c3b134d9911c69dac8f5c86b410314c8e7a62",
+    "prefill_instrs": "2a4bb47705e2c905415c997d299c37ce4f66d935d7c380a30a88a1e40fd3c344",
+    "shared_data": "e6094ec459d9f7be31bff39c6d4ab86732155844925b1f4c2a6e873dbf8ae488"
+   },
+   "variable": {
+    "decode_instrs": "98fd0e98785d08442149e30016e9b74507fdc602ce37332dcfc856dc6f00abad",
+    "prefill_instrs": "2a4bb47705e2c905415c997d299c37ce4f66d935d7c380a30a88a1e40fd3c344",
+    "shared_data": "e6094ec459d9f7be31bff39c6d4ab86732155844925b1f4c2a6e873dbf8ae488"
+   }
+  },
+  "head_products": 2304,
+  "prefill_program_identical": true,
+  "sites_by_role": {
+   "av": 2304,
+   "dequant": 2304,
+   "key": 2304,
+   "quant": 2304,
+   "scale": 2304,
+   "score": 2304,
+   "value": 2304
+  },
+  "stock_options": null,
+  "variable_event": [
+   {
+    "enabled": true,
+    "heads": 2304,
+    "keys": 512,
+    "kind": "variable_attention",
+    "sites": 16128
+   }
+  ],
+  "variable_options": {
+   "deduplicate_data": false,
+   "indexed_liveness": false,
+   "qkt_vector": true,
+   "real_row_fc2_loads": false,
+   "reuse_fc2_quantization": false,
+   "reuse_qkv_quantization": false,
+   "shared_data_layout": false,
+   "variable_attention": true
+  },
+  "vector_products": {
+   "fixed": 2304,
+   "variable": 2304
+  },
+  "weights_identical": true
+ },
+ "position_511_fixed": {
+  "expected": {
+   "cycles": 43172550,
+   "program_sha256": "6ec644e9fba8a85f9bfff762e749d3e58d3653b4abdcfb4c58a9b17fc6bc3e61"
+  },
+  "got": {
+   "cycles": 43172550,
+   "program_sha256": "6ec644e9fba8a85f9bfff762e749d3e58d3653b4abdcfb4c58a9b17fc6bc3e61"
+  }
+ },
+ "positions": [
+  0,
+  1,
+  2,
+  62,
+  63,
+  254,
+  255,
+  510,
+  511
+ ],
+ "positions_off_software_history": [
+  1,
+  2
+ ],
+ "runner": {
+  "parameters": {
+   "DRAM_SIZE": "1073741824",
+   "FETCH_BUFFER_ENABLE": "1'b1",
+   "GEMV_ENABLE": "1'b1",
+   "HELPER_SYNTH_MODE": "1",
+   "SFU_SYNTH_MODE": "1",
+   "SYSTOLIC_ARCH_MODE": "1"
+  },
+  "sha256": [
+   "cead58fed039fff1249180c136002ea7d5094b51418b051f1ac4e53cc905d0db"
+  ]
+ },
+ "schedules": {
+  "fixed": "b16_vector",
+  "stock": "b16_array@on",
+  "variable": "b16_variable"
+ },
+ "schedules_match": true,
+ "simulator_memory": {
+  "by_schedule_and_position": {
+   "b16_array@on": {
+    "0": {
+     "bytes": 676237312,
+     "samples": 771,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "1": {
+     "bytes": 676175872,
+     "samples": 768,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "2": {
+     "bytes": 676208640,
+     "samples": 767,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    }
+   },
+   "b16_variable": {
+    "0": {
+     "bytes": 676171776,
+     "samples": 771,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "1": {
+     "bytes": 676212736,
+     "samples": 410,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "2": {
+     "bytes": 676274176,
+     "samples": 411,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "254": {
+     "bytes": 676233216,
+     "samples": 598,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "255": {
+     "bytes": 676208640,
+     "samples": 566,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "510": {
+     "bytes": 676229120,
+     "samples": 710,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "511": {
+     "bytes": 676204544,
+     "samples": 712,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "62": {
+     "bytes": 676298752,
+     "source": "per job: largest sampled resident size of the simulator in job 21_block1_variable (covers both steps of the block)"
+    },
+    "63": {
+     "bytes": 676298752,
+     "source": "per job: largest sampled resident size of the simulator in job 21_block1_variable (covers both steps of the block)"
+    }
+   },
+   "b16_vector": {
+    "0": {
+     "bytes": 676171776,
+     "samples": 803,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "1": {
+     "bytes": 676208640,
+     "samples": 701,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "2": {
+     "bytes": 676274176,
+     "samples": 711,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "254": {
+     "bytes": 676212736,
+     "samples": 694,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "255": {
+     "bytes": 676204544,
+     "samples": 684,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "510": {
+     "bytes": 676208640,
+     "samples": 567,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "511": {
+     "bytes": 676208640,
+     "samples": 710,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "62": {
+     "bytes": 676278272,
+     "source": "per job: largest sampled resident size of the simulator in job 20_block1_vector (covers both steps of the block)"
+    },
+    "63": {
+     "bytes": 676278272,
+     "source": "per job: largest sampled resident size of the simulator in job 20_block1_vector (covers both steps of the block)"
+    }
+   }
+  },
+  "note": "peak resident memory of the simulator process, measured outside the wrapper; the wrapper's own ru_maxrss figure in records/observed is not used (it includes the forking driver's memory)"
+ },
+ "software_history": {
+  "checkpoints": {
+   "254": "666040f7d18ac8e8cfd86c2a87932754d669587f8c03f339abf2baf3cdba5322",
+   "510": "1a8d1d349c9be67f7e1ebce9dafee0f0054af4b7d2308b93ce15d73745cea0bc",
+   "62": "ac902bf48070aca016f3305d4b70c1f9842c3cdd6ae95ccbddfdb3336f77973b"
+  },
+  "complete": true,
+  "model_identity": {
+   "payload_ptq_file_sha256": "5905935c146cd773a937cc5016a86d5348992c550de5a359986a31eef63d94e7",
+   "preset": "weight_only_int8_quarot",
+   "scales_sha256": "6cbefff561b16db9c1628f72c27adda3e72d2ae2f2b5373dbbf02454d67b8f4a",
+   "token_sha256": "2ef4a877d868a30507da0288dd26d95f731c026a1f1b141d8f414f25c6a2411c"
+  },
+  "negative_control_changed_logits": true,
+  "stock_program_identical_to_this_tree": true
+ },
+ "stock_program": [
+  {
+   "cache_identical_to_fixed": true,
+   "cycles": 46191466,
+   "input_cache_identical": true,
+   "logits_identical_to_fixed": true,
+   "position": 0,
+   "runner_role": "on",
+   "software_outputs_identical": true,
+   "vector_dispatches": 0
+  },
+  {
+   "cache_identical_to_fixed": true,
+   "cycles": 46481263,
+   "input_cache_identical": true,
+   "logits_identical_to_fixed": true,
+   "position": 1,
+   "runner_role": "on",
+   "software_outputs_identical": true,
+   "vector_dispatches": 0
+  },
+  {
+   "cache_identical_to_fixed": true,
+   "cycles": 46485874,
+   "input_cache_identical": true,
+   "logits_identical_to_fixed": true,
+   "position": 2,
+   "runner_role": "on",
+   "software_outputs_identical": true,
+   "vector_dispatches": 0
+  }
+ ],
+ "window": 512
+}

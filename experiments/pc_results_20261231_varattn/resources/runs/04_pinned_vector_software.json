@@ -1,0 +1,56 @@
+{
+ "argv": [
+  "<python>",
+  "-B",
+  "<pinned-tree>/experiments/simulator_124m/sim124m.py",
+  "vector",
+  "--src",
+  "<pinned-tree>",
+  "--work",
+  "<scratch>/pinwork",
+  "--runner",
+  "<scratch>/build/run_program_synth/Vtaccel_top",
+  "--records",
+  "<pc-results-20261230>/section4/records",
+  "--software-only"
+ ],
+ "cpu": 4,
+ "cpu_choice": {
+  "busy_percent": [
+   0.0,
+   0.0
+  ],
+  "kind": "P-core, both threads idle",
+  "waited_s": 1
+ },
+ "cwd": "<results>",
+ "disk_after": 2257274946,
+ "disk_before": 1380628546,
+ "disk_peak_sampled": 2383079490,
+ "exit_code": 0,
+ "finished": "2026-12-31T23:49:23+0500",
+ "hard_cap": 8000000000,
+ "harness_sha256": "40c08e5d4495ca9a862e033b2856681f35163badd596cdf58a911246aee7b373",
+ "killed": null,
+ "loadavg_end": [
+  4.7900390625,
+  4.67578125,
+  4.4794921875
+ ],
+ "loadavg_start": [
+  4.41748046875,
+  4.20849609375,
+  3.953125
+ ],
+ "name": "04_pinned_vector_software",
+ "over_plan_cap": false,
+ "peak_rss_by_name": {
+  "python": 5979836416
+ },
+ "peak_session_rss_bytes": 5979836416,
+ "plan_cap": 8000000000,
+ "started": "2026-12-31T23:22:13+0500",
+ "swap_used_after": 8573964288,
+ "swap_used_before": 8589930496,
+ "wall_seconds": 1629.839
+}

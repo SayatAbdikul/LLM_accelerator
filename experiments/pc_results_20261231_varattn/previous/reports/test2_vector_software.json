@@ -1,0 +1,54 @@
+{
+ "command": "vector",
+ "model": {
+  "equals_quality_gate_model": true,
+  "payload_ptq_file_sha256": "5905935c146cd773a937cc5016a86d5348992c550de5a359986a31eef63d94e7",
+  "scales_sha256": "6cbefff561b16db9c1628f72c27adda3e72d2ae2f2b5373dbbf02454d67b8f4a",
+  "window": 512
+ },
+ "not_compared": [],
+ "passed": true,
+ "plan": {
+  "data_base": 3577312,
+  "default_data_base": 3365344,
+  "equals_archived_record": true,
+  "hashes": {
+   "decode_instrs": "98fd0e98785d08442149e30016e9b74507fdc602ce37332dcfc856dc6f00abad",
+   "prefill_instrs": "2a4bb47705e2c905415c997d299c37ce4f66d935d7c380a30a88a1e40fd3c344",
+   "shared_data": "e6094ec459d9f7be31bff39c6d4ab86732155844925b1f4c2a6e873dbf8ae488"
+  }
+ },
+ "runner": {
+  "assertions": true,
+  "parameters": {
+   "DRAM_SIZE": "1073741824",
+   "FETCH_BUFFER_ENABLE": "1'b1",
+   "GEMV_ENABLE": "1'b1",
+   "HELPER_SYNTH_MODE": "1",
+   "SFU_SYNTH_MODE": "1",
+   "SYSTOLIC_ARCH_MODE": "1"
+  },
+  "sha256": "cead58fed039fff1249180c136002ea7d5094b51418b051f1ac4e53cc905d0db",
+  "verfiles_sha256": "892924601071748f7b4e713c632144ebe0ea965b72a02cad1fc28fdd4a1ec226"
+ },
+ "seconds": 1901.7,
+ "software_history": {
+  "checkpoint_510_kv_sha256": "1a8d1d349c9be67f7e1ebce9dafee0f0054af4b7d2308b93ce15d73745cea0bc",
+  "equals_archived_record": true,
+  "targets": {
+   "510": {
+    "kv_sha256": "276cde65d02fdb07f9307f444d315b5e1b7e3b3f4c6d972758bfb3bbc41e2917",
+    "logits_sha256": "6cbde294932213a8da02d4eaeb53cae7a99ccacdd5865f5df64e1991bae59677"
+   },
+   "511": {
+    "kv_sha256": "be2cc422f0fef9e5395e494f1ed2091b3dbc3658424e3cd86723430665c98f3c",
+    "logits_sha256": "c964c50ef2b84f94b34c82f275b3ee657d087ad664482bb0891151554f79f550"
+   }
+  }
+ },
+ "source": {
+  "head": "400229d47ad66e9bd8ab3bacc0e9825cee5d089a",
+  "rtl_and_software_equal": "400229d47ad66e9bd8ab3bacc0e9825cee5d089a"
+ },
+ "started": "2026-12-31T18:15:39+0500"
+}

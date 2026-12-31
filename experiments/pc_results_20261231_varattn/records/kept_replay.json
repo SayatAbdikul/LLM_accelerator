@@ -1,0 +1,51 @@
+{
+ "dump_identical": true,
+ "first_run": {
+  "cycles": 26273095,
+  "dma_read_bytes": 165734784,
+  "dump_bytes": 666523008,
+  "dump_sha256": "fd13f58598158ad63ebbd8db5913bb5f747d3db502aefc4fc246072c79d2827a",
+  "status": "halted",
+  "vector_busy_cycles": 709632,
+  "vector_dispatches": 2304
+ },
+ "kept": "variable schedule, position 63 (64 live keys): program image, data dump, runner summary, layout, command",
+ "options": [
+  "--program",
+  "--json-out",
+  "--fast-beats",
+  "--beat-interval",
+  "1",
+  "--max-cycles",
+  "400000000",
+  "--dram-dump-offset",
+  "3577312",
+  "--dram-dump-size",
+  "666523008",
+  "--dram-dump-out"
+ ],
+ "passed": true,
+ "program_bytes": 668224208,
+ "program_sha256": "b9222017ec0a0414b5e49537bf177e82e2efef16d30b05743fd988f0be63f152",
+ "report_lines": [
+  "The program image of the variable schedule at position 63 was kept (668,224,208 bytes, SHA-256",
+  "`b9222017ec0a0414b5e49537bf177e82e2efef16d30b05743fd988f0be63f152`) with its data dump, runner summary, layout and command. It was run a second",
+  "time directly on the runner, outside the driver and the wrapper: 26,273,095 cycles (first run 26,273,095), 709,632 vector busy cycles,",
+  "0 of 24 summary fields differing, data dump identical (220 s, 645 MiB)."
+ ],
+ "runner_sha256": "cead58fed039fff1249180c136002ea7d5094b51418b051f1ac4e53cc905d0db",
+ "second_run": {
+  "cycles": 26273095,
+  "dma_read_bytes": 165734784,
+  "dump_sha256": "fd13f58598158ad63ebbd8db5913bb5f747d3db502aefc4fc246072c79d2827a",
+  "exit_status": 0,
+  "peak_rss_bytes": 675975168,
+  "status": "halted",
+  "user_seconds": 218.8,
+  "vector_busy_cycles": 709632,
+  "vector_dispatches": 2304,
+  "wall_seconds": 219.5
+ },
+ "summary_fields_compared": 24,
+ "summary_fields_differing": []
+}

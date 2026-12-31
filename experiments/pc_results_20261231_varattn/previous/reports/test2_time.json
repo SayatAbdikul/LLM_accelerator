@@ -1,0 +1,452 @@
+{
+ "command": "time",
+ "counters": {
+  "array_steps": 13156404,
+  "busy_cycles": {
+   "helper": 76800,
+   "sfu": 10338922,
+   "systolic": 21592838
+  },
+  "configuration": {
+   "fetch_buffer_enabled": true,
+   "helper_synth_mode": 1,
+   "sfu_synth_mode": 1
+  },
+  "cycles": 43172550,
+  "dma": {
+   "accepted_bytes": 312279424,
+   "beat_count": 19517464,
+   "burst_count": 114514,
+   "read_beat_count": 18744984,
+   "read_burst_count": 93627,
+   "read_bytes": 299919744,
+   "write_beat_count": 772480,
+   "write_burst_count": 20887,
+   "write_bytes": 12359680
+  },
+  "done": true,
+  "fault": false,
+  "fault_code": 0,
+  "fault_context": {
+   "fault_code": 0,
+   "opcode": 0,
+   "opcode_valid": false,
+   "pc": 0,
+   "source": 0,
+   "source_name": "none",
+   "valid": false
+  },
+  "fetch_ar_stall_cycles": 1172988,
+  "forbidden_overlap_violation": false,
+  "instruction_read_count": 134118,
+  "parse_error": null,
+  "port_a": {
+   "coaccess_diff_buf": 908974,
+   "coaccess_same_buf": 0,
+   "dma_a_abuf_cycles": 2129472,
+   "dma_sys_cobusy": 9747952,
+   "sys_a_abuf_cycles": 0,
+   "sys_lost": 0,
+   "sys_lost_abuf": 0,
+   "sys_lost_accum": 0,
+   "sys_lost_drain": 0,
+   "sys_lost_preclear": 0,
+   "sys_lost_wbuf": 0,
+   "sys_lost_write": 0
+  },
+  "retired_instructions": 212642,
+  "sram_accesses": {
+   "abuf": {
+    "reads": 20612992,
+    "writes": 3057280
+   },
+   "accum": {
+    "reads": 1296112,
+    "writes": 1823104
+   },
+   "wbuf": {
+    "reads": 18339712,
+    "writes": 17387992
+   }
+  },
+  "status": "halted",
+  "sync_wait_cycles": {
+   "dma": 8424874,
+   "sfu": 10294500,
+   "systolic": 21259671
+  },
+  "systolic_phases": {
+   "compute_steps": 18243636,
+   "data_cycles": 17158656,
+   "drain_cycles": 1920710,
+   "flush_cycles": 1084980,
+   "k_boundary_cycles": 753626,
+   "load_cycles": 674866,
+   "other_cycles": 0
+  },
+  "timeout": false,
+  "vector_busy_cycles": 5677056,
+  "vector_dispatches": 2304,
+  "violations": []
+ },
+ "median_wall_seconds": {
+  "new-clang": 310.032,
+  "new-clang-O2": 324.564,
+  "new-clang-pgo": 288.801,
+  "new-clang-pgo-vector": 272.825,
+  "new-gcc": 370.538,
+  "parent-gcc": 381.071
+ },
+ "passed": true,
+ "peak_rss_bytes": {
+  "new-clang": 675672064,
+  "new-clang-O2": 675692544,
+  "new-clang-pgo": 675844096,
+  "new-clang-pgo-vector": 675745792,
+  "new-gcc": 676171776,
+  "parent-gcc": 3355443200
+ },
+ "program": {
+  "bytes": 668224208,
+  "data_base": 3577312,
+  "input_history": "hardware cache of position 510, 276cde65d02fdb07f9307f444d315b5e1b7e3b3f4c6d972758bfb3bbc41e2917",
+  "sha256": "6ec644e9fba8a85f9bfff762e749d3e58d3653b4abdcfb4c58a9b17fc6bc3e61"
+ },
+ "reference": "the run kept by `vector`",
+ "runners": {
+  "new-clang": {
+   "assertions": true,
+   "parameters": {
+    "DRAM_SIZE": "1073741824",
+    "FETCH_BUFFER_ENABLE": "1'b1",
+    "GEMV_ENABLE": "1'b1",
+    "HELPER_SYNTH_MODE": "1",
+    "SFU_SYNTH_MODE": "1",
+    "SYSTOLIC_ARCH_MODE": "1"
+   },
+   "sha256": "57702157368baf93e5baf18cce75cb8c51acd567f25a5c42557d845fbe4270aa",
+   "verfiles_sha256": "072bb80991dbb9fa0f5854e0de73a9dca9e196fc0d35ee3b913fab26f7bed93f"
+  },
+  "new-clang-O2": {
+   "assertions": true,
+   "parameters": {
+    "DRAM_SIZE": "1073741824",
+    "FETCH_BUFFER_ENABLE": "1'b1",
+    "GEMV_ENABLE": "1'b1",
+    "HELPER_SYNTH_MODE": "1",
+    "SFU_SYNTH_MODE": "1",
+    "SYSTOLIC_ARCH_MODE": "1"
+   },
+   "sha256": "c68e8f1b3181681d73ff483cf2ab9dbe5fe84f87263d9cdaf05130e548949310",
+   "verfiles_sha256": "9921c4bd7f6fffaef0d4777ac6fdccbbae63ad10143bebc9c3362ce718f98c9d"
+  },
+  "new-clang-pgo": {
+   "assertions": true,
+   "parameters": {
+    "DRAM_SIZE": "1073741824",
+    "FETCH_BUFFER_ENABLE": "1'b1",
+    "GEMV_ENABLE": "1'b1",
+    "HELPER_SYNTH_MODE": "1",
+    "SFU_SYNTH_MODE": "1",
+    "SYSTOLIC_ARCH_MODE": "1"
+   },
+   "sha256": "40b25fd591f1de6d974677c8b40ab5bf505c1c37491bfd7d997246cd66b19fd2",
+   "verfiles_sha256": "d292cafad01f19a322672c923021116b05942dcd3ba33bb3fc83ec3cb7a9ed1d"
+  },
+  "new-clang-pgo-vector": {
+   "assertions": true,
+   "parameters": {
+    "DRAM_SIZE": "1073741824",
+    "FETCH_BUFFER_ENABLE": "1'b1",
+    "GEMV_ENABLE": "1'b1",
+    "HELPER_SYNTH_MODE": "1",
+    "SFU_SYNTH_MODE": "1",
+    "SYSTOLIC_ARCH_MODE": "1"
+   },
+   "sha256": "e157c3f8a31486c478aebf61f6ca61d3b785b2a02579e1e47d40a23fb6475fd2",
+   "verfiles_sha256": "d1e2613b0fb3641dbeb8d6b5c9575b5e5c6f336af9aabdabf54e7d8ec9a053b5"
+  },
+  "new-gcc": {
+   "assertions": true,
+   "parameters": {
+    "DRAM_SIZE": "1073741824",
+    "FETCH_BUFFER_ENABLE": "1'b1",
+    "GEMV_ENABLE": "1'b1",
+    "HELPER_SYNTH_MODE": "1",
+    "SFU_SYNTH_MODE": "1",
+    "SYSTOLIC_ARCH_MODE": "1"
+   },
+   "sha256": "cead58fed039fff1249180c136002ea7d5094b51418b051f1ac4e53cc905d0db",
+   "verfiles_sha256": "892924601071748f7b4e713c632144ebe0ea965b72a02cad1fc28fdd4a1ec226"
+  },
+  "parent-gcc": {
+   "assertions": true,
+   "parameters": {
+    "DRAM_SIZE": "1073741824",
+    "FETCH_BUFFER_ENABLE": "1'b1",
+    "GEMV_ENABLE": "1'b1",
+    "HELPER_SYNTH_MODE": "1",
+    "SFU_SYNTH_MODE": "1",
+    "SYSTOLIC_ARCH_MODE": "1"
+   },
+   "sha256": "b67157fc859f581dd2abcca53173cc045d7e386f68b62a627ce58ab1c7529cfc",
+   "verfiles_sha256": "25e5449d466978753afc8620742fb889e8a492507a8f882dcd451f91e0b4d740"
+  }
+ },
+ "samples": [
+  {
+   "counter_differences": [],
+   "cycles": 43172550,
+   "cycles_per_second": 113293,
+   "dump_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+   "equal_to_reference": true,
+   "first_dump_difference": null,
+   "peak_rss_bytes": 3355443200,
+   "runner": "parent-gcc",
+   "sample": 0,
+   "system_seconds": 1.834,
+   "user_seconds": 379.219,
+   "wall_seconds": 381.071
+  },
+  {
+   "counter_differences": [],
+   "cycles": 43172550,
+   "cycles_per_second": 116513,
+   "dump_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+   "equal_to_reference": true,
+   "first_dump_difference": null,
+   "peak_rss_bytes": 676007936,
+   "runner": "new-gcc",
+   "sample": 0,
+   "system_seconds": 0.448,
+   "user_seconds": 370.057,
+   "wall_seconds": 370.538
+  },
+  {
+   "counter_differences": [],
+   "cycles": 43172550,
+   "cycles_per_second": 140123,
+   "dump_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+   "equal_to_reference": true,
+   "first_dump_difference": null,
+   "peak_rss_bytes": 675672064,
+   "runner": "new-clang",
+   "sample": 0,
+   "system_seconds": 0.468,
+   "user_seconds": 307.623,
+   "wall_seconds": 308.104
+  },
+  {
+   "counter_differences": [],
+   "cycles": 43172550,
+   "cycles_per_second": 140291,
+   "dump_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+   "equal_to_reference": true,
+   "first_dump_difference": null,
+   "peak_rss_bytes": 675627008,
+   "runner": "new-clang-O2",
+   "sample": 0,
+   "system_seconds": 0.477,
+   "user_seconds": 307.247,
+   "wall_seconds": 307.736
+  },
+  {
+   "counter_differences": [],
+   "cycles": 43172550,
+   "cycles_per_second": 140009,
+   "dump_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+   "equal_to_reference": true,
+   "first_dump_difference": null,
+   "peak_rss_bytes": 675844096,
+   "runner": "new-clang-pgo",
+   "sample": 0,
+   "system_seconds": 0.463,
+   "user_seconds": 307.88,
+   "wall_seconds": 308.355
+  },
+  {
+   "counter_differences": [],
+   "cycles": 43172550,
+   "cycles_per_second": 158546,
+   "dump_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+   "equal_to_reference": true,
+   "first_dump_difference": null,
+   "peak_rss_bytes": 675733504,
+   "runner": "new-clang-pgo-vector",
+   "sample": 0,
+   "system_seconds": 0.437,
+   "user_seconds": 271.854,
+   "wall_seconds": 272.302
+  },
+  {
+   "counter_differences": [],
+   "cycles": 43172550,
+   "cycles_per_second": 158243,
+   "dump_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+   "equal_to_reference": true,
+   "first_dump_difference": null,
+   "peak_rss_bytes": 675663872,
+   "runner": "new-clang-pgo-vector",
+   "sample": 1,
+   "system_seconds": 0.434,
+   "user_seconds": 272.377,
+   "wall_seconds": 272.825
+  },
+  {
+   "counter_differences": [],
+   "cycles": 43172550,
+   "cycles_per_second": 159476,
+   "dump_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+   "equal_to_reference": true,
+   "first_dump_difference": null,
+   "peak_rss_bytes": 675721216,
+   "runner": "new-clang-pgo",
+   "sample": 1,
+   "system_seconds": 0.451,
+   "user_seconds": 270.216,
+   "wall_seconds": 270.714
+  },
+  {
+   "counter_differences": [],
+   "cycles": 43172550,
+   "cycles_per_second": 133017,
+   "dump_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+   "equal_to_reference": true,
+   "first_dump_difference": null,
+   "peak_rss_bytes": 675692544,
+   "runner": "new-clang-O2",
+   "sample": 1,
+   "system_seconds": 0.457,
+   "user_seconds": 324.094,
+   "wall_seconds": 324.564
+  },
+  {
+   "counter_differences": [],
+   "cycles": 43172550,
+   "cycles_per_second": 139252,
+   "dump_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+   "equal_to_reference": true,
+   "first_dump_difference": null,
+   "peak_rss_bytes": 675622912,
+   "runner": "new-clang",
+   "sample": 1,
+   "system_seconds": 0.479,
+   "user_seconds": 309.523,
+   "wall_seconds": 310.032
+  },
+  {
+   "counter_differences": [],
+   "cycles": 43172550,
+   "cycles_per_second": 118296,
+   "dump_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+   "equal_to_reference": true,
+   "first_dump_difference": null,
+   "peak_rss_bytes": 676012032,
+   "runner": "new-gcc",
+   "sample": 1,
+   "system_seconds": 0.511,
+   "user_seconds": 364.353,
+   "wall_seconds": 364.954
+  },
+  {
+   "counter_differences": [],
+   "cycles": 43172550,
+   "cycles_per_second": 114892,
+   "dump_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+   "equal_to_reference": true,
+   "first_dump_difference": null,
+   "peak_rss_bytes": 3355443200,
+   "runner": "parent-gcc",
+   "sample": 1,
+   "system_seconds": 1.921,
+   "user_seconds": 369.475,
+   "wall_seconds": 375.766
+  },
+  {
+   "counter_differences": [],
+   "cycles": 43172550,
+   "cycles_per_second": 81626,
+   "dump_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+   "equal_to_reference": true,
+   "first_dump_difference": null,
+   "peak_rss_bytes": 3355287552,
+   "runner": "parent-gcc",
+   "sample": 2,
+   "system_seconds": 1.787,
+   "user_seconds": 527.018,
+   "wall_seconds": 528.91
+  },
+  {
+   "counter_differences": [],
+   "cycles": 43172550,
+   "cycles_per_second": 101385,
+   "dump_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+   "equal_to_reference": true,
+   "first_dump_difference": null,
+   "peak_rss_bytes": 676171776,
+   "runner": "new-gcc",
+   "sample": 2,
+   "system_seconds": 0.468,
+   "user_seconds": 402.456,
+   "wall_seconds": 425.829
+  },
+  {
+   "counter_differences": [],
+   "cycles": 43172550,
+   "cycles_per_second": 125626,
+   "dump_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+   "equal_to_reference": true,
+   "first_dump_difference": null,
+   "peak_rss_bytes": 675606528,
+   "runner": "new-clang",
+   "sample": 2,
+   "system_seconds": 0.535,
+   "user_seconds": 343.053,
+   "wall_seconds": 343.66
+  },
+  {
+   "counter_differences": [],
+   "cycles": 43172550,
+   "cycles_per_second": 129009,
+   "dump_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+   "equal_to_reference": true,
+   "first_dump_difference": null,
+   "peak_rss_bytes": 675680256,
+   "runner": "new-clang-O2",
+   "sample": 2,
+   "system_seconds": 0.486,
+   "user_seconds": 334.096,
+   "wall_seconds": 334.648
+  },
+  {
+   "counter_differences": [],
+   "cycles": 43172550,
+   "cycles_per_second": 149489,
+   "dump_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+   "equal_to_reference": true,
+   "first_dump_difference": null,
+   "peak_rss_bytes": 675778560,
+   "runner": "new-clang-pgo",
+   "sample": 2,
+   "system_seconds": 0.461,
+   "user_seconds": 288.282,
+   "wall_seconds": 288.801
+  },
+  {
+   "counter_differences": [],
+   "cycles": 43172550,
+   "cycles_per_second": 136099,
+   "dump_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+   "equal_to_reference": true,
+   "first_dump_difference": null,
+   "peak_rss_bytes": 675745792,
+   "runner": "new-clang-pgo-vector",
+   "sample": 2,
+   "system_seconds": 0.451,
+   "user_seconds": 289.718,
+   "wall_seconds": 317.215
+  }
+ ],
+ "seconds": 6119.4,
+ "started": "2026-12-31T19:02:28+0500"
+}

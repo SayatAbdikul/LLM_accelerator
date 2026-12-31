@@ -1,0 +1,52 @@
+{
+ "compile": {
+  "bundle_class": "ProgramBundle",
+  "compiler_options": null,
+  "decode_instrs_sha256": "ad0e83e300d8c444bb0871982f0c3b134d9911c69dac8f5c86b410314c8e7a62",
+  "head_products": 2304,
+  "schedule": "array",
+  "variable_attention_events": {
+   "decode": [],
+   "prefill": []
+  },
+  "vector_products_in_decode": 0
+ },
+ "data_base": 3577312,
+ "data_sha256": "eb190210b2b38a9114ee393591fb0c8ef0a4f86b4d5ad6effa69fc38abdb0cae",
+ "instruction_sha256": "54a843c417b3b02663462a36d0e0a69e50a926dedb4bf7d8f31b9e79ed57b11a",
+ "instruction_words": 208418,
+ "kv_bytes": 301989888,
+ "kv_sha256": "68f39e4b5ea7f15d96ec97f0d229ed382575192028020512377337f2a096d2d4",
+ "live_keys": 2,
+ "logits_all_finite": true,
+ "logits_bytes": 1608224,
+ "logits_rows": 16,
+ "logits_sha256": "a5d61f064de1ac1a6cc522b055c708442526cea120f9277d4dce6fc80bcfbc28",
+ "position": 1,
+ "program_sha256": "d3ecf40ce32bde6e54a7cdcf0a8436dcaf0e0b56faed9d9d2206523de8dbfe53",
+ "python_peak_rss_bytes_so_far": 6587940864,
+ "runner": {
+  "done": true,
+  "fault": false,
+  "fault_code": 0,
+  "forbidden_overlap_violation": false,
+  "parse_error": null,
+  "status": "halted",
+  "timeout": false,
+  "violations": []
+ },
+ "schedule": "array",
+ "simulator": {
+  "peak_rss_bytes": 6587940864,
+  "system_seconds": 0.38898099999999997,
+  "user_seconds": 387.444063,
+  "wall_seconds": 387.98030987684615
+ },
+ "stream": "decode",
+ "tag": "b16_array@on",
+ "tiles": 1,
+ "weights_bytes": 352468352,
+ "weights_region_equals_compiled_weights": true,
+ "weights_region_sha256": "e6094ec459d9f7be31bff39c6d4ab86732155844925b1f4c2a6e873dbf8ae488",
+ "wrapper_sha256": "a35e71160fb45d6783a34aff6fbac17cc6630f396203c085bc34e62584fa2820"
+}

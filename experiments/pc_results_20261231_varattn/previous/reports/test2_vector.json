@@ -1,0 +1,125 @@
+{
+ "archived_table": {
+  "columns_compared": 42,
+  "columns_only_in_archived_table": [],
+  "differences": []
+ },
+ "command": "vector",
+ "kept": {
+  "command.json": {
+   "bytes": 593,
+   "sha256": "81b5f5defd40f044159c4947caa4495f1e95f93283deda7e38a115125715f0b4"
+  },
+  "dram.raw": {
+   "bytes": 666523008,
+   "sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895"
+  },
+  "layout.json": {
+   "bytes": 734,
+   "sha256": "7f9eb9740a31cdba324ae14b8ba03470d7dcde8debe1a858c683322b4ef3888d"
+  },
+  "program.bin": {
+   "bytes": 668224208,
+   "sha256": "6ec644e9fba8a85f9bfff762e749d3e58d3653b4abdcfb4c58a9b17fc6bc3e61"
+  },
+  "runner.json": {
+   "bytes": 9472,
+   "sha256": "4899f950d320eedc87deaeee046acb578548dcfe80935a80b2d314dc2c18a4ff"
+  }
+ },
+ "model": {
+  "equals_quality_gate_model": true,
+  "payload_ptq_file_sha256": "5905935c146cd773a937cc5016a86d5348992c550de5a359986a31eef63d94e7",
+  "programs_at_quality_gate_window": {
+   "decode_instrs": "9ddca4755503a8af25388f26fe08497b3fcac1390def194e81859022bfabefcd",
+   "prefill_instrs": "1f44edb4ec181db0d540e10cdfd0ac8b8f22e870ba921f0893e36501bbad0031",
+   "shared_data": "0be56dbe237142601fbcde42eb865874d84f1f5aa1d3a9f14d928e514435049b"
+  },
+  "quality_gate_window": 256,
+  "scales_sha256": "6cbefff561b16db9c1628f72c27adda3e72d2ae2f2b5373dbbf02454d67b8f4a"
+ },
+ "not_compared": [],
+ "passed": true,
+ "plan": {
+  "data_base": 3577312,
+  "default_data_base": 3365344,
+  "equals_archived_record": true,
+  "hashes": {
+   "decode_instrs": "98fd0e98785d08442149e30016e9b74507fdc602ce37332dcfc856dc6f00abad",
+   "prefill_instrs": "2a4bb47705e2c905415c997d299c37ce4f66d935d7c380a30a88a1e40fd3c344",
+   "shared_data": "e6094ec459d9f7be31bff39c6d4ab86732155844925b1f4c2a6e873dbf8ae488"
+  },
+  "vector_products_in_decode": 2304,
+  "window": 512
+ },
+ "position_510": {
+  "cycles": 43167964,
+  "program_sha256": "1d0e203bd7c7f2636a18df756351062ea248d4121ff7fe19e09de6df7c517c25",
+  "simulator_seconds": 374.0240705059841
+ },
+ "position_511": {
+  "data_sha256": "4cef7e042d96d435a36e27d304526f47407997e1c9f087bbcec4c0e6fda22895",
+  "expected": {
+   "cycles": 43172550,
+   "program_sha256": "6ec644e9fba8a85f9bfff762e749d3e58d3653b4abdcfb4c58a9b17fc6bc3e61",
+   "vector_busy_cycles": 5677056,
+   "vector_dispatches": 2304
+  },
+  "gelu_diagnostic": {
+   "differing_words": 1700,
+   "live_words": 589824,
+   "max_fp16_units": 3,
+   "operations": 36,
+   "units_histogram": {
+    "1": 1475,
+    "2": 190,
+    "3": 35
+   },
+   "words_stored_more_than_once": 0
+  },
+  "got": {
+   "cycles": 43172550,
+   "program_sha256": "6ec644e9fba8a85f9bfff762e749d3e58d3653b4abdcfb4c58a9b17fc6bc3e61",
+   "vector_busy_cycles": 5677056,
+   "vector_dispatches": 2304
+  },
+  "input_kv_sha256": "276cde65d02fdb07f9307f444d315b5e1b7e3b3f4c6d972758bfb3bbc41e2917",
+  "kv_sha256": "be2cc422f0fef9e5395e494f1ed2091b3dbc3658424e3cd86723430665c98f3c",
+  "logits_sha256": "c964c50ef2b84f94b34c82f275b3ee657d087ad664482bb0891151554f79f550",
+  "simulator_seconds": 372.20400378201157,
+  "software_comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ"
+ },
+ "runner": {
+  "assertions": true,
+  "parameters": {
+   "DRAM_SIZE": "1073741824",
+   "FETCH_BUFFER_ENABLE": "1'b1",
+   "GEMV_ENABLE": "1'b1",
+   "HELPER_SYNTH_MODE": "1",
+   "SFU_SYNTH_MODE": "1",
+   "SYSTOLIC_ARCH_MODE": "1"
+  },
+  "sha256": "cead58fed039fff1249180c136002ea7d5094b51418b051f1ac4e53cc905d0db",
+  "verfiles_sha256": "892924601071748f7b4e713c632144ebe0ea965b72a02cad1fc28fdd4a1ec226"
+ },
+ "seconds": 793.4,
+ "software_history": {
+  "checkpoint_510_kv_sha256": "1a8d1d349c9be67f7e1ebce9dafee0f0054af4b7d2308b93ce15d73745cea0bc",
+  "equals_archived_record": true,
+  "targets": {
+   "510": {
+    "kv_sha256": "276cde65d02fdb07f9307f444d315b5e1b7e3b3f4c6d972758bfb3bbc41e2917",
+    "logits_sha256": "6cbde294932213a8da02d4eaeb53cae7a99ccacdd5865f5df64e1991bae59677"
+   },
+   "511": {
+    "kv_sha256": "be2cc422f0fef9e5395e494f1ed2091b3dbc3658424e3cd86723430665c98f3c",
+    "logits_sha256": "c964c50ef2b84f94b34c82f275b3ee657d087ad664482bb0891151554f79f550"
+   }
+  }
+ },
+ "source": {
+  "head": "400229d47ad66e9bd8ab3bacc0e9825cee5d089a",
+  "rtl_and_software_equal": "400229d47ad66e9bd8ab3bacc0e9825cee5d089a"
+ },
+ "started": "2026-12-31T18:47:22+0500"
+}
