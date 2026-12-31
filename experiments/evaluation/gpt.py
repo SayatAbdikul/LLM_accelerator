@@ -58,17 +58,19 @@ def weights(n):
     return payload
 
 
-def build(n, batch, vector):
+def build(n, batch, vector, *, variable_attention=False):
     return build_stage3_tiny_decoder_bundle(
         weights(n), calibration_scales={}, batch=batch, smoke_decode_steps=n-1,
         prefill_tokens=16 if batch == 1 else 1,
-        compiler_options=CompilerOptions(qkt_vector=vector))
+        compiler_options=CompilerOptions(qkt_vector=vector, variable_attention=variable_attention))
 
 
 def prefix(tiny, n):
     """Advance in 16-token chunks, then use ordinary decode up to n-2."""
-    if tiny.n_streams != 1 or n != tiny.config.max_seq_len:
+    if tiny.n_streams != 1 or not 2 <= n <= tiny.config.max_seq_len:
         raise ValueError("Invalid prefix model")
+    if n == 2:
+        return bytes(tiny.build.kv_layout.kv_cache_size)
     cache, pos = None, 0
     while pos < n - 2:
         chunk = pos + 16 <= n - 2
@@ -151,7 +153,8 @@ def pilot_reference(program, layout, baseline):
     return transformed, int(np.count_nonzero(a != b))
 
 
-def execute(runner, pb, layout, expected, logical, tiny, n, mode, interval, out, prefill):
+def execute(runner, pb, layout, expected, logical, tiny, n, mode, interval, out, prefill,
+            *, scheduled_keys=None):
     active = mode in ("active", "combined")
     marks = count = scratch_delta = 0
     if active:
@@ -179,7 +182,7 @@ def execute(runner, pb, layout, expected, logical, tiny, n, mode, interval, out,
     if (logits, cache) != logical:
         raise ValueError("Hardware logits or KV mismatch")
     calls = tiny.n_streams * 8 if mode in ("vector", "combined") and not prefill else 0
-    row = counters(stats, n, calls)
+    row = counters(stats, n if scheduled_keys is None else scheduled_keys, calls)
     row.update(family="gpt2", phase="prefill" if prefill else "decode", mode=mode,
                live_keys=n, batch=tiny.n_streams, interval=interval,
                capacity=tiny.config.max_seq_len, tokens=layout["token_rows"],

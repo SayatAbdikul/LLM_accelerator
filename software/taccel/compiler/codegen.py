@@ -286,6 +286,7 @@ class CodeGenerator:
         self.current_node_idx: int = -1
         # Single-use token-major keys sent directly to WBUF, keyed by kv_load.
         self.vector_key_loads: set[str] = set()
+        self.attention_sites: list[tuple[str, int, int]] = []
         # M4-A: spill an FP-precision residual tile to DRAM only when its
         # byte size exceeds this threshold. Tiny fixtures skip spill so
         # existing test instruction counts are preserved; real GPT-2
@@ -419,6 +420,7 @@ class CodeGenerator:
 
         # Second pass: emit instructions
         self.vector_key_loads.clear()
+        self.attention_sites.clear()
         for idx, node in enumerate(graph.nodes):
             self.current_node_idx = idx
             if self.options.qkt_vector and node.op == "kv_load" and idx + 1 < len(graph.nodes):
@@ -866,6 +868,11 @@ class CodeGenerator:
     def _emit(self, insn: Instruction):
         validate_instruction(self.target, insn)
         self.instructions.append(insn)
+
+    def _record_attention_site(self, role: str, keys: int) -> None:
+        """Mark the preceding LOAD or CONFIG_TILE by its decode-local PC."""
+        if self.options.variable_attention and self.stream_name == "decode":
+            self.attention_sites.append((role, len(self.instructions) - 1, keys))
 
     def _record_addr_site(self, lo_pc: int, hi_pc: int, addr_reg: int, *,
                           relocation_symbol: Optional[str] = None,

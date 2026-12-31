@@ -291,6 +291,12 @@ def emit_kv_load(cg: "CodeGenerator", node: IRNode) -> None:
             dram_off_units=dram_off,
             relocation_symbol=entry.base_symbol,
         )
+        if (dtype_int8 and dst_buf == BUF_WBUF and "xfer_bytes" not in node.attrs
+                and "dst_off_units" not in node.attrs):
+            if node.name in cg.vector_key_loads:
+                cg._record_attention_site("key", tokens)
+            elif node.attrs["kind"] == "value":
+                cg._record_attention_site("value", tokens)
     elif decode_mode:
         # Single-token kv_load (tokens = 1): reads one specific token at
         # the position indicated by kv_base (position-indexed access).

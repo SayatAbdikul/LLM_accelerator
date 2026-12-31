@@ -11,6 +11,7 @@ from .ir import IRGraph, IRNode
 from .kv_cache import KVCacheLayout, build_kv_cache_layout, normalize_kv_kind
 from .model_config import ModelConfig
 from .tiler import pad_dim
+from .variable_attention import decoder_bundle
 
 
 # ---------------------------------------------------------------------------
@@ -489,7 +490,8 @@ def build_decoder_program_bundle(
         symbol_offsets[bank.base_symbol] = bank.base_offset
         symbol_regions[bank.base_symbol] = "kv_cache"
 
-    bundle = ProgramBundle(
+    bundle = decoder_bundle(
+        decode_codegen, decode_graph,
         prefill_instrs=_encode_instructions(prefill_instructions),
         decode_instrs=_encode_instructions(decode_instructions),
         shared_data=prefill_data,

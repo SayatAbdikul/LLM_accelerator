@@ -328,6 +328,8 @@ def emit_matmul_qkt_w8a16(cg: "CodeGenerator", node: "IRNode") -> None:
     cg._emit_dma_load(
         BUF_WBUF, pc_scale_alloc.offset_units, pc_scale_bytes, 0, pc_scale_dram,
     )
+    if vector:
+        cg._record_attention_site("scale", key_len)
     cg._emit(SyncInsn(resource_mask=0b001))
 
     # ----- Stage 5: FP32 output tile (M_pad × N_pad × 4 bytes) -----
@@ -345,6 +347,8 @@ def emit_matmul_qkt_w8a16(cg: "CodeGenerator", node: "IRNode") -> None:
             M=0, N=n_tiles - 1, K=k_tiles - 1,
             m_exact=_m_exact_rows(strip_rows, TILE),
         ))
+        if vector:
+            cg._record_attention_site("score", key_len)
         q_strip_off = q_int8_alloc.offset_units + (s * TILE * K_pad) // UNIT
         cg._emit(
             MatmulInsn(
@@ -560,6 +564,8 @@ def emit_matmul_attn_v_w8a16(cg: "CodeGenerator", node: "IRNode") -> None:
         M=m_tiles - 1, N=k_tiles - 1, K=0,
         m_exact=_m_exact_rows(query_len, M_pad),
     ))
+    if v_int8_from_cache and v_cache_wbuf is not None:
+        cg._record_attention_site("quant", key_len)
     sreg_sm = cg._alloc_sreg()
     cg._emit(
         SetScaleInsn(
@@ -696,6 +702,7 @@ def emit_matmul_attn_v_w8a16(cg: "CodeGenerator", node: "IRNode") -> None:
             dram_off_units=_pf_entry.dram_off_units,
             relocation_symbol=_pf_entry.base_symbol,
         )
+        cg._record_attention_site("value", _pf_klen)
 
     # Decide before retaining the first AV output; waiting until a later
     # allocation fails cannot rescue the following packed QKT's scratch.
@@ -717,6 +724,8 @@ def emit_matmul_attn_v_w8a16(cg: "CodeGenerator", node: "IRNode") -> None:
         M=m_tiles - 1, N=n_tiles - 1, K=k_tiles - 1,
         m_exact=_m_exact_rows(query_len, M_pad),
     ))
+    if v_int8_from_cache and v_cache_wbuf is not None:
+        cg._record_attention_site("av", key_len)
     cg._emit(
         MatmulInsn(
             src1_buf=BUF_ABUF, src1_off=sm_int8_alloc.offset_units,

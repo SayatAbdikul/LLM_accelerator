@@ -7,6 +7,7 @@ from numbers import Integral
 import numpy as np
 
 from ..assembler.assembler import ProgramBundle, RuntimePatchSite
+from ..compiler.variable_attention import VariableAttentionBundle
 from ..golden_model.simulator import Simulator
 
 
@@ -58,6 +59,8 @@ class BundlePatcher:
         multi-row chunk based at `query_row_base` masks each of its rows against
         exactly the keys at or before that row's GLOBAL position.
         """
+        if stream == "decode" and isinstance(self.bundle, VariableAttentionBundle):
+            self.bundle.patch_decode_window(int(valid_kv_len))
         for site in self.bundle.runtime_config_attn_sites:
             if site.stream != stream:
                 continue

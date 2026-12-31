@@ -95,6 +95,7 @@ def _emit_vector_group(cg: CodeGenerator, node: IRNode, queries: list[Allocation
             BUF_WBUF, matrix.offset_units, loaded_rows * width, 2, 0,
             dram_off_units=entry.dram_off_units, relocation_symbol=entry.base_symbol,
         )
+        cg._record_attention_site("key", node.attrs["key_len"])
         cg._emit(SyncInsn(resource_mask=0b001))
         if loaded_rows < keys:
             # Never read padding from the next stream's cache.
@@ -106,6 +107,7 @@ def _emit_vector_group(cg: CodeGenerator, node: IRNode, queries: list[Allocation
             cg._emit(SyncInsn(resource_mask=0b001))
 
         cg._emit(ConfigTileInsn(M=0, N=keys // TILE - 1, K=width // TILE - 1, m_exact=1))
+        cg._record_attention_site("score", node.attrs["key_len"])
         cg._emit(MatmulInsn(
             src1_buf=BUF_ABUF, src1_off=query.offset_units,
             src2_buf=BUF_WBUF, src2_off=matrix.offset_units,
@@ -318,6 +320,7 @@ def emit_qkt_dequant(cg: "CodeGenerator", node: "IRNode") -> None:
     pc_bytes = N_pad * 2  # FP16
     pc_alloc = cg.mem.wbuf.alloc(f"_pqkt_pc_{node.name}", pc_bytes)
     cg._emit_dma_load(BUF_WBUF, pc_alloc.offset_units, pc_bytes, 0, pc_dram)
+    cg._record_attention_site("scale", key_len)
     cg._emit(SyncInsn(resource_mask=0b001))
 
     # Same (M_pad, N_pad) FP16 score tile the per-head path produced (row 0 =
@@ -330,6 +333,7 @@ def emit_qkt_dequant(cg: "CodeGenerator", node: "IRNode") -> None:
     # ACCUM holds (group_pad, N_pad) INT32; row accum_row = this head's scores.
     accum_row_units = (accum_row * N_pad * 4) // UNIT
     cg._emit(ConfigTileInsn(M=m_tiles - 1, N=n_tiles - 1, K=0, m_exact=1))
+    cg._record_attention_site("dequant", key_len)
     cg._emit(DequantAccumFp32Insn(
         src1_buf=BUF_ACCUM, src1_off=accum_row_units,
         src2_buf=BUF_WBUF, src2_off=pc_alloc.offset_units,

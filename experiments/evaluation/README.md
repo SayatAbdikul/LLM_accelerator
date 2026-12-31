@@ -42,6 +42,39 @@ export TACCEL_VECTOR_RUNNER="$ON"
 
 Keep the Verilator metadata next to each executable. Existing identical builds can be reused. See [the cost experiments](../cost/README.md) for library, block timing and SRAM inputs.
 
+## Variable-length GPT-2 attention
+
+Use `CompilerOptions(qkt_vector=True, variable_attention=True)` with the vector runner.
+The default stays fixed. The compiler records a `variable_attention` event in the
+decode metrics. Check `enabled` there. A mixed array and vector schedule or a
+missing causal mask keeps the full schedule.
+
+Compile once with `smoke_decode_steps=capacity - 1`. Use `HostRunner` or
+`BundlePatcher` for each step. All streams in a batch use the same position.
+At position 16, the query sees 17 keys. The host selects two 16-key tiles and
+masks the last 15 keys. It resizes the key and value reads, score calculation,
+score scales, probability quantization and value product. A partial last tile
+never reads past the allocated cache. Prefill, cache addresses, instructions
+per step and the instruction set stay the same. The masked softmax keeps its
+full width to preserve the reference summation order.
+
+The following small comparison needs only the 16 MiB vector runner. Each pair
+uses identical weights, tokens and software-generated cache history. Both hardware
+outputs must match their software references. The logits and the complete cache
+must agree across schedules. The script deletes temporary dumps after each run
+and saves counters and hashes in `results.json`.
+
+```bash
+"$PYTHON" -m pytest -q -p no:cacheprovider software/tests/test_variable_attention.py \
+    software/tests/test_vector_integration.py
+"$PYTHON" "$E/live_keys.py" --vector "$ON" --out "$OUT/live-1" \
+    --capacity 512 --batch 1 --keys 1 2 16 17 64 256 512
+"$PYTHON" "$E/live_keys.py" --vector "$ON" --out "$OUT/live-16" \
+    --capacity 512 --batch 16 --keys 64 512
+"$PYTHON" "$E/live_keys.py" --vector "$ON" --out "$OUT/live-32" \
+    --capacity 512 --batch 32 --keys 64
+```
+
 ## Prepare and check histories
 
 ```bash

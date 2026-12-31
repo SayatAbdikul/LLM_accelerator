@@ -101,6 +101,10 @@ def test_program_layout_distinguishes_executed_tokens_from_stored_logits(
 
 def test_candidate_names_and_flags_are_explicit():
     assert not matrix.candidate_options([])["combined"].qkt_vector
+    assert not matrix.candidate_options([])["combined"].variable_attention
+    assert matrix.candidate_options(["live=qkt_vector,variable_attention"])["live"].variable_attention
+    with pytest.raises(ValueError, match="requires qkt_vector"):
+        matrix.candidate_options(["invalid=variable_attention"])
     assert matrix.candidate_options(["new=qkt_vector"])["new"].qkt_vector
     result = matrix.candidate_options(["qkv=reuse_qkv_quantization", "control="])
     assert result["qkv"].reuse_qkv_quantization

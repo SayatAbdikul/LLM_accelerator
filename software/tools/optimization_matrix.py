@@ -133,7 +133,8 @@ def candidate_options(specs):
     result = {"baseline": CompilerOptions()}
     # Existing runners may lack the optional vector instruction. Require an
     # explicit candidate for this hardware capability even in combined runs.
-    defaults = [name for name in asdict(CompilerOptions()) if name != "qkt_vector"]
+    defaults = [name for name in asdict(CompilerOptions())
+                if name not in {"qkt_vector", "variable_attention"}]
     for spec in specs or ["combined=" + ",".join(defaults)]:
         name, sep, flags = spec.partition("=")
         if not sep or not re.fullmatch(r"[a-zA-Z0-9_-]+", name) or name in result:
@@ -326,7 +327,7 @@ def main(argv=None):
     parser.add_argument("--rtl", required=True, type=Path, help="candidate mode-1 runner")
     parser.add_argument("--baseline-rtl", required=True, type=Path)
     parser.add_argument("--candidate", action="append",
-                        help="NAME=flag,flag (default combines all except qkt_vector)")
+                        help="NAME=flag,flag (default excludes qkt_vector and variable_attention)")
     parser.add_argument("--candidate-fetch-buffer", type=int, choices=(0, 1), default=1)
     parser.add_argument("--baseline-fetch-buffer", type=int, choices=(0, 1), default=0)
     parser.add_argument("--batches", default="1,16,32")

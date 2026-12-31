@@ -208,3 +208,36 @@ def test_compiled_decoder_with_short_cache_tail(runner, tmp_path, batch):
     assert result["vector_busy_cycles"] == 4 * batch * 2 * (16 + 13)
     assert actual["logits"]["sha256"] == expected["logits"]["sha256"]
     assert output_kv == kv and output_kv != history
+
+
+@pytest.mark.rtl
+@pytest.mark.parametrize("batch", [1, 16])
+def test_variable_attention_reduces_decode_work(runner, tmp_path, batch):
+    # Two live tiles out of five. Give the masked suffix nonzero data too.
+    capacity, live = 65, 17
+    payload = _make_checkpoint_payload(n_layer=1, n_head=4, d_model=64,
+                                       block_size=capacity, weight_scale=.08)
+    step = Step("next", "decode", live - 1, batch, True)
+    results = []
+    for variable in (False, True):
+        tiny = build_stage3_tiny_decoder_bundle(
+            payload, batch=batch, smoke_decode_steps=capacity - 1, calibration_scales={},
+            compiler_options=CompilerOptions(qkt_vector=True, variable_attention=variable),
+        )
+        size = tiny.build.kv_layout.kv_cache_size
+        history = np.random.default_rng(48).integers(-24, 25, size, dtype=np.int8).tobytes()
+        program, layout = build_program(tiny, step, history)
+        stats, data = run_preserved(runner, program, layout, tmp_path / str(variable),
+                                    max_cycles=1000000, beat_interval=1, expected_fetch=True)
+        actual, kv = inspect_output(data, layout, tiny.build.bundle.shared_data)
+        assert stats["vector_dispatches"] == 4 * batch
+        assert stats["vector_busy_cycles"] == 4 * batch * (2 if variable else 5) * (16 + 13)
+        assert kv != history
+        results.append((stats, actual["logits"]["sha256"], kv))
+
+    fixed, shorter = results
+    assert fixed[1:] == shorter[1:]
+    assert shorter[0]["cycles"] < fixed[0]["cycles"]
+    # K and V have 65 physical rows each. Score scales have 80 padded entries.
+    saved = 4 * batch * (2 * (capacity - 32) * 16 + (80 - 32) * 2)
+    assert fixed[0]["dma"]["read_bytes"] - shorter[0]["dma"]["read_bytes"] == saved
