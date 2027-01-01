@@ -19,8 +19,8 @@ TACCEL has an in-order control plane and four execution resources:
 | SFU | W8A16 dequant, quant, residual, LayerNorm, GELU, causal softmax, RMSNorm, RoPE and SwiGLU | Asynchronous with `SYNC[2]` |
 | Helper | BUF_COPY and retained generation-1 integer helpers | Blocking in the current control path |
 
-The scheduler permits DMA to overlap ordinary array work. Vector MATMUL,
-SFU and helper operations each run alone.
+The scheduler permits DMA to overlap ordinary array work and allows disjoint
+WBUF loads during vector MATMUL. SFU and helper operations each run alone.
 
 ### Architectural storage
 
@@ -397,8 +397,15 @@ values, including the next 15 rows of a padded allocation. The engine computes
 all T scores. The producer must supply any key padding and the downstream
 softmax must mask invalid positions. This instruction never applies a mask.
 
-The vector engine shares the array's dispatch and SYNC resource. RTL waits for
-DMA before vector dispatch and blocks DMA until the final score write.
+The vector engine shares the array's dispatch and SYNC resource. Vector launch
+waits for DMA to finish. With `SYS_DMA_OVERLAP=1`, a later non-transposed LOAD
+can run during vector execution if its nonempty WBUF destination is in bounds
+and does not intersect the active key range. The controller saves the entire
+key range at dispatch. Later CONFIG_TILE instructions cannot change it.
+All other transfers wait for the vector operation to finish. Use both DMA and
+systolic SYNC bits before reusing either slot. With `SYS_DMA_OVERLAP=0`,
+transfers and vector execution always run separately.
+
 An absent tile configuration gives `FAULT_NO_CONFIG`. A reserved buffer outside
 the escape gives `FAULT_BAD_BUF`. A disabled engine, invalid shape, unsupported
 buffer placement, accumulation flag or overrun of any operand span gives

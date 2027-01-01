@@ -105,6 +105,7 @@ struct Summary {
     uint64_t array_steps = 0;
     // Host observations. Vector cycles are already in systolic_busy_cycles.
     uint64_t vector_busy_cycles = 0;
+    uint64_t vector_dma_overlap_cycles = 0;
     uint64_t vector_dispatches = 0;
     std::string status = "unknown";
     bool done = false;
@@ -703,6 +704,9 @@ std::string summary_to_json(const Summary& summary) {
     }
     oss << "  \"cycles\": " << summary.cycles << ",\n";
     oss << "  \"vector_busy_cycles\": " << summary.vector_busy_cycles << ",\n";
+    // Keep reports for existing serialized programs byte-compatible.
+    if (summary.vector_dma_overlap_cycles)
+        oss << "  \"vector_dma_overlap_cycles\": " << summary.vector_dma_overlap_cycles << ",\n";
     oss << "  \"vector_dispatches\": " << summary.vector_dispatches << ",\n";
     oss << "  \"array_steps\": " << summary.array_steps << ",\n";
     auto bank_json = [&](const char *name, const BankAccesses& bank) {
@@ -1319,10 +1323,12 @@ int main(int argc, char** argv) {
         };
 
         uint64_t vector_cycles = 0, vector_dispatches = 0;
+        uint64_t vector_dma_overlap = 0;
         bool vector_was_busy = false;
         auto process_current_cycle = [&]() {
             const bool vector_busy = root->taccel_top__DOT__gemv_busy;
             vector_cycles += vector_busy;
+            vector_dma_overlap += vector_busy && root->taccel_top__DOT__dma_busy;
             vector_dispatches += vector_busy && !vector_was_busy;
             vector_was_busy = vector_busy;
             const bool retire_valid = root->taccel_top__DOT__obs_retire_pulse_w;
@@ -1400,6 +1406,7 @@ int main(int argc, char** argv) {
         summary.wbuf = wbuf;
         summary.accum = accum;
         summary.vector_busy_cycles = vector_cycles;
+        summary.vector_dma_overlap_cycles = vector_dma_overlap;
         summary.vector_dispatches = vector_dispatches;
         while (next_snapshot_req < snapshot_requests.size()) {
             snapshot_captures.push_back(

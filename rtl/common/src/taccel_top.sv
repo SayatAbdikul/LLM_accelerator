@@ -292,7 +292,7 @@ module taccel_top
   assign helper_dst_off_w  = (insn.opcode == OP_BUF_COPY) ? insn.b_dst_off : insn.dst_off;
 
   // DMA engine status
-  logic       dma_busy;
+  logic       dma_busy /* verilator public_flat_rd */;
   logic       dma_fault_w;
   logic [3:0] dma_fault_code_w;
   logic       dma_sram_fault_w;
@@ -623,6 +623,17 @@ module taccel_top
   // the fixed-priority mux hands it to. See the declaration comment.
   assign obs_dma_sys_coaccess_w = sys_sram_a_en & dma_sram_en;
 
+  // Only a direct WBUF LOAD issued *after* vector launch can overlap it.
+  // The decoder may already point at the next instruction on a data beat.
+  logic obs_key_prefetch_q;
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n)
+      obs_key_prefetch_q <= 1'b0;
+    else if (dma_dispatch)
+      obs_key_prefetch_q <= SYS_DMA_OVERLAP && gemv_busy &&
+          (insn.opcode == OP_LOAD) && (insn.m_buf_id == BUF_WBUF) && !insn.m_transpose;
+  end
+
   assign sram_b_en    = helper_sram_b_en ? helper_sram_b_en
                       : sfu_sram_b_en    ? sfu_sram_b_en
                                          : sys_sram_b_en;
@@ -871,7 +882,7 @@ module taccel_top
         obs_sfu_issue_opcode_q <= insn.opcode;
       end
 
-      if (gemv_busy && (dma_busy || array_busy))
+      if (gemv_busy && (array_busy || (dma_busy && !obs_key_prefetch_q)))
         obs_forbidden_overlap_violation_q <= 1'b1;
       if (helper_busy && (dma_busy || sys_busy || sfu_busy))
         obs_forbidden_overlap_violation_q <= 1'b1;

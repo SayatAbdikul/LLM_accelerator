@@ -58,11 +58,12 @@ def weights(n):
     return payload
 
 
-def build(n, batch, vector, *, variable_attention=False):
+def build(n, batch, vector, *, variable_attention=False, key_prefetch=False):
     return build_stage3_tiny_decoder_bundle(
         weights(n), calibration_scales={}, batch=batch, smoke_decode_steps=n-1,
         prefill_tokens=16 if batch == 1 else 1,
-        compiler_options=CompilerOptions(qkt_vector=vector, variable_attention=variable_attention))
+        compiler_options=CompilerOptions(qkt_vector=vector, variable_attention=variable_attention,
+                                         key_prefetch=key_prefetch))
 
 
 def prefix(tiny, n):
@@ -183,6 +184,8 @@ def execute(runner, pb, layout, expected, logical, tiny, n, mode, interval, out,
         raise ValueError("Hardware logits or KV mismatch")
     calls = tiny.n_streams * 8 if mode in ("vector", "combined") and not prefill else 0
     row = counters(stats, n if scheduled_keys is None else scheduled_keys, calls)
+    if "vector_dma_overlap_cycles" in stats:
+        row["vector_dma_overlap_cycles"] = stats["vector_dma_overlap_cycles"]
     row.update(family="gpt2", phase="prefill" if prefill else "decode", mode=mode,
                live_keys=n, batch=tiny.n_streams, interval=interval,
                capacity=tiny.config.max_seq_len, tokens=layout["token_rows"],

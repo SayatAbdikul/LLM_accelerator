@@ -18,9 +18,9 @@ Two ops:
     ``blockL_headH_sS_qkt`` FP16 score tile (row 0 = head h's scores), exactly the
     tile the per-head ``emit_matmul_qkt_w8a16`` produced.
 
-With the vector extension enabled, an eligible packed group instead streams
-one raw key matrix at a time. The group's live ACCUM rows and all downstream
-operations retain exactly the same layout.
+With the vector extension enabled, an eligible packed group streams raw key
+matrices. Optional key prefetch alternates between two WBUF slots. The group's
+live ACCUM rows and all downstream operations retain exactly the same layout.
 
 Byte-exactness: Q_pack row h holds head h's INT8 query (same 6/127 static scale,
 same source bytes) in its diagonal block and zeros elsewhere; K_all^T rows
@@ -77,22 +77,30 @@ def _quant_query(cg: CodeGenerator, width: int, q_scale: float,
 
 def _emit_vector_group(cg: CodeGenerator, node: IRNode, queries: list[Allocation],
                        keys: int, loaded_rows: int) -> None:
-    """Reuse one INT8 query and one key matrix. Only live score rows change."""
+    """Reuse one INT8 query. A second key slot permits one-head lookahead."""
     width = int(node.attrs["d_head"])
     stream = int(node.attrs["stream"])
     layer = int(node.attrs["block_idx"])
     query = cg.mem.abuf.alloc(f"{node.name}__qvector", width)
-    matrix = cg.mem.wbuf.alloc(f"{node.name}__keys", keys * width)
-    for h, src in enumerate(queries):
-        scale_key = node.attrs["q_scale_keys"][h]
-        scale = float(cg.calibration_scales.get(scale_key, DEFAULT_ACT_SCALE))
-        src_off = src.offset_units + stream * width * cg.elem_bytes // UNIT
-        _quant_query(cg, width, scale, src_off, query.offset_units)
+    # Size both slots for the compiled window, even if the runtime patcher
+    # later shortens the transfers. Check contiguous space after first-fit.
+    slot_bytes = keys * width
+    matrix = cg.mem.wbuf.alloc(f"{node.name}__keys", slot_bytes)
+    spare = None
+    if cg.options.key_prefetch:
+        if len(queries) > 1 and cg.mem.wbuf.largest_free_bytes >= slot_bytes:
+            spare = cg.mem.wbuf.alloc(f"{node.name}__next_keys", slot_bytes)
+        cg.optimization_events.append({
+            "kind": "key_prefetch", "node": node.name, "enabled": spare is not None,
+            "prefetched_heads": len(queries) - 1 if spare is not None else 0,
+            "slot_bytes": slot_bytes,
+        })
 
+    def load_key(h: int, slot: Allocation) -> None:
         head = int(node.attrs["k_heads"][h])
         entry = cg.kv_layout.entry(layer, "key", head, stream)
         cg._emit_dma_load(
-            BUF_WBUF, matrix.offset_units, loaded_rows * width, 2, 0,
+            BUF_WBUF, slot.offset_units, loaded_rows * width, 2, 0,
             dram_off_units=entry.dram_off_units, relocation_symbol=entry.base_symbol,
         )
         cg._record_attention_site("key", node.attrs["key_len"])
@@ -101,10 +109,18 @@ def _emit_vector_group(cg: CodeGenerator, node: IRNode, queries: list[Allocation
             # Never read padding from the next stream's cache.
             zero = cg._dram_offset_required("__zero_pad__", f"padding keys for {node.name}")
             cg._emit_dma_load(
-                BUF_WBUF, matrix.offset_units + loaded_rows * width // UNIT,
+                BUF_WBUF, slot.offset_units + loaded_rows * width // UNIT,
                 (keys - loaded_rows) * width, 3, zero,
             )
             cg._emit(SyncInsn(resource_mask=0b001))
+
+    for h, src in enumerate(queries):
+        scale_key = node.attrs["q_scale_keys"][h]
+        scale = float(cg.calibration_scales.get(scale_key, DEFAULT_ACT_SCALE))
+        src_off = src.offset_units + stream * width * cg.elem_bytes // UNIT
+        _quant_query(cg, width, scale, src_off, query.offset_units)
+        if h == 0 or spare is None:
+            load_key(h, matrix)
 
         cg._emit(ConfigTileInsn(M=0, N=keys // TILE - 1, K=width // TILE - 1, m_exact=1))
         cg._record_attention_site("score", node.attrs["key_len"])
@@ -113,9 +129,16 @@ def _emit_vector_group(cg: CodeGenerator, node: IRNode, queries: list[Allocation
             src2_buf=BUF_WBUF, src2_off=matrix.offset_units,
             dst_buf=BUF_ACCUM, dst_off=h * keys * 4 // UNIT, vector=True,
         ))
+        # Move the next LOAD and its DMA wait before the vector wait. Both
+        # operations drain before either slot or the query can be reused.
+        if spare is not None and h + 1 < len(queries):
+            load_key(h + 1, spare)
+            matrix, spare = spare, matrix
         cg._emit(SyncInsn(resource_mask=0b010))
     cg.mem.abuf.free(query.name)
     cg.mem.wbuf.free(matrix.name)
+    if spare is not None:
+        cg.mem.wbuf.free(spare.name)
 
 
 def emit_packed_qkt_matmul(cg: "CodeGenerator", node: "IRNode") -> None:

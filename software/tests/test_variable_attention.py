@@ -18,14 +18,22 @@ from tools.train_tiny_fixture import _make_checkpoint_payload
 CAPACITY = 33  # The last tile contains only one allocated key.
 
 
-@pytest.fixture(scope="module", params=[1, 16, 32], ids=["per_head", "packed16", "packed32"])
+@pytest.fixture(scope="module", params=[(1, False), (16, False), (32, False), (16, True)],
+                ids=["per_head", "packed16", "packed32", "prefetch16"])
 def decoders(request):
+    batch, prefetch = request.param
     payload = _make_checkpoint_payload(n_layer=1, n_head=4, d_model=64,
                                        block_size=CAPACITY, weight_scale=.08)
-    return tuple(build_stage3_tiny_decoder_bundle(
-        payload, batch=request.param, smoke_decode_steps=CAPACITY - 1, calibration_scales={},
-        compiler_options=CompilerOptions(qkt_vector=True, variable_attention=variable),
+    pair = tuple(build_stage3_tiny_decoder_bundle(
+        payload, batch=batch, smoke_decode_steps=CAPACITY - 1, calibration_scales={},
+        compiler_options=CompilerOptions(qkt_vector=True, variable_attention=variable,
+                                         key_prefetch=prefetch),
     ) for variable in (False, True))
+    if prefetch:
+        for tiny in pair:
+            events = tiny.build.decode_codegen.optimization_events
+            assert sum(e["prefetched_heads"] for e in events if e["kind"] == "key_prefetch") == 3 * batch
+    return pair
 
 
 def _vector_tiles(program):

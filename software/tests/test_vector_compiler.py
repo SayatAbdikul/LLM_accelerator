@@ -20,13 +20,13 @@ from tools.optimization_matrix import build_program, inspect_output, workload_st
 from tools.train_tiny_fixture import _make_checkpoint_payload
 
 
-def _group(width, window, heads, *, enabled=True, stream_name="decode"):
+def _group(width, window, heads, *, enabled=True, stream_name="decode", prefetch=False):
     config = ModelConfig("decoder", 1, 12, 12 * width, width, 48 * width, 32, window, "token_pos")
     layout = build_kv_cache_layout(config, n_streams=3)
     names = [f"q{h}" for h in heads]
     cg = CodeGenerator({}, {name: 2.0 ** -i for i, name in enumerate(names)}, {},
                        model_config=config, stream_name=stream_name, kv_layout=layout,
-                       options=CompilerOptions(qkt_vector=enabled), target="rtl-gen2")
+                       options=CompilerOptions(qkt_vector=enabled, key_prefetch=prefetch), target="rtl-gen2")
     cg.dram_layout["__zero_pad__"] = layout.kv_cache_size
     for name in names:
         cg.mem.abuf.alloc(name, 16 * width * 2)
@@ -95,6 +95,74 @@ def test_packed_vector_scores_and_resources(width, window, heads):
     assert metrics["abuf_high_water_bytes"] == width * (32 * len(heads) + 1)
     assert metrics["dma_load_bytes"] == len(heads) * width * n_pad
     assert candidate.mem.wbuf.free_bytes == candidate.mem.wbuf.capacity
+
+
+@pytest.mark.parametrize("width,window,heads", [
+    (16, 16, [0, 1]),
+    (32, 17, [4, 2, 6]),  # Separate zero-fill of the physical tail in both slots.
+    (64, 512, list(range(8, 12))),
+    (64, 960, [0, 5, 6, 10]),
+])
+def test_prefetch_moves_each_following_key_into_the_previous_score(width, window, heads):
+    serial, node = _group(width, window, heads)
+    ahead, _ = _group(width, window, heads, prefetch=True)
+    for cg in (serial, ahead):
+        emit_packed_qkt_matmul(cg, node)
+    np.testing.assert_array_equal(_scores(ahead, node), _scores(serial, node))
+    size = width * pad_dim(window)
+    assert ahead.optimization_events[-1] == {
+        "kind": "key_prefetch", "node": node.name, "enabled": True,
+        "prefetched_heads": len(heads) - 1, "slot_bytes": size,
+    }
+    assert len(ahead.instructions) == len(serial.instructions)
+    assert ahead.compilation_metrics()["dma_load_bytes"] == len(heads) * size
+    assert ahead.mem.wbuf.high_water_units * 16 == 2 * size
+    assert not ahead.mem.wbuf.used_bytes
+
+    ops = ahead.instructions
+    scores = [i for i, op in enumerate(ops) if op.opcode == Opcode.MATMUL]
+    waits = [i for i, op in enumerate(ops) if op.opcode == Opcode.SYNC and op.resource_mask == 0b010]
+    assert len(scores) == len(waits) == len(heads)
+    assert waits[-1] == scores[-1] + 1  # No speculative read past the group.
+    for h, score in enumerate(scores):
+        # The first load is synchronous. Each later load (and padding, if
+        # present) must be issued and drained BEFORE the previous score wait.
+        start, end = (scores[h - 1], waits[h - 1]) if h else (-1, score)
+        loads = [i for i in range(start + 1, end) if ops[i].opcode == Opcode.LOAD]
+        assert len(loads) == (2 if window % 16 else 1)
+        offset = (h % 2) * size // 16
+        assert ops[score].vector and ops[score].src2_off == offset
+        for i in loads:
+            load = ops[i]
+            assert load.buf_id == BUF_WBUF and not load.transpose and load.sram_off == offset
+            assert ops[i + 1].opcode == Opcode.SYNC and ops[i + 1].resource_mask == 0b001
+            offset += load.xfer_len
+        assert offset == ops[score].src2_off + size // 16
+
+
+@pytest.mark.parametrize("heads", [[9], [0, 1, 2]])
+def test_prefetch_falls_back_to_identical_serial_schedule(heads):
+    programs = []
+    for prefetch in (False, True):
+        cg, node = _group(64, 512, heads, prefetch=prefetch)
+        buf = cg.mem.wbuf
+        if len(heads) > 1:
+            # Two slots' worth of free space, but only one contiguous 32 KiB region.
+            buf.alloc("first", 32768)
+            buf.alloc("live", buf.capacity - 65536 - 16)
+            buf.alloc("hole", 16384)
+            buf.alloc("separator", 16)
+            buf.free("first")
+            buf.free("hole")
+            assert buf.free_bytes == 65536
+        before = dict(buf.allocations)
+        emit_packed_qkt_matmul(cg, node)
+        assert buf.allocations == before
+        if prefetch:
+            event = cg.optimization_events[-1]
+            assert event["kind"] == "key_prefetch" and not event["enabled"]
+        programs.append(([encode(i) for i in cg.instructions], cg.relocation_sites))
+    assert programs[0] == programs[1]
 
 
 @pytest.mark.parametrize("case", [

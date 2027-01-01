@@ -154,8 +154,9 @@ The 2026-12-29 amendment assigns the previously illegal MATMUL combination
 `src2_buf=3` and `sreg=15` to [MATMUL.V](isa_spec.md#vector-matmul).
 The extension reads one signed INT8 query and token-major keys.
 It requires `m_exact=1` and overwrites only the corresponding INT32 score row.
-It shares the array's SYNC bit and serializes with DMA. Every previously legal
-encoding retains its meaning. The default compiler target uses ordinary MATMUL.
+It shares the array's SYNC bit. The controller can overlap a later disjoint
+WBUF load with vector execution. This scheduling change preserves all encodings.
+The default compiler target uses ordinary MATMUL.
 
 ### Single-row decoder operations
 

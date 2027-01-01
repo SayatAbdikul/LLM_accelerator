@@ -32,8 +32,8 @@ module control_unit
   import taccel_pkg::*;
 #(
   // DMA || Systolic is the one concurrency this core permits (the weight-prefetch
-  // lever). Only array MATMUL can overlap DMA. The vector path serializes
-  // in both directions because it streams the key buffer in token order.
+  // lever). A running vector MATMUL also permits a disjoint WBUF LOAD.
+  // Vector launch still waits for the preceding DMA in all cases.
   //
   // It USED TO BE UNSAFE, and the history matters because the failure was silent.
   // The two engines shared ONE Port-A bus with a fixed-priority mux and no
@@ -314,11 +314,36 @@ module control_unit
                             insn.src1_buf == 2'b11) ||
                            matmul_unsupported_now;
 
+  // Save the complete key span at vector issue. CONFIG_TILE can change
+  // while the engine is busy. Both spans are in 16-byte WBUF rows with
+  // an exclusive upper bound, so adjacent slots may be used concurrently.
+  logic [16:0] key_begin_q, key_end_q;
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      key_begin_q <= '0;
+      key_end_q   <= '0;
+    end else if (sys_dispatch && insn.gemv) begin
+      key_begin_q <= {1'b0, insn.src2_off};
+      key_end_q   <= {1'b0, insn.src2_off} + gemv_key_rows;
+    end
+  end
+
+  // Vector keys use Port W. DMA can fill a different slot through Port A
+  // while the vector engine writes its scores to ACCUM through Port S.
+  logic [16:0] load_begin, load_end;
+  logic key_prefetch_ok;
+  assign load_begin = {1'b0, insn.m_sram_off};
+  assign load_end   = load_begin + {1'b0, insn.m_xfer_len};
+  assign key_prefetch_ok = GEMV_ENABLE && SYS_DMA_OVERLAP &&
+      (insn.opcode == OP_LOAD) && (insn.m_buf_id == BUF_WBUF) &&
+      !insn.m_transpose && (insn.m_xfer_len != 0) && (load_end <= 17'(WBUF_ROWS)) &&
+      ((load_end <= key_begin_q) || (load_begin >= key_end_q));
+
   // Retirement and dispatch MUST use the same readiness checks. Otherwise
   // the PC can advance while an engine silently drops its dispatch pulse.
   logic dma_ready_now, sys_ready_now;
   assign dma_ready_now = !sfu_busy && !dma_busy && !helper_busy &&
-                         !gemv_busy && (SYS_DMA_OVERLAP || !sys_busy);
+                         (!gemv_busy || key_prefetch_ok) && (SYS_DMA_OVERLAP || !sys_busy);
   assign sys_ready_now = !sys_busy && !sfu_busy && !helper_busy &&
                          ((SYS_DMA_OVERLAP && !insn.gemv) || !dma_busy);
 

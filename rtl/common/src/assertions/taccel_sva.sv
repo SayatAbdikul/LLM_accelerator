@@ -106,6 +106,11 @@ module taccel_sva
   input logic [55:0]            dma_base_addr,
   input logic [15:0]            dma_dram_off,
   input logic [15:0]            dma_xfer_len,
+  input logic [1:0]             dma_buf,
+  input logic [15:0]            dma_sram_off,
+  input logic                   dma_transpose,
+  input logic [16:0]            key_begin_q,
+  input logic [16:0]            key_end_q,
 
   // --- Control ---
   input logic                   done,
@@ -618,10 +623,36 @@ module taccel_sva
       sfu_busy |-> !(dma_busy || sys_busy || helper_busy))
     else `TACCEL_SVA_CTRL_MSG;
 
-  // The two MATMUL datapaths share the systolic slot. Only an ordinary
-  // array operation may overlap DMA, even when SYS_DMA_OVERLAP is set.
+  // Both datapaths share the systolic slot. A vector must acquire it
+  // with DMA idle. Only a subsequent disjoint WBUF load can overlap.
   a_gemv_exclusive: assert property (@(posedge clk) disable iff (!sva_en_q)
-      gemv_busy |-> (sys_busy && !array_busy && !dma_busy && !dma_dispatch))
+      gemv_busy |-> (sys_busy && !array_busy))
+    else `TACCEL_SVA_CTRL_MSG;
+
+  a_gemv_launch: assert property (@(posedge clk) disable iff (!sva_en_q)
+      sys_dispatch && insn_gemv |-> !dma_busy && !dma_dispatch)
+    else `TACCEL_SVA_CTRL_MSG;
+
+  // Check both the requested transfer and the actual SRAM access. Bound
+  // every vector read by the same span used to exclude DMA writes.
+  logic [16:0] dma_end;
+  assign dma_end = {1'b0, dma_sram_off} + {1'b0, dma_xfer_len};
+  a_key_prefetch: assert property (@(posedge clk) disable iff (!sva_en_q)
+      gemv_busy && dma_dispatch |-> SYS_DMA_OVERLAP && (insn_opcode == OP_LOAD) &&
+      (dma_buf == BUF_WBUF) && !dma_transpose && (dma_xfer_len != 0) &&
+      (dma_end <= 17'(WBUF_ROWS)) &&
+      (dma_end <= key_begin_q || {1'b0, dma_sram_off} >= key_end_q))
+    else `TACCEL_SVA_CTRL_MSG;
+
+  a_vector_key_read: assert property (@(posedge clk) disable iff (!sva_en_q)
+      gemv_busy && sys_sram_w_en |-> ({1'b0, sys_sram_w_row} >= key_begin_q &&
+                                     {1'b0, sys_sram_w_row} < key_end_q))
+    else `TACCEL_SVA_CTRL_MSG;
+
+  a_key_prefetch_write: assert property (@(posedge clk) disable iff (!sva_en_q)
+      gemv_busy && dma_sram_en |-> SYS_DMA_OVERLAP && sram_a_en && sram_a_we &&
+      (sram_a_buf == BUF_WBUF) &&
+      ({1'b0, sram_a_row} < key_begin_q || {1'b0, sram_a_row} >= key_end_q))
     else `TACCEL_SVA_CTRL_MSG;
 
   a_matmul_owner: assert property (@(posedge clk) disable iff (!sva_en_q)
@@ -721,7 +752,7 @@ endmodule
 `undef TACCEL_SVA_CTRL_MSG
 
 // One checker instance inside taccel_top. Port expressions are resolved in
-// taccel_top's scope; `u_ctrl.state` is the only reference below the top level.
+// taccel_top's scope, including the controller's state and saved key span.
 bind taccel_top taccel_sva #(
   .DRAM_SIZE       (DRAM_SIZE),
   .SYS_DMA_OVERLAP (SYS_DMA_OVERLAP)
@@ -754,6 +785,11 @@ bind taccel_top taccel_sva #(
   .dma_base_addr          (addr_rdata),
   .dma_dram_off           (insn.m_dram_off),
   .dma_xfer_len           (insn.m_xfer_len),
+  .dma_buf                (insn.m_buf_id),
+  .dma_sram_off           (insn.m_sram_off),
+  .dma_transpose          (insn.m_transpose),
+  .key_begin_q            (u_ctrl.key_begin_q),
+  .key_end_q              (u_ctrl.key_end_q),
   .done                   (done),
   .fault                  (fault),
   .fault_code             (fault_code),

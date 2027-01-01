@@ -71,6 +71,17 @@ def test_hardware_summary_counters_reconcile():
     validate_runner_summary(_hardware_summary())
 
 
+def test_vector_dma_overlap_is_a_subset_of_both_busy_counts():
+    summary = dict(_hardware_summary(), vector_dispatches=1, vector_busy_cycles=29,
+                   vector_dma_overlap_cycles=22, port_a={"dma_sys_cobusy": 22})
+    validate_runner_summary(summary)
+    for overlap, concurrent in ((-1, 22), (23, 22), (30, 31), (True, 22)):
+        summary["vector_dma_overlap_cycles"] = overlap
+        summary["port_a"]["dma_sys_cobusy"] = concurrent
+        with pytest.raises(ValueError, match="vector/DMA"):
+            validate_runner_summary(summary)
+
+
 def _decoder_geometry():
     # Deliberately non-tile-aligned and not MLP=4D: this is logical work.
     return dict(batch=2, layers=3, d_model=5, mlp_dim=7, vocab_size=11, position=4)

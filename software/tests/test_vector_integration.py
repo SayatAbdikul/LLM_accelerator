@@ -121,6 +121,53 @@ def test_vector_dma_interlocks_and_exact_writes(runner, tmp_path, width, live, i
 
 
 @pytest.mark.rtl
+@pytest.mark.parametrize("buf,offset,transpose,interval,can_overlap", [
+    (BUF_WBUF, 0, False, 1, True),       # ends at the first active key
+    (BUF_WBUF, 1024, False, 4, True),    # begins immediately after the last
+    (BUF_WBUF, 1, False, 1, False),      # overlaps the first row only
+    (BUF_WBUF, 1023, False, 1, False),   # overlaps the last row only
+    (BUF_WBUF, 512, False, 1, False),    # entire active slot
+    (BUF_WBUF, 1024, True, 1, False),
+    (BUF_ABUF, 1024, False, 1, False),
+    (BUF_ACCUM, 1024, False, 1, False),
+])
+def test_vector_prefetch_interlocks(runner, tmp_path, buf, offset, transpose,
+                                    interval, can_overlap):
+    # Each matrix spans 512 WBUF rows. Reconfigure the next instruction
+    # during scoring to ensure the hazard check uses the saved range.
+    rng = np.random.default_rng(22)
+    base, rows = BASE // 16, 512
+    data = rng.bytes(64 + 2 * rows * 16) + bytes(2 * 128 * 4)
+    shape = ConfigTileInsn(N=7, K=3, m_exact=1)
+    next_slot = offset if buf == BUF_WBUF else rows
+    ops = [
+        LoadInsn(buf_id=BUF_ABUF, dram_off=base, xfer_len=4),
+        LoadInsn(buf_id=BUF_WBUF, sram_off=rows, dram_off=base + 4, xfer_len=rows),
+        shape,
+        MatmulInsn(src1_buf=BUF_ABUF, src2_buf=BUF_WBUF, src2_off=rows,
+                   dst_buf=BUF_ACCUM, vector=True),
+        ConfigTileInsn(m_exact=1),
+        LoadInsn(buf_id=buf, sram_off=offset, dram_off=base + 4 + rows,
+                 xfer_len=rows, transpose=int(transpose), cols_log2=2 if transpose else 0),
+        shape,
+        # No SYNC. The second vector must wait even if slow DMA outlives
+        # the first vector. The final store observes both complete scores.
+        MatmulInsn(src1_buf=BUF_ABUF, src2_buf=BUF_WBUF, src2_off=next_slot,
+                   dst_buf=BUF_ACCUM, dst_off=32, vector=True),
+        StoreInsn(buf_id=BUF_ACCUM, dram_off=base + 4 + 2 * rows, xfer_len=64),
+        SyncInsn(resource_mask=3),
+    ]
+    stats, _ = run(runner, tmp_path, ops, data, interval=interval)
+    overlap = stats.get("vector_dma_overlap_cycles", 0)
+    assert stats["vector_dispatches"] == 2
+    assert stats["vector_busy_cycles"] == 2 * 8 * 77
+    assert overlap == stats["port_a"]["dma_sys_cobusy"]
+    assert (overlap > 0) == can_overlap
+    if can_overlap:
+        assert overlap <= 8 * 77
+
+
+@pytest.mark.rtl
 def test_shared_slot_retries_array_and_vector(runner, tmp_path):
     rng = np.random.default_rng(42)
     a, b = (rng.integers(-128, 128, (16, 16), dtype=np.int8) for _ in range(2))
@@ -219,15 +266,16 @@ def test_variable_attention_reduces_decode_work(runner, tmp_path, batch):
                                        block_size=capacity, weight_scale=.08)
     step = Step("next", "decode", live - 1, batch, True)
     results = []
-    for variable in (False, True):
+    for variable, prefetch in ((False, False), (True, False), (True, True)):
         tiny = build_stage3_tiny_decoder_bundle(
             payload, batch=batch, smoke_decode_steps=capacity - 1, calibration_scales={},
-            compiler_options=CompilerOptions(qkt_vector=True, variable_attention=variable),
+            compiler_options=CompilerOptions(qkt_vector=True, variable_attention=variable,
+                                             key_prefetch=prefetch),
         )
         size = tiny.build.kv_layout.kv_cache_size
         history = np.random.default_rng(48).integers(-24, 25, size, dtype=np.int8).tobytes()
         program, layout = build_program(tiny, step, history)
-        stats, data = run_preserved(runner, program, layout, tmp_path / str(variable),
+        stats, data = run_preserved(runner, program, layout, tmp_path / f"{variable}-{prefetch}",
                                     max_cycles=1000000, beat_interval=1, expected_fetch=True)
         actual, kv = inspect_output(data, layout, tiny.build.bundle.shared_data)
         assert stats["vector_dispatches"] == 4 * batch
@@ -235,8 +283,16 @@ def test_variable_attention_reduces_decode_work(runner, tmp_path, batch):
         assert kv != history
         results.append((stats, actual["logits"]["sha256"], kv))
 
-    fixed, shorter = results
-    assert fixed[1:] == shorter[1:]
+    fixed, shorter, prefetched = results
+    assert fixed[1:] == shorter[1:] == prefetched[1:]
+    assert not shorter[0].get("vector_dma_overlap_cycles", 0)
+    for key in ("dma", "retired_instructions", "sram_accesses", "vector_busy_cycles"):
+        assert shorter[0][key] == prefetched[0][key]
+    if batch == 1:
+        assert shorter[0]["program_sha256"] == prefetched[0]["program_sha256"]
+    else:
+        assert prefetched[0]["vector_dma_overlap_cycles"] > 0
+        assert prefetched[0]["cycles"] < shorter[0]["cycles"]
     assert shorter[0]["cycles"] < fixed[0]["cycles"]
     # K and V have 65 physical rows each. Score scales have 80 padded entries.
     saved = 4 * batch * (2 * (capacity - 32) * 16 + (80 - 32) * 2)

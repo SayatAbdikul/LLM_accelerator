@@ -268,6 +268,12 @@ def validate_runner_summary(summary: dict, *, require_hardware: bool = True) -> 
                 or bool(calls) != bool(busy) or busy < 29 * calls
                 or busy > summary.get("busy_cycles", {}).get("systolic", -1)):
             raise ValueError("invalid vector counters within systolic busy time")
+    if "vector_dma_overlap_cycles" in summary:
+        overlap = summary["vector_dma_overlap_cycles"]
+        if (type(overlap) is not int or overlap < 0
+                or overlap > summary.get("vector_busy_cycles", 0)
+                or overlap > summary.get("port_a", {}).get("dma_sys_cobusy", 0)):
+            raise ValueError("invalid vector/DMA overlap counters")
     phases = summary.get("systolic_phases")
     if phases is not None:
         names = ("load_cycles", "data_cycles", "k_boundary_cycles", "flush_cycles",

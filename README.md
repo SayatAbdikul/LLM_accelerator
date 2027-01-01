@@ -298,7 +298,9 @@ results without naming the preset.
   accumulation.
 - `gemv_controller.svh` implements [MATMUL.V](software/docs/isa_spec.md#vector-matmul).
   The vector unit shares the array's issue slot, memory ports and SYNC bit.
-  The controller serializes this operation with DMA.
+  A running vector can overlap a direct DMA load to a disjoint WBUF region.
+  Use [key prefetch](experiments/evaluation/README.md#key-prefetch) to schedule
+  that transfer across packed attention heads.
 - `sfu_decoder_row.svh` implements [RMSNORM, ROPE and SWIGLU](software/docs/isa_spec.md#single-row-decoder-operations).
   It shares the special-function unit's exponent, square root and divider pipelines.
 - `blocking_helper_engine.sv` implements the retained generation-1 helper

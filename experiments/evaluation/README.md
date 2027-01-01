@@ -75,6 +75,37 @@ and saves counters and hashes in `results.json`.
     --capacity 512 --batch 32 --keys 64
 ```
 
+## Key prefetch
+
+Enable `CompilerOptions(qkt_vector=True, key_prefetch=True)` for packed GPT-2
+decode at batch 16 or 32. It works with fixed and variable attention. Each
+group loads its first key matrix as usual. During vector scoring, the next
+head's keys load into a second WBUF slot. Both operations finish before the
+next query. The slots alternate and occupy twice the compiled key matrix
+size. A 512-key window with 64-byte keys uses two 32 KiB slots.
+
+Single-head groups and groups without enough contiguous WBUF space keep
+the serial schedule. Check the `key_prefetch` events in the compiler metrics.
+The option defaults to off. The same program runs safely on a serial vector
+controller. No instruction encoding changes.
+
+Use the 16 MiB vector runner above with assertions enabled. Compare variable
+attention against the same schedule with prefetch enabled. Both cases use
+the same history, data layout and runner.
+
+```bash
+"$PYTHON" "$E/live_keys.py" --vector "$ON" --out "$OUT/prefetch" \
+    --capacity 512 --batch 16 --keys 64 512 --compare-prefetch
+```
+
+The comparison checks all logical outputs, the complete cache and the
+software reference for each program. The two runs must have the same DMA
+traffic, SRAM access counts, instruction count and compute work.
+`vector_dma_overlap_cycles` counts cycles when both units are busy.
+The runner omits the field when it is zero. Use the difference in total
+cycles to measure the benefit. For slower memory repeat with `--interval 4`
+and a new output directory.
+
 ## Prepare and check histories
 
 ```bash
