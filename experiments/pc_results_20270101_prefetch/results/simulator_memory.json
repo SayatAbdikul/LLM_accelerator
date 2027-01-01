@@ -1,0 +1,113 @@
+{
+ "b16_array@on": {
+  "0": {
+   "bytes": 676175872,
+   "samples": 782,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  },
+  "1": {
+   "bytes": 676253696,
+   "samples": 793,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  },
+  "2": {
+   "bytes": 676245504,
+   "samples": 797,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  }
+ },
+ "b16_prefetch": {
+  "0": {
+   "bytes": 676175872,
+   "samples": 799,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  },
+  "1": {
+   "bytes": 676212736,
+   "samples": 418,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  },
+  "2": {
+   "bytes": 676278272,
+   "samples": 410,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  },
+  "254": {
+   "bytes": 676208640,
+   "samples": 597,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  },
+  "255": {
+   "bytes": 676278272,
+   "samples": 683,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  },
+  "510": {
+   "bytes": 676274176,
+   "samples": 661,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  },
+  "511": {
+   "bytes": 676212736,
+   "samples": 652,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  },
+  "62": {
+   "bytes": 676302848,
+   "samples": 468,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  },
+  "63": {
+   "bytes": 676212736,
+   "samples": 452,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  }
+ },
+ "b16_variable": {
+  "0": {
+   "bytes": 676175872,
+   "samples": 982,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  },
+  "1": {
+   "bytes": 676278272,
+   "samples": 423,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  },
+  "2": {
+   "bytes": 676278272,
+   "samples": 426,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  },
+  "254": {
+   "bytes": 676212736,
+   "samples": 571,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  },
+  "255": {
+   "bytes": 676220928,
+   "samples": 574,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  },
+  "510": {
+   "bytes": 676241408,
+   "samples": 745,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  },
+  "511": {
+   "bytes": 676282368,
+   "samples": 744,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  },
+  "62": {
+   "bytes": 676311040,
+   "samples": 448,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  },
+  "63": {
+   "bytes": 676212736,
+   "samples": 455,
+   "source": "per run: VmHWM of the simulator process, sampled twice a second"
+  }
+ }
+}

@@ -1,0 +1,6 @@
+49917952	taccel_pc_results_20261230
+11104256	taccel_pc_results_20261231_section5
+9871360	taccel_pc_results_20261231_sim124m
+2450235392	taccel_pc_results_20261231_varattn
+6078464	ignored files in the checkout
+2527207424 total counted as previous experiments

@@ -1,0 +1,57 @@
+{
+ "argv": [
+  "<python>",
+  "-I",
+  "-B",
+  "wrapper/kp_verify.py",
+  "--work",
+  "work",
+  "--earlier",
+  "<varattn-results>/work",
+  "--memory",
+  "work/final/simulator_memory.json",
+  "--runner-sha256",
+  "276076f6a5115f7c8a88433adefa1e49e2ed611dc81c7ead72c10c780e3bf326",
+  "--out",
+  "<scratch>/reverify"
+ ],
+ "cpu": 12,
+ "cpu_choice": {
+  "busy_percent": [
+   0.0,
+   0.0
+  ],
+  "kind": "P-core, both threads idle",
+  "waited_s": 1
+ },
+ "cwd": "<results>",
+ "disk_after": 3638509568,
+ "disk_before": 3638329344,
+ "disk_peak_sampled": 3638509568,
+ "exit_code": 0,
+ "finished": "2027-01-01T17:17:06+0500",
+ "hard_cap": 8000000000,
+ "harness_sha256": "5e3a047f10a730460f5748242a7f691cb9d616c13b15a6cc60412437aae05ecc",
+ "killed": null,
+ "loadavg_end": [
+  7.20751953125,
+  5.77978515625,
+  5.62744140625
+ ],
+ "loadavg_start": [
+  6.36669921875,
+  5.49755859375,
+  5.53369140625
+ ],
+ "name": "30_reverify_from_records",
+ "over_plan_cap": false,
+ "peak_rss_by_name": {
+  "python": 6819856384
+ },
+ "peak_session_rss_bytes": 6819856384,
+ "plan_cap": 8000000000,
+ "started": "2027-01-01T17:16:48+0500",
+ "swap_used_after": 6165348352,
+ "swap_used_before": 6165348352,
+ "wall_seconds": 18.429
+}

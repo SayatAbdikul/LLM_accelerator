@@ -1,0 +1,18 @@
+verify: 10 step records, 5 positions compared between the schedules, 274 checks, 16 failed
+  FAILED: prefetch schedule options: qkt_vector, variable_attention, key_prefetch {"deduplicate_data": false, "indexed_liveness": false, "key_prefetch": false, "qkt_vector": true, "real_row_fc2_loads": false, "reuse_fc2_quantization": false, "reuse_qkv_quantization": false, "shared_data_layout": false, "variable_attention": true}
+  FAILED: the two compiles differ in key_prefetch only []
+  FAILED: key prefetch enabled in every packed group of the prefetch compile (no silent fallback) {"events_in_prefill": 0, "first_event": null, "groups": 0, "groups_with_second_slot": 0, "prefetched_heads": 0, "prefetched_heads_per_group": [], "slot_bytes": []}
+  FAILED: the prefetch decode program differs from the serial one 
+  FAILED: p1: vector/DMA overlap cycles counted in the prefetch schedule 0
+  FAILED: p1: prefetch stream issues the next head's key load before the vector wait for 128 of 128 products {"key_loads": [128, 128], "prefetch_products_followed_by_a_moved_load": 0, "prefetch_products_followed_directly_by_vector_wait": 128, "key_loads_moved": 0, "key_loads_in_serial_place": 128, "key_loads_on_the_second_slot": 0}
+  FAILED: p1: the two schedules ran different programs 
+  FAILED: p2: vector/DMA overlap cycles counted in the prefetch schedule 0
+  FAILED: p2: prefetch stream issues the next head's key load before the vector wait for 128 of 128 products {"key_loads": [128, 128], "prefetch_products_followed_by_a_moved_load": 0, "prefetch_products_followed_directly_by_vector_wait": 128, "key_loads_moved": 0, "key_loads_in_serial_place": 128, "key_loads_on_the_second_slot": 0}
+  FAILED: p2: the two schedules ran different programs 
+  FAILED: p62: vector/DMA overlap cycles counted in the prefetch schedule 0
+  FAILED: p62: prefetch stream issues the next head's key load before the vector wait for 128 of 128 products {"key_loads": [128, 128], "prefetch_products_followed_by_a_moved_load": 0, "prefetch_products_followed_directly_by_vector_wait": 128, "key_loads_moved": 0, "key_loads_in_serial_place": 128, "key_loads_on_the_second_slot": 0}
+  FAILED: p62: the two schedules ran different programs 
+  FAILED: p63: vector/DMA overlap cycles counted in the prefetch schedule 0
+  FAILED: p63: prefetch stream issues the next head's key load before the vector wait for 128 of 128 products {"key_loads": [128, 128], "prefetch_products_followed_by_a_moved_load": 0, "prefetch_products_followed_directly_by_vector_wait": 128, "key_loads_moved": 0, "key_loads_in_serial_place": 128, "key_loads_on_the_second_slot": 0}
+  FAILED: p63: the two schedules ran different programs 
+decode cycles over 4 steps: serial 748497, prefetch 748497, speedup 1.0000, reduction 0.00%, overlap 0

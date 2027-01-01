@@ -1,0 +1,4 @@
+verification repeated after the cleanup, from the kept records only (no worktree, model or simulator): job 30_reverify_from_records
+comparison.json sha256 def7fc9af775e15b71b697775562a656ef973d7bc18b1621280bc7274127555b; the final one def7fc9af775e15b71b697775562a656ef973d7bc18b1621280bc7274127555b
+steps.csv sha256 e8a62eb225a8931a32c351d25862f91c0e449a218e437b764d5b9286b03c199e; the final one e8a62eb225a8931a32c351d25862f91c0e449a218e437b764d5b9286b03c199e
+both byte-identical to the final verification: yes

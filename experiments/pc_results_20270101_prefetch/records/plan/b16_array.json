@@ -1,0 +1,94 @@
+{
+ "batch": 16,
+ "compile_seconds": 12.216139636002481,
+ "data_base": 3331552,
+ "decode_bytes": 1667344,
+ "expected": {
+  "d_head": 64,
+  "group_sizes": [
+   8,
+   4
+  ],
+  "head_products": 2304,
+  "heads": 12,
+  "layers": 12,
+  "marked_rows": [],
+  "packed_products": 384,
+  "transposed_loads": 2304
+ },
+ "hashes": {
+  "decode_instrs": "ad0e83e300d8c444bb0871982f0c3b134d9911c69dac8f5c86b410314c8e7a62",
+  "prefill_instrs": "2a4bb47705e2c905415c997d299c37ce4f66d935d7c380a30a88a1e40fd3c344",
+  "shared_data": "e6094ec459d9f7be31bff39c6d4ab86732155844925b1f4c2a6e873dbf8ae488"
+ },
+ "image_bytes": 669854560,
+ "kv_cache_bytes": 301989888,
+ "logits_row_bytes": 100544,
+ "model": "gpt2",
+ "model_identity": {
+  "payload_ptq_file_sha256": "5905935c146cd773a937cc5016a86d5348992c550de5a359986a31eef63d94e7",
+  "preset": "weight_only_int8_quarot",
+  "scales_sha256": "6cbefff561b16db9c1628f72c27adda3e72d2ae2f2b5373dbbf02454d67b8f4a",
+  "token_sha256": "2ef4a877d868a30507da0288dd26d95f731c026a1f1b141d8f414f25c6a2411c"
+ },
+ "peak_rss_bytes": 3950637056,
+ "per_stream_attention_scale_keys_present": 0,
+ "prefill_bytes": 1664208,
+ "prefill_store_rows": 1,
+ "qkt_selection": {
+  "decode": {},
+  "prefill": {}
+ },
+ "resolved_scale_count": 3425,
+ "resolved_scales_sha256": "f33253d93f4ced9e18866a9cb3bcc6d0e1a070d83d59d06fecec8a3df85566e9",
+ "scan": {
+  "decode": {
+   "instructions": 208418,
+   "marked_products": 0,
+   "marked_rows_rle": [],
+   "marked_rows_total": 0,
+   "matmul": 4023,
+   "transposed_loads": 2304,
+   "vector_matmul": 0
+  },
+  "prefill": {
+   "instructions": 208026,
+   "marked_products": 0,
+   "marked_rows_rle": [],
+   "marked_rows_total": 0,
+   "matmul": 4023,
+   "transposed_loads": 2304,
+   "vector_matmul": 0
+  }
+ },
+ "shared_data_bytes": 352468352,
+ "switches": {
+  "runner": "off",
+  "tree": "stock"
+ },
+ "tree": "<tree>",
+ "variant": "array",
+ "window": 512,
+ "wrapper": {
+  "bundle_class": "ProgramBundle",
+  "compiler_options": null,
+  "decode_instrs_sha256": "ad0e83e300d8c444bb0871982f0c3b134d9911c69dac8f5c86b410314c8e7a62",
+  "head_products": 2304,
+  "key_prefetch": {
+   "events_in_prefill": 0,
+   "first_event": null,
+   "groups": 0,
+   "groups_with_second_slot": 0,
+   "prefetched_heads": 0,
+   "prefetched_heads_per_group": [],
+   "slot_bytes": []
+  },
+  "schedule": "array",
+  "sha256": "5e3a047f10a730460f5748242a7f691cb9d616c13b15a6cc60412437aae05ecc",
+  "variable_attention_events": {
+   "decode": [],
+   "prefill": []
+  },
+  "vector_products_in_decode": 0
+ }
+}

@@ -1,0 +1,57 @@
+[
+ {
+  "batch": 16,
+  "cycles": 642217,
+  "hardware_seconds": 5.3200820670463145,
+  "mean_cycles_per_step": 214072.33333333334,
+  "positions": [
+   0,
+   1,
+   2
+  ],
+  "simulated_cycles_per_wall_second": 120715.61902738767,
+  "steps": 3,
+  "tag": "b16_array@on",
+  "tokens": 48,
+  "tokens_per_s_at_30ns": 2491.369739511723,
+  "tokens_per_s_at_40ns": 1868.5273046337918
+ },
+ {
+  "batch": 16,
+  "cycles": 942178,
+  "hardware_seconds": 7.830728697823361,
+  "mean_cycles_per_step": 188435.6,
+  "positions": [
+   0,
+   1,
+   2,
+   62,
+   63
+  ],
+  "simulated_cycles_per_wall_second": 120318.0491059394,
+  "steps": 5,
+  "tag": "b16_prefetch",
+  "tokens": 80,
+  "tokens_per_s_at_30ns": 2830.3215174485786,
+  "tokens_per_s_at_40ns": 2122.7411380864337
+ },
+ {
+  "batch": 16,
+  "cycles": 962194,
+  "hardware_seconds": 7.962573857745156,
+  "mean_cycles_per_step": 192438.8,
+  "positions": [
+   0,
+   1,
+   2,
+   62,
+   63
+  ],
+  "simulated_cycles_per_wall_second": 120839.56986647964,
+  "steps": 5,
+  "tag": "b16_variable",
+  "tokens": 80,
+  "tokens_per_s_at_30ns": 2771.4438737579603,
+  "tokens_per_s_at_40ns": 2078.58290531847
+ }
+]

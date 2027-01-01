@@ -1,0 +1,3 @@
+verify: 10 step records, 5 positions compared between the schedules, 274 checks, 1 failed
+  FAILED: p63: DMA traffic, SRAM accesses, retired instructions, unit busy cycles, vector dispatches and array steps identical [["dma/read_bytes", 459712, 459728]]
+decode cycles over 4 steps: serial 748497, prefetch 728481, speedup 1.0275, reduction 2.67%, overlap 16320

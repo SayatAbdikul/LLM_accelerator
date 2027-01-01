@@ -1,0 +1,7 @@
+{
+ "b16": {
+  "complete": true,
+  "complete_through": 63,
+  "negative_control_changed_logits": true
+ }
+}

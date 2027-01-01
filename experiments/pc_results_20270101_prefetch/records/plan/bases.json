@@ -1,0 +1,22 @@
+{
+ "b1": 1488672,
+ "b16": 3577312,
+ "defaults": {
+  "b1": {
+   "array": 1488672,
+   "vector": 1484256
+  },
+  "b16": {
+   "array": 3331552,
+   "packed_full": 3362272,
+   "packed_live": 3362272,
+   "packed_trim": 3362272,
+   "separate_full": 3577312,
+   "separate_live": 3577312,
+   "separate_skip_zero_full": 3429856,
+   "separate_skip_zero_live": 3429856,
+   "stock_full": 3331552,
+   "vector": 3365344
+  }
+ }
+}

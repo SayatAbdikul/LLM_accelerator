@@ -1,0 +1,133 @@
+{
+ "batch": 16,
+ "compile_seconds": 0.23731651296839118,
+ "data_base": 131472,
+ "decode_bytes": 66376,
+ "expected": {
+  "d_head": 16,
+  "group_sizes": [
+   4
+  ],
+  "head_products": 128,
+  "heads": 4,
+  "layers": 2,
+  "marked_rows": [],
+  "packed_products": 32,
+  "transposed_loads": 128
+ },
+ "hashes": {
+  "decode_instrs": "12cd548ea3e61d3e2a196524c638f575822ea75ec4d221b7324116a93a76247b",
+  "prefill_instrs": "38e543a8281ebc16e7e25f1f8e47ea33a64f426645b31c2d8877ab5229a69e37",
+  "shared_data": "80f5ed01eee9d36cffbc3f2d7003edb999fcb5e29fe6b7d89da7cf30bf9d3912"
+ },
+ "image_bytes": 617264,
+ "kv_cache_bytes": 262144,
+ "logits_row_bytes": 96,
+ "model": "tiny",
+ "model_identity": {
+  "scales": "defaults",
+  "weights": "experiments/attention/numpy_weights.make()"
+ },
+ "peak_rss_bytes": 74698752,
+ "per_stream_attention_scale_keys_present": 0,
+ "prefill_bytes": 65096,
+ "prefill_store_rows": 1,
+ "qkt_selection": {
+  "decode": {
+   "vector|lower modeled cost|heads=4|keys=64|width=16": 32
+  },
+  "prefill": {
+   "array|requires one decode query per stream|heads=4|keys=64|width=16": 32
+  }
+ },
+ "resolved_scale_count": 128,
+ "resolved_scales_sha256": "2cd1822432d5993888697dbca6c345ef2c76899c093f1cb97320042381b0e9cd",
+ "scan": {
+  "decode": {
+   "instructions": 8297,
+   "marked_products": 0,
+   "marked_rows_rle": [],
+   "marked_rows_total": 0,
+   "matmul": 287,
+   "transposed_loads": 0,
+   "vector_matmul": 128
+  },
+  "prefill": {
+   "instructions": 8137,
+   "marked_products": 0,
+   "marked_rows_rle": [],
+   "marked_rows_total": 0,
+   "matmul": 191,
+   "transposed_loads": 128,
+   "vector_matmul": 0
+  }
+ },
+ "shared_data_bytes": 156576,
+ "switches": {
+  "key_prefetch": true,
+  "qkt_vector": true,
+  "runner": "on",
+  "tree": "stock",
+  "variable_attention": true
+ },
+ "tree": "<tree>",
+ "variant": "prefetch",
+ "vector_fallback": false,
+ "vector_products_expected": 128,
+ "vector_products_in_decode": 128,
+ "window": 64,
+ "wrapper": {
+  "attention_sites": 896,
+  "bundle_class": "VariableAttentionBundle",
+  "compiler_options": {
+   "deduplicate_data": false,
+   "indexed_liveness": false,
+   "key_prefetch": true,
+   "qkt_vector": true,
+   "real_row_fc2_loads": false,
+   "reuse_fc2_quantization": false,
+   "reuse_qkv_quantization": false,
+   "shared_data_layout": false,
+   "variable_attention": true
+  },
+  "decode_instrs_sha256": "12cd548ea3e61d3e2a196524c638f575822ea75ec4d221b7324116a93a76247b",
+  "head_products": 128,
+  "key_prefetch": {
+   "events_in_prefill": 0,
+   "first_event": {
+    "enabled": true,
+    "kind": "key_prefetch",
+    "node": "block0_s0_g0_pqkt",
+    "prefetched_heads": 3,
+    "slot_bytes": 1024
+   },
+   "groups": 32,
+   "groups_with_second_slot": 32,
+   "prefetched_heads": 96,
+   "prefetched_heads_per_group": [
+    [
+     3,
+     32
+    ]
+   ],
+   "slot_bytes": [
+    1024
+   ]
+  },
+  "schedule": "prefetch",
+  "sha256": "5e3a047f10a730460f5748242a7f691cb9d616c13b15a6cc60412437aae05ecc",
+  "variable_attention_events": {
+   "decode": [
+    {
+     "enabled": true,
+     "heads": 128,
+     "keys": 64,
+     "kind": "variable_attention",
+     "sites": 896
+    }
+   ],
+   "prefill": []
+  },
+  "vector_products_in_decode": 128
+ }
+}

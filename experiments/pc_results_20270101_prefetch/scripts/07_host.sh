@@ -1,0 +1,33 @@
+#!/bin/bash
+# Tool versions, revisions and identities of this run (no host name, user name or paths).
+set -euo pipefail
+source "$(dirname "$0")/env.sh"
+V="$(dirname "$RUNNER")/Vtaccel_top__verFiles.dat"
+{
+echo "os: $(. /etc/os-release; echo "$PRETTY_NAME"), kernel $(uname -r | cut -d- -f1), $(uname -m)"
+echo "cpu: $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs); logical CPUs $(grep -c ^processor /proc/cpuinfo); memory $(awk '/MemTotal/ {printf "%.0f GiB", $2 / 1048576}' /proc/meminfo)"
+echo "python: $("$PYTHON" --version 2>&1)"
+"$PYTHON" -I -c "import numpy, torch, pytest, safetensors; print('numpy', numpy.__version__); print('torch', torch.__version__); print('pytest', pytest.__version__); print('safetensors', safetensors.__version__)"
+echo "verilator: $(verilator --version)"
+echo "g++: $(g++ --version | head -1)"
+echo "make: $(make --version | head -1)"
+echo "ld: $(ld --version | head -1)"
+echo "git: $(git --version)"
+echo "zlib (python): $("$PYTHON" -I -c 'import zlib; print(zlib.ZLIB_RUNTIME_VERSION)')"
+} > "$PKG/host/tools.txt"
+{
+echo "commit under test (origin/main when fetched; one detached worktree): $REV"
+echo "its tree: $(git -C "$REPO" rev-parse "$REV^{tree}"); rtl tree $(git -C "$REPO" rev-parse "$REV:rtl"); software tree $(git -C "$REPO" rev-parse "$REV:software")"
+echo "commit of the variable-attention validation: $EARLIER_REV (ancestor of the commit under test: $(git -C "$REPO" merge-base --is-ancestor "$EARLIER_REV" "$REV" && echo yes))"
+echo "worktree state when the runs ended: $(git -C "$SRC" status --porcelain --untracked-files=all | wc -l) changed or untracked files"
+echo "archived driver s4.py: sha256 $(sha256sum "$SRC/experiments/pc_results_20261230/section4/driver/s4.py" | cut -d' ' -f1)"
+echo "archived streams.json: sha256 $(sha256sum "$SECTION4/streams.json" | cut -d' ' -f1)"
+echo "wrapper kp.py: sha256 $(sha256sum "$WRAPPER" | cut -d' ' -f1)"
+echo "verifier kp_verify.py: sha256 $(sha256sum "$VERIFY" | cut -d' ' -f1)"
+echo "checkpoint gpt2_converted_nanogpt.pt: sha256 $CKPT_SHA256 (verified by scripts/01_weights.sh; deleted after the model setup)"
+echo "runner Vtaccel_top: sha256 $(sha256sum "$RUNNER" | cut -d' ' -f1), $(stat -c %s "$RUNNER") bytes"
+echo "runner Vtaccel_top__verFiles.dat: sha256 $(sha256sum "$V" | cut -d' ' -f1)"
+echo "runner Verilator command: $(grep '^C "' "$V" | sed "s#$SCRATCH#<scratch>#g")"
+echo "runner make command: make -C rtl/verilator -j1 BUILD_DIR=<scratch>/build DRAM_SIZE_124M=1073741824 VERILATOR=\"verilator -GGEMV_ENABLE=\\\"1'b1\\\"\" run_program_synth"
+} > "$PKG/host/revisions.txt"
+cat "$PKG/host/tools.txt"; cut -c1-260 "$PKG/host/revisions.txt"

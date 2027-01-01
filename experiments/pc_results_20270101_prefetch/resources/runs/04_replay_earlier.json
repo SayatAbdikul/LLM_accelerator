@@ -1,0 +1,52 @@
+{
+ "argv": [
+  "<python>",
+  "-I",
+  "-B",
+  "scripts/04_replay_earlier.py",
+  "<varattn-results>/kept_replay/b16_variable_p63",
+  "<scratch>/build/run_program_synth/Vtaccel_top",
+  "<results>/replay_earlier",
+  "<scratch>/replay"
+ ],
+ "cpu": 0,
+ "cpu_choice": {
+  "busy_percent": [
+   1.0,
+   0.0
+  ],
+  "kind": "P-core, both threads idle",
+  "waited_s": 1
+ },
+ "cwd": "<results>",
+ "disk_after": 3239337984,
+ "disk_before": 3239223296,
+ "disk_peak_sampled": 3239337984,
+ "exit_code": 0,
+ "finished": "2027-01-01T15:09:56+0500",
+ "hard_cap": 8000000000,
+ "harness_sha256": "29e4f78518bbd562b1acc3f4b13961aa6dffc3fbd995af175af76248d4bb364a",
+ "killed": null,
+ "loadavg_end": [
+  7.13671875,
+  4.419921875,
+  2.02490234375
+ ],
+ "loadavg_start": [
+  1.37744140625,
+  0.98779296875,
+  0.49951171875
+ ],
+ "name": "04_replay_earlier",
+ "over_plan_cap": false,
+ "peak_rss_by_name": {
+  "Vtaccel_top": 676274176,
+  "python": 19132416
+ },
+ "peak_session_rss_bytes": 693268480,
+ "plan_cap": 8000000000,
+ "started": "2027-01-01T15:05:59+0500",
+ "swap_used_after": 8526639104,
+ "swap_used_before": 8526639104,
+ "wall_seconds": 237.102
+}

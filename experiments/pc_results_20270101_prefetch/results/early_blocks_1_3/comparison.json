@@ -1,0 +1,4518 @@
+{
+ "batch": 16,
+ "blocks_run": {
+  "b16_prefetch": [
+   62,
+   510
+  ],
+  "b16_variable": [
+   62,
+   510
+  ]
+ },
+ "cache_continuity": [
+  {
+   "as_required": true,
+   "input_kv_sha256": "ac902bf48070aca016f3305d4b70c1f9842c3cdd6ae95ccbddfdb3336f77973b",
+   "position": 62,
+   "schedule": "b16_prefetch",
+   "source": "software checkpoint after 62 tokens"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "7eac22850c17ff6cc0cc555a8202b3d272f0f77cdc54cfb6d197b10a7493a4cf",
+   "position": 63,
+   "schedule": "b16_prefetch",
+   "source": "this schedule's own hardware output of position 62"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "1a8d1d349c9be67f7e1ebce9dafee0f0054af4b7d2308b93ce15d73745cea0bc",
+   "position": 510,
+   "schedule": "b16_prefetch",
+   "source": "software checkpoint after 510 tokens"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "276cde65d02fdb07f9307f444d315b5e1b7e3b3f4c6d972758bfb3bbc41e2917",
+   "position": 511,
+   "schedule": "b16_prefetch",
+   "source": "this schedule's own hardware output of position 510"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "ac902bf48070aca016f3305d4b70c1f9842c3cdd6ae95ccbddfdb3336f77973b",
+   "position": 62,
+   "schedule": "b16_variable",
+   "source": "software checkpoint after 62 tokens"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "7eac22850c17ff6cc0cc555a8202b3d272f0f77cdc54cfb6d197b10a7493a4cf",
+   "position": 63,
+   "schedule": "b16_variable",
+   "source": "this schedule's own hardware output of position 62"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "1a8d1d349c9be67f7e1ebce9dafee0f0054af4b7d2308b93ce15d73745cea0bc",
+   "position": 510,
+   "schedule": "b16_variable",
+   "source": "software checkpoint after 510 tokens"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "276cde65d02fdb07f9307f444d315b5e1b7e3b3f4c6d972758bfb3bbc41e2917",
+   "position": 511,
+   "schedule": "b16_variable",
+   "source": "this schedule's own hardware output of position 510"
+  }
+ ],
+ "checks": [
+  {
+   "check": "serial schedule options: qkt_vector, variable_attention, no key_prefetch",
+   "passed": true
+  },
+  {
+   "check": "prefetch schedule options: qkt_vector, variable_attention, key_prefetch",
+   "passed": true
+  },
+  {
+   "check": "the two compiles differ in key_prefetch only",
+   "passed": true
+  },
+  {
+   "check": "variable attention reported enabled by the compiler in both schedules",
+   "passed": true
+  },
+  {
+   "check": "no key prefetch in the serial compile",
+   "passed": true
+  },
+  {
+   "check": "key prefetch enabled in every packed group of the prefetch compile (no silent fallback)",
+   "passed": true
+  },
+  {
+   "check": "every decode product on the vector unit",
+   "passed": true
+  },
+  {
+   "check": "the plans are equal apart from the decode instruction template",
+   "passed": true
+  },
+  {
+   "check": "weights and prefill program identical across the plans",
+   "passed": true
+  },
+  {
+   "check": "the prefetch decode program differs from the serial one",
+   "passed": true
+  },
+  {
+   "check": "b16_variable: table of resizable instructions belongs to this plan",
+   "passed": true
+  },
+  {
+   "check": "b16_variable: instruction fields read here are those of the compiling tree",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch: table of resizable instructions belongs to this plan",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch: instruction fields read here are those of the compiling tree",
+   "passed": true
+  },
+  {
+   "check": "software history: complete, negative control, same model, weights and cache size",
+   "passed": true
+  },
+  {
+   "check": "stock plan compiled in this tree",
+   "passed": true
+  },
+  {
+   "check": "software history made with the stock program as compiled by this tree",
+   "passed": true
+  },
+  {
+   "check": "data address record: largest default of the original plans, covers both schedules",
+   "passed": true
+  },
+  {
+   "check": "original data address 3577312 from the ten original batch-16 plans",
+   "passed": true
+  },
+  {
+   "check": "b16_variable block_510.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "b16_variable block_62.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch block_510.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch block_62.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "the two schedules cover the same positions",
+   "passed": true
+  },
+  {
+   "check": "nine positions per schedule",
+   "passed": false
+  },
+  {
+   "check": "one simulator for every step of both schedules",
+   "passed": true
+  },
+  {
+   "check": "the simulator is the one built from the commit under test",
+   "passed": true
+  },
+  {
+   "check": "simulator configuration: vector unit explicit, 1 GiB memory, synthesizable helper and SFU, fetch buffer",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p62 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p62 halted without fault or violation",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p62: no assertion or error message from the simulator, exit status 0",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p62: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p62: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p62: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p62: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p62: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p62: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p62: overlap and cycle counters read from the raw simulator summary",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p62: overlap within vector busy and DMA co-busy cycles",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p63 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p63 halted without fault or violation",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p63: no assertion or error message from the simulator, exit status 0",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p63: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p63: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p63: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p63: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p63: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p63: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p63: overlap and cycle counters read from the raw simulator summary",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p63: overlap within vector busy and DMA co-busy cycles",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p510 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p510 halted without fault or violation",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p510: no assertion or error message from the simulator, exit status 0",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p510: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p510: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p510: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p510: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p510: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p510: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p510: overlap and cycle counters read from the raw simulator summary",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p510: overlap within vector busy and DMA co-busy cycles",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p511 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p511 halted without fault or violation",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p511: no assertion or error message from the simulator, exit status 0",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p511: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p511: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p511: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p511: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p511: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p511: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p511: overlap and cycle counters read from the raw simulator summary",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p511: overlap within vector busy and DMA co-busy cycles",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62 halted without fault or violation",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: no assertion or error message from the simulator, exit status 0",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: overlap and cycle counters read from the raw simulator summary",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: overlap within vector busy and DMA co-busy cycles",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63 halted without fault or violation",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: no assertion or error message from the simulator, exit status 0",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: overlap and cycle counters read from the raw simulator summary",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: overlap within vector busy and DMA co-busy cycles",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510 halted without fault or violation",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510: no assertion or error message from the simulator, exit status 0",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510: overlap and cycle counters read from the raw simulator summary",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510: overlap within vector busy and DMA co-busy cycles",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511 passed flag",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511 halted without fault or violation",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511: no assertion or error message from the simulator, exit status 0",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511: output sizes",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511: finite logits",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511: data address",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511: tokens",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511: overlap and cycle counters read from the raw simulator summary",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511: overlap within vector busy and DMA co-busy cycles",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p62: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p63: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p510: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_prefetch p511: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p62: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p63: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p510: input cache",
+   "passed": true
+  },
+  {
+   "check": "b16_variable p511: input cache",
+   "passed": true
+  },
+  {
+   "check": "p62: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "p62: DMA traffic, SRAM accesses, retired instructions, unit busy cycles, vector dispatches and array steps identical",
+   "passed": true
+  },
+  {
+   "check": "p62: vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "p62: no vector/DMA overlap in the serial schedule",
+   "passed": true
+  },
+  {
+   "check": "p62: vector/DMA overlap cycles counted in the prefetch schedule",
+   "passed": true
+  },
+  {
+   "check": "p62: vector busy cycles are products x 77 x tiles in both schedules",
+   "passed": true
+  },
+  {
+   "check": "p62: every resizable instruction of both streams at the width for 63 live keys",
+   "passed": true
+  },
+  {
+   "check": "p62: b16_variable widths as read by the wrapper with the compiler's decoder agree",
+   "passed": true
+  },
+  {
+   "check": "p62: b16_prefetch widths as read by the wrapper with the compiler's decoder agree",
+   "passed": true
+  },
+  {
+   "check": "p62: both streams hold 2304 key loads and vector products",
+   "passed": true
+  },
+  {
+   "check": "p62: serial stream waits for the vector unit directly after every product",
+   "passed": true
+  },
+  {
+   "check": "p62: prefetch stream issues the next head's key load before the vector wait for 1920 of 2304 products",
+   "passed": true
+  },
+  {
+   "check": "p62: prefetch stream is the serial stream with those loads moved and the key slot alternating",
+   "passed": true
+  },
+  {
+   "check": "p62: 1152 key loads and products on the second key slot",
+   "passed": true
+  },
+  {
+   "check": "p62: every product reads the slot its own load filled; no moved load touches the slot in use",
+   "passed": true
+  },
+  {
+   "check": "p62: the two schedules ran different programs",
+   "passed": true
+  },
+  {
+   "check": "p63: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "p63: DMA traffic, SRAM accesses, retired instructions, unit busy cycles, vector dispatches and array steps identical",
+   "passed": true
+  },
+  {
+   "check": "p63: vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "p63: no vector/DMA overlap in the serial schedule",
+   "passed": true
+  },
+  {
+   "check": "p63: vector/DMA overlap cycles counted in the prefetch schedule",
+   "passed": true
+  },
+  {
+   "check": "p63: vector busy cycles are products x 77 x tiles in both schedules",
+   "passed": true
+  },
+  {
+   "check": "p63: every resizable instruction of both streams at the width for 64 live keys",
+   "passed": true
+  },
+  {
+   "check": "p63: b16_variable widths as read by the wrapper with the compiler's decoder agree",
+   "passed": true
+  },
+  {
+   "check": "p63: b16_prefetch widths as read by the wrapper with the compiler's decoder agree",
+   "passed": true
+  },
+  {
+   "check": "p63: both streams hold 2304 key loads and vector products",
+   "passed": true
+  },
+  {
+   "check": "p63: serial stream waits for the vector unit directly after every product",
+   "passed": true
+  },
+  {
+   "check": "p63: prefetch stream issues the next head's key load before the vector wait for 1920 of 2304 products",
+   "passed": true
+  },
+  {
+   "check": "p63: prefetch stream is the serial stream with those loads moved and the key slot alternating",
+   "passed": true
+  },
+  {
+   "check": "p63: 1152 key loads and products on the second key slot",
+   "passed": true
+  },
+  {
+   "check": "p63: every product reads the slot its own load filled; no moved load touches the slot in use",
+   "passed": true
+  },
+  {
+   "check": "p63: the two schedules ran different programs",
+   "passed": true
+  },
+  {
+   "check": "p510: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "p510: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p510: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p510: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "p510: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "p510: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "p510: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "p510: DMA traffic, SRAM accesses, retired instructions, unit busy cycles, vector dispatches and array steps identical",
+   "passed": true
+  },
+  {
+   "check": "p510: vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "p510: no vector/DMA overlap in the serial schedule",
+   "passed": true
+  },
+  {
+   "check": "p510: vector/DMA overlap cycles counted in the prefetch schedule",
+   "passed": true
+  },
+  {
+   "check": "p510: vector busy cycles are products x 77 x tiles in both schedules",
+   "passed": true
+  },
+  {
+   "check": "p510: every resizable instruction of both streams at the width for 511 live keys",
+   "passed": true
+  },
+  {
+   "check": "p510: b16_variable widths as read by the wrapper with the compiler's decoder agree",
+   "passed": true
+  },
+  {
+   "check": "p510: b16_prefetch widths as read by the wrapper with the compiler's decoder agree",
+   "passed": true
+  },
+  {
+   "check": "p510: both streams hold 2304 key loads and vector products",
+   "passed": true
+  },
+  {
+   "check": "p510: serial stream waits for the vector unit directly after every product",
+   "passed": true
+  },
+  {
+   "check": "p510: prefetch stream issues the next head's key load before the vector wait for 1920 of 2304 products",
+   "passed": true
+  },
+  {
+   "check": "p510: prefetch stream is the serial stream with those loads moved and the key slot alternating",
+   "passed": true
+  },
+  {
+   "check": "p510: 1152 key loads and products on the second key slot",
+   "passed": true
+  },
+  {
+   "check": "p510: every product reads the slot its own load filled; no moved load touches the slot in use",
+   "passed": true
+  },
+  {
+   "check": "p510: the two schedules ran different programs",
+   "passed": true
+  },
+  {
+   "check": "p511: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "p511: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p511: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "p511: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "p511: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "p511: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "p511: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "p511: DMA traffic, SRAM accesses, retired instructions, unit busy cycles, vector dispatches and array steps identical",
+   "passed": true
+  },
+  {
+   "check": "p511: vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "p511: no vector/DMA overlap in the serial schedule",
+   "passed": true
+  },
+  {
+   "check": "p511: vector/DMA overlap cycles counted in the prefetch schedule",
+   "passed": true
+  },
+  {
+   "check": "p511: vector busy cycles are products x 77 x tiles in both schedules",
+   "passed": true
+  },
+  {
+   "check": "p511: every resizable instruction of both streams at the width for 512 live keys",
+   "passed": true
+  },
+  {
+   "check": "p511: b16_variable widths as read by the wrapper with the compiler's decoder agree",
+   "passed": true
+  },
+  {
+   "check": "p511: b16_prefetch widths as read by the wrapper with the compiler's decoder agree",
+   "passed": true
+  },
+  {
+   "check": "p511: both streams hold 2304 key loads and vector products",
+   "passed": true
+  },
+  {
+   "check": "p511: serial stream waits for the vector unit directly after every product",
+   "passed": true
+  },
+  {
+   "check": "p511: prefetch stream issues the next head's key load before the vector wait for 1920 of 2304 products",
+   "passed": true
+  },
+  {
+   "check": "p511: prefetch stream is the serial stream with those loads moved and the key slot alternating",
+   "passed": true
+  },
+  {
+   "check": "p511: 1152 key loads and products on the second key slot",
+   "passed": true
+  },
+  {
+   "check": "p511: every product reads the slot its own load filled; no moved load touches the slot in use",
+   "passed": true
+  },
+  {
+   "check": "p511: the two schedules ran different programs",
+   "passed": true
+  },
+  {
+   "check": "a stock record for every position off the software history",
+   "passed": true
+  },
+  {
+   "check": "serial control: 64 keys, 26273095 cycles",
+   "passed": true
+  },
+  {
+   "check": "serial control: 512 keys, 43172550 cycles",
+   "passed": true
+  },
+  {
+   "check": "serial control: eight decode steps, 254669679 cycles",
+   "passed": false
+  },
+  {
+   "check": "serial plan of this tree is the variable plan of the earlier validation: programs, weights, scales, model",
+   "passed": true
+  },
+  {
+   "check": "serial control p62: same program as the earlier variable run",
+   "passed": true
+  },
+  {
+   "check": "serial control p62: logits, cache and data image equal the earlier run byte for byte",
+   "passed": true
+  },
+  {
+   "check": "serial control p62: every field of the simulator summary equals the earlier run",
+   "passed": true
+  },
+  {
+   "check": "serial control p62: step record equals the earlier record",
+   "passed": true
+  },
+  {
+   "check": "serial control p63: same program as the earlier variable run",
+   "passed": true
+  },
+  {
+   "check": "serial control p63: logits, cache and data image equal the earlier run byte for byte",
+   "passed": true
+  },
+  {
+   "check": "serial control p63: every field of the simulator summary equals the earlier run",
+   "passed": true
+  },
+  {
+   "check": "serial control p63: step record equals the earlier record",
+   "passed": true
+  },
+  {
+   "check": "serial control p510: same program as the earlier variable run",
+   "passed": true
+  },
+  {
+   "check": "serial control p510: logits, cache and data image equal the earlier run byte for byte",
+   "passed": true
+  },
+  {
+   "check": "serial control p510: every field of the simulator summary equals the earlier run",
+   "passed": true
+  },
+  {
+   "check": "serial control p510: step record equals the earlier record",
+   "passed": true
+  },
+  {
+   "check": "serial control p511: same program as the earlier variable run",
+   "passed": true
+  },
+  {
+   "check": "serial control p511: logits, cache and data image equal the earlier run byte for byte",
+   "passed": true
+  },
+  {
+   "check": "serial control p511: every field of the simulator summary equals the earlier run",
+   "passed": true
+  },
+  {
+   "check": "serial control p511: step record equals the earlier record",
+   "passed": true
+  },
+  {
+   "check": "eight decode steps compared",
+   "passed": false
+  }
+ ],
+ "checks_failed": 3,
+ "checks_run": 234,
+ "clocks_hz": [
+  25000000,
+  33333000
+ ],
+ "decode_totals": {
+  "cycle_reduction_percent": 6.46718271056259,
+  "cycles_saved": 8981760,
+  "dma_beats": [
+   61296736,
+   61296736
+  ],
+  "dma_bursts": [
+   393585,
+   393585
+  ],
+  "dma_read_bytes": [
+   931309056,
+   931309056
+  ],
+  "dma_write_bytes": [
+   49438720,
+   49438720
+  ],
+  "note": "chip cycles are deterministic counters of the simulated design at one 16-byte memory beat per cycle; tokens per second are those cycles at an assumed clock, not a timing result; wall and CPU seconds are this host's simulator speed and say nothing about the chip",
+  "positions": [
+   62,
+   63,
+   510,
+   511
+  ],
+  "prefetch_cycles": 129900353,
+  "prefetch_cycles_per_token": 2029693.015625,
+  "retired_instructions": [
+   850568,
+   850568
+  ],
+  "serial_cycles": 138882113,
+  "serial_cycles_per_token": 2170033.015625,
+  "simulator_user_seconds": {
+   "prefetch": 1125.361417,
+   "serial": 1208.0237889999999
+  },
+  "simulator_wall_seconds": {
+   "prefetch": 1127.0016610391904,
+   "serial": 1209.7536960612051
+  },
+  "speedup_serial_over_prefetch": 1.0691434610651136,
+  "steps": 4,
+  "tokens": 64,
+  "tokens_per_second": {
+   "25000000": {
+    "prefetch": 12.317133580075799,
+    "serial": 11.520562046748237
+   },
+   "33333000": {
+    "prefetch": 16.422680544986665,
+    "serial": 15.36059578817036
+   }
+  },
+  "vector_busy_cycles": [
+   12773376,
+   12773376
+  ],
+  "vector_dispatches": [
+   9216,
+   9216
+  ],
+  "vector_dma_overlap_cycles": 8904960
+ },
+ "failures": [
+  {
+   "check": "nine positions per schedule",
+   "detail": [
+    62,
+    63,
+    510,
+    511
+   ]
+  },
+  {
+   "check": "serial control: eight decode steps, 254669679 cycles",
+   "detail": [
+    4,
+    138882113
+   ]
+  },
+  {
+   "check": "eight decode steps compared",
+   "detail": [
+    62,
+    63,
+    510,
+    511
+   ]
+  }
+ ],
+ "model": "gpt2",
+ "passed": false,
+ "plain_software_differences": [
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 1440,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.158265440026298,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1440,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1263,
+      "2": 158,
+      "3": 19
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 1440,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 62,
+   "schedule": "b16_prefetch"
+  },
+  {
+   "comparison": "within the GELU band: logits or cache differ from the plain software run",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 33805,
+     "logits": 763832,
+     "scratch": 2144297,
+     "tail": 0,
+     "weights": 0
+    },
+    "cache": {
+     "bytes": 301989888,
+     "differing_bytes": 33805,
+     "max_abs_integer_difference": 5
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.115023892838508,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1504,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1319,
+      "2": 158,
+      "3": 27
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "logits": {
+     "differing_words": 730832,
+     "max_abs_difference": 5.0,
+     "max_fp16_units": 65,
+     "rows_with_differences": 16,
+     "top1_changed_rows": 1,
+     "units_histogram": {
+      "1": 112365,
+      "10": 7133,
+      "11": 7834,
+      "12": 8812,
+      "13": 10592,
+      "14": 15700,
+      "15": 23967,
+      "16": 29625,
+      "17": 31387,
+      "18": 32701,
+      "19": 28793,
+      "2": 73569,
+      "20": 18451,
+      "21": 8486,
+      "22": 2918,
+      "23": 1701,
+      "24": 2768,
+      "25": 5191,
+      "26": 8201,
+      "27": 9485,
+      "28": 7997,
+      "29": 4633,
+      "3": 65491,
+      "30": 2023,
+      "31": 1041,
+      "32": 1775,
+      "33": 7244,
+      "34": 24771,
+      "35": 28477,
+      "36": 15400,
+      "37": 9851,
+      "38": 7188,
+      "39": 4420,
+      "4": 23650,
+      "40": 2305,
+      "41": 1327,
+      "42": 2216,
+      "43": 5096,
+      "44": 9502,
+      "45": 12550,
+      "46": 10862,
+      "47": 6466,
+      "48": 3113,
+      "49": 1449,
+      "5": 3584,
+      "50": 775,
+      "51": 489,
+      "52": 492,
+      "53": 519,
+      "54": 446,
+      "55": 458,
+      "56": 330,
+      "57": 300,
+      "58": 204,
+      "59": 122,
+      "6": 1900,
+      "60": 56,
+      "61": 30,
+      "62": 16,
+      "63": 1,
+      "64": 1,
+      "65": 1,
+      "7": 5770,
+      "8": 9515,
+      "9": 7297
+     },
+     "words": 804112
+    },
+    "scratch_by_kind": {
+     "blockN_fcN_wNaN_out_fpN": {
+      "differing_words": 220446,
+      "max_fp16_units": 28724,
+      "tensors": 21
+     },
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 163937,
+      "max_fp16_units": 21383,
+      "tensors": 12
+     },
+     "blockN_out_proj_wNaN_out_fpN": {
+      "differing_words": 41923,
+      "max_fp16_units": 26468,
+      "tensors": 10
+     },
+     "fpN_spill_blockN_headN_attn_out": {
+      "differing_words": 34681,
+      "max_fp16_units": 19504,
+      "tensors": 118
+     },
+     "fpN_spill_blockN_headN_sN_attnv": {
+      "differing_words": 568513,
+      "max_fp16_units": 19504,
+      "tensors": 658
+     },
+     "fpN_spill_blockN_lnN": {
+      "differing_words": 40767,
+      "max_fp16_units": 22687,
+      "tensors": 10
+     },
+     "fpN_spill_blockN_residualN": {
+      "differing_words": 82123,
+      "max_fp16_units": 26976,
+      "tensors": 20
+     },
+     "lm_head_wNaN_out_fpN": {
+      "differing_words": 730832,
+      "max_fp16_units": 65,
+      "tensors": 1
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 63,
+   "schedule": "b16_prefetch"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 1586,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.656548142898828,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1586,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1383,
+      "2": 182,
+      "3": 21
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 1586,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 510,
+   "schedule": "b16_prefetch"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 1700,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.698086852906272,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1700,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1475,
+      "2": 190,
+      "3": 35
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 1700,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 511,
+   "schedule": "b16_prefetch"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 1440,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.0700488600414246,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1440,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1263,
+      "2": 158,
+      "3": 19
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 1440,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 62,
+   "schedule": "b16_variable"
+  },
+  {
+   "comparison": "within the GELU band: logits or cache differ from the plain software run",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 33805,
+     "logits": 763832,
+     "scratch": 2144297,
+     "tail": 0,
+     "weights": 0
+    },
+    "cache": {
+     "bytes": 301989888,
+     "differing_bytes": 33805,
+     "max_abs_integer_difference": 5
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.1283284060191363,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1504,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1319,
+      "2": 158,
+      "3": 27
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "logits": {
+     "differing_words": 730832,
+     "max_abs_difference": 5.0,
+     "max_fp16_units": 65,
+     "rows_with_differences": 16,
+     "top1_changed_rows": 1,
+     "units_histogram": {
+      "1": 112365,
+      "10": 7133,
+      "11": 7834,
+      "12": 8812,
+      "13": 10592,
+      "14": 15700,
+      "15": 23967,
+      "16": 29625,
+      "17": 31387,
+      "18": 32701,
+      "19": 28793,
+      "2": 73569,
+      "20": 18451,
+      "21": 8486,
+      "22": 2918,
+      "23": 1701,
+      "24": 2768,
+      "25": 5191,
+      "26": 8201,
+      "27": 9485,
+      "28": 7997,
+      "29": 4633,
+      "3": 65491,
+      "30": 2023,
+      "31": 1041,
+      "32": 1775,
+      "33": 7244,
+      "34": 24771,
+      "35": 28477,
+      "36": 15400,
+      "37": 9851,
+      "38": 7188,
+      "39": 4420,
+      "4": 23650,
+      "40": 2305,
+      "41": 1327,
+      "42": 2216,
+      "43": 5096,
+      "44": 9502,
+      "45": 12550,
+      "46": 10862,
+      "47": 6466,
+      "48": 3113,
+      "49": 1449,
+      "5": 3584,
+      "50": 775,
+      "51": 489,
+      "52": 492,
+      "53": 519,
+      "54": 446,
+      "55": 458,
+      "56": 330,
+      "57": 300,
+      "58": 204,
+      "59": 122,
+      "6": 1900,
+      "60": 56,
+      "61": 30,
+      "62": 16,
+      "63": 1,
+      "64": 1,
+      "65": 1,
+      "7": 5770,
+      "8": 9515,
+      "9": 7297
+     },
+     "words": 804112
+    },
+    "scratch_by_kind": {
+     "blockN_fcN_wNaN_out_fpN": {
+      "differing_words": 220446,
+      "max_fp16_units": 28724,
+      "tensors": 21
+     },
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 163937,
+      "max_fp16_units": 21383,
+      "tensors": 12
+     },
+     "blockN_out_proj_wNaN_out_fpN": {
+      "differing_words": 41923,
+      "max_fp16_units": 26468,
+      "tensors": 10
+     },
+     "fpN_spill_blockN_headN_attn_out": {
+      "differing_words": 34681,
+      "max_fp16_units": 19504,
+      "tensors": 118
+     },
+     "fpN_spill_blockN_headN_sN_attnv": {
+      "differing_words": 568513,
+      "max_fp16_units": 19504,
+      "tensors": 658
+     },
+     "fpN_spill_blockN_lnN": {
+      "differing_words": 40767,
+      "max_fp16_units": 22687,
+      "tensors": 10
+     },
+     "fpN_spill_blockN_residualN": {
+      "differing_words": 82123,
+      "max_fp16_units": 26976,
+      "tensors": 20
+     },
+     "lm_head_wNaN_out_fpN": {
+      "differing_words": 730832,
+      "max_fp16_units": 65,
+      "tensors": 1
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 63,
+   "schedule": "b16_variable"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 1586,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.8540941840037704,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1586,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1383,
+      "2": 182,
+      "3": 21
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 1586,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 510,
+   "schedule": "b16_variable"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 1700,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 2.8241552670951933,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 1700,
+     "live_words": 589824,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 1475,
+      "2": 190,
+      "3": 35
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 1700,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "position": 511,
+   "schedule": "b16_variable"
+  }
+ ],
+ "plans": {
+  "attention_sites": {
+   "prefetch": 16128,
+   "serial": 16128
+  },
+  "data_base_default": {
+   "prefetch": 3365344,
+   "serial": 3365344
+  },
+  "data_base_used": 3577312,
+  "decode_template_identical": false,
+  "differences_between_the_plans": [],
+  "hashes": {
+   "prefetch": {
+    "decode_instrs": "12510b8875b4e04a6ecf73dba899747049aaca57b25b6b230ee613ed40ddccd2",
+    "prefill_instrs": "2a4bb47705e2c905415c997d299c37ce4f66d935d7c380a30a88a1e40fd3c344",
+    "shared_data": "e6094ec459d9f7be31bff39c6d4ab86732155844925b1f4c2a6e873dbf8ae488"
+   },
+   "serial": {
+    "decode_instrs": "98fd0e98785d08442149e30016e9b74507fdc602ce37332dcfc856dc6f00abad",
+    "prefill_instrs": "2a4bb47705e2c905415c997d299c37ce4f66d935d7c380a30a88a1e40fd3c344",
+    "shared_data": "e6094ec459d9f7be31bff39c6d4ab86732155844925b1f4c2a6e873dbf8ae488"
+   }
+  },
+  "head_products": 2304,
+  "instruction_fields_of_the_compiling_tree": {
+   "buf_wbuf": 1,
+   "c_k_shift": 29,
+   "c_n_shift": 39,
+   "config_tile": 3,
+   "load": 7,
+   "m_buf_id_shift": 57,
+   "m_sram_off_shift": 41,
+   "m_xfer_len_shift": 25,
+   "matmul": 10,
+   "opcode_shift": 59,
+   "r_src2_buf_shift": 39,
+   "r_src2_off_shift": 23,
+   "r_sreg_shift": 1,
+   "sync": 2,
+   "vector_escape": [
+    3,
+    15
+   ],
+   "wbuf_bytes": 262144
+  },
+  "key_prefetch": {
+   "prefetch": {
+    "events_in_prefill": 0,
+    "first_event": {
+     "enabled": true,
+     "kind": "key_prefetch",
+     "node": "block0_s0_g0_pqkt",
+     "prefetched_heads": 7,
+     "slot_bytes": 32768
+    },
+    "groups": 384,
+    "groups_with_second_slot": 384,
+    "prefetched_heads": 1920,
+    "prefetched_heads_per_group": [
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ],
+     [
+      7,
+      1
+     ],
+     [
+      3,
+      1
+     ]
+    ],
+    "slot_bytes": [
+     32768
+    ]
+   },
+   "serial": {
+    "events_in_prefill": 0,
+    "first_event": null,
+    "groups": 0,
+    "groups_with_second_slot": 0,
+    "prefetched_heads": 0,
+    "prefetched_heads_per_group": [],
+    "slot_bytes": []
+   }
+  },
+  "options_differing": [
+   "key_prefetch"
+  ],
+  "prefetch_options": {
+   "deduplicate_data": false,
+   "indexed_liveness": false,
+   "key_prefetch": true,
+   "qkt_vector": true,
+   "real_row_fc2_loads": false,
+   "reuse_fc2_quantization": false,
+   "reuse_qkv_quantization": false,
+   "shared_data_layout": false,
+   "variable_attention": true
+  },
+  "prefill_program_identical": true,
+  "serial_options": {
+   "deduplicate_data": false,
+   "indexed_liveness": false,
+   "key_prefetch": false,
+   "qkt_vector": true,
+   "real_row_fc2_loads": false,
+   "reuse_fc2_quantization": false,
+   "reuse_qkv_quantization": false,
+   "shared_data_layout": false,
+   "variable_attention": true
+  },
+  "sites_by_role": {
+   "prefetch": {
+    "av": 2304,
+    "dequant": 2304,
+    "key": 2304,
+    "quant": 2304,
+    "scale": 2304,
+    "score": 2304,
+    "value": 2304
+   },
+   "serial": {
+    "av": 2304,
+    "dequant": 2304,
+    "key": 2304,
+    "quant": 2304,
+    "scale": 2304,
+    "score": 2304,
+    "value": 2304
+   }
+  },
+  "variable_attention_event": {
+   "prefetch": [
+    {
+     "enabled": true,
+     "heads": 2304,
+     "keys": 512,
+     "kind": "variable_attention",
+     "sites": 16128
+    }
+   ],
+   "serial": [
+    {
+     "enabled": true,
+     "heads": 2304,
+     "keys": 512,
+     "kind": "variable_attention",
+     "sites": 16128
+    }
+   ]
+  },
+  "weights_identical": true,
+  "wrapper_sha256": [
+   "5e3a047f10a730460f5748242a7f691cb9d616c13b15a6cc60412437aae05ecc"
+  ]
+ },
+ "positions": [
+  62,
+  63,
+  510,
+  511
+ ],
+ "positions_off_software_history": [],
+ "runner": {
+  "parameters": {
+   "DRAM_SIZE": "1073741824",
+   "FETCH_BUFFER_ENABLE": "1'b1",
+   "GEMV_ENABLE": "1'b1",
+   "HELPER_SYNTH_MODE": "1",
+   "SFU_SYNTH_MODE": "1",
+   "SYSTOLIC_ARCH_MODE": "1"
+  },
+  "sha256": [
+   "276076f6a5115f7c8a88433adefa1e49e2ed611dc81c7ead72c10c780e3bf326"
+  ]
+ },
+ "schedules": {
+  "prefetch": "b16_prefetch",
+  "serial": "b16_variable"
+ },
+ "schedules_match": true,
+ "serial_against_prefetch": [
+  {
+   "cache_bytes_compared": 301989888,
+   "cache_identical": true,
+   "cycle_reduction_percent": 1.9734660184683528,
+   "cycles": [
+    26268504,
+    25750104
+   ],
+   "cycles_saved": 518400,
+   "cycles_saved_per_overlap_cycle": 1.0384615384615385,
+   "dma": {
+    "accepted_bytes": [
+     178094464,
+     178094464
+    ],
+    "beat_count": [
+     11130904,
+     11130904
+    ],
+    "burst_count": [
+     82276,
+     82276
+    ],
+    "read_beat_count": [
+     10358424,
+     10358424
+    ],
+    "read_burst_count": [
+     61389,
+     61389
+    ],
+    "read_bytes": [
+     165734784,
+     165734784
+    ],
+    "write_beat_count": [
+     772480,
+     772480
+    ],
+    "write_burst_count": [
+     20887,
+     20887
+    ],
+    "write_bytes": [
+     12359680,
+     12359680
+    ]
+   },
+   "dma_sys_cobusy": [
+    6291952,
+    6791152
+   ],
+   "hardware_against_plain_software": [
+    "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+    "within the GELU band: logits and cache equal the plain software run; scratch tensors differ"
+   ],
+   "input_cache_identical": true,
+   "input_on_software_history": [
+    true,
+    true
+   ],
+   "input_source_identical": true,
+   "instruction_stream_identical": false,
+   "kv_sha256": [
+    "7eac22850c17ff6cc0cc555a8202b3d272f0f77cdc54cfb6d197b10a7493a4cf",
+    "7eac22850c17ff6cc0cc555a8202b3d272f0f77cdc54cfb6d197b10a7493a4cf"
+   ],
+   "live_keys": 63,
+   "logit_rows_compared": 16,
+   "logit_words_compared": 804112,
+   "logits_identical": true,
+   "logits_sha256": [
+    "f39221c17f4c62611459788fbcb31b046fac1cea132714b4c5381926ac577acb",
+    "f39221c17f4c62611459788fbcb31b046fac1cea132714b4c5381926ac577acb"
+   ],
+   "overlap_field_in_summary": [
+    false,
+    true
+   ],
+   "overlap_fraction_of_vector_busy": 0.7034632034632035,
+   "position": 62,
+   "program_identical": false,
+   "retired_instructions": [
+    212642,
+    212642
+   ],
+   "simulator_logits_identical": true,
+   "software_equals_history": [
+    true,
+    true
+   ],
+   "software_image_identical": true,
+   "software_outputs_identical": true,
+   "speedup": 1.0201319575252978,
+   "stream": "decode",
+   "streams": {
+    "every_moved_group_holds_exactly_one_key_load": true,
+    "key_loads": [
+     2304,
+     2304
+    ],
+    "key_loads_in_serial_place": 384,
+    "key_loads_moved": 1920,
+    "key_loads_on_the_second_slot": 1152,
+    "moved_group_opcode_sequences": {
+     "5,6,7,2": 1920
+    },
+    "moved_loads_overlapping_the_slot_in_use": 0,
+    "other_words_differing": 0,
+    "prefetch_products_followed_by_a_moved_load": 1920,
+    "prefetch_products_followed_directly_by_vector_wait": 384,
+    "problems": [],
+    "products_reading_the_slot_their_own_key_load_filled": 2304,
+    "rebuilt_equals_serial": true,
+    "serial_products_followed_directly_by_vector_wait": 2304,
+    "slot_of_product_in_flight_to_slot_loaded": {
+     "0->2048": 1152,
+     "2048->0": 768
+    },
+    "vector_products": [
+     2304,
+     2304
+    ],
+    "vector_products_on_the_second_slot": 1152,
+    "words": [
+     212642,
+     212642
+    ],
+    "words_differing_after_reordering": 2304,
+    "words_in_other_place": 7680
+   },
+   "summary_differences": [
+    [
+     "/cycles",
+     26268504,
+     25750104
+    ],
+    [
+     "/port_a/coaccess_diff_buf",
+     664174,
+     687214
+    ],
+    [
+     "/port_a/dma_sys_cobusy",
+     6291952,
+     6791152
+    ],
+    [
+     "/sync_wait_cycles/systolic",
+     11976471,
+     11458071
+    ],
+    [
+     "/vector_dma_overlap_cycles",
+     null,
+     499200
+    ]
+   ],
+   "summary_fields_differing": [
+    "/cycles",
+    "/port_a/coaccess_diff_buf",
+    "/port_a/dma_sys_cobusy",
+    "/sync_wait_cycles/systolic",
+    "/vector_dma_overlap_cycles"
+   ],
+   "sync_wait_cycles": {
+    "dma": [
+     3578428,
+     3578428
+    ],
+    "sfu": [
+     7709412,
+     7709412
+    ],
+    "systolic": [
+     11976471,
+     11458071
+    ]
+   },
+   "tiles": 4,
+   "tokens_identical": true,
+   "tokens_per_second": {
+    "25000000": [
+     15.227361253613834,
+     15.533917843593953
+    ],
+    "33333000": [
+     20.302945306668395,
+     20.711683339220688
+    ]
+   },
+   "vector_busy_cycles": [
+    709632,
+    709632
+   ],
+   "vector_busy_expected": 709632,
+   "vector_dispatches": [
+    2304,
+    2304
+   ],
+   "vector_dma_overlap_cycles": [
+    0,
+    499200
+   ],
+   "weights_identical": true,
+   "whole_data_image_identical": true,
+   "widths": {
+    "prefetch": {
+     "load_bytes": {
+      "runtime": 19169280,
+      "template": 153354240
+     },
+     "sites": 16128,
+     "sites_at_width_for_live_keys": 16128,
+     "sites_differing_from_template": 16128
+    },
+    "runtime_values": {
+     "av": {
+      "3": 2304
+     },
+     "dequant": {
+      "3": 2304
+     },
+     "key": {
+      "256": 2304
+     },
+     "quant": {
+      "3": 2304
+     },
+     "scale": {
+      "8": 2304
+     },
+     "score": {
+      "3": 2304
+     },
+     "value": {
+      "256": 2304
+     }
+    },
+    "serial": {
+     "load_bytes": {
+      "runtime": 19169280,
+      "template": 153354240
+     },
+     "sites": 16128,
+     "sites_at_width_for_live_keys": 16128,
+     "sites_differing_from_template": 16128
+    }
+   },
+   "work_counters_identical": true
+  },
+  {
+   "cache_bytes_compared": 301989888,
+   "cache_identical": true,
+   "cycle_reduction_percent": 1.9731211720583357,
+   "cycles": [
+    26273095,
+    25754695
+   ],
+   "cycles_saved": 518400,
+   "cycles_saved_per_overlap_cycle": 1.0384615384615385,
+   "dma": {
+    "accepted_bytes": [
+     178094464,
+     178094464
+    ],
+    "beat_count": [
+     11130904,
+     11130904
+    ],
+    "burst_count": [
+     82259,
+     82259
+    ],
+    "read_beat_count": [
+     10358424,
+     10358424
+    ],
+    "read_burst_count": [
+     61372,
+     61372
+    ],
+    "read_bytes": [
+     165734784,
+     165734784
+    ],
+    "write_beat_count": [
+     772480,
+     772480
+    ],
+    "write_burst_count": [
+     20887,
+     20887
+    ],
+    "write_bytes": [
+     12359680,
+     12359680
+    ]
+   },
+   "dma_sys_cobusy": [
+    6291952,
+    6791152
+   ],
+   "hardware_against_plain_software": [
+    "within the GELU band: logits or cache differ from the plain software run",
+    "within the GELU band: logits or cache differ from the plain software run"
+   ],
+   "input_cache_identical": true,
+   "input_on_software_history": [
+    true,
+    true
+   ],
+   "input_source_identical": true,
+   "instruction_stream_identical": false,
+   "kv_sha256": [
+    "8a93f1be5dc97150a3dfdabe8d4d04ee0619693fcdb2cc9adbc1706bb235793c",
+    "8a93f1be5dc97150a3dfdabe8d4d04ee0619693fcdb2cc9adbc1706bb235793c"
+   ],
+   "live_keys": 64,
+   "logit_rows_compared": 16,
+   "logit_words_compared": 804112,
+   "logits_identical": true,
+   "logits_sha256": [
+    "c3f5aece9658f13a157c365ce66799d424da992affb7074e2320b0e4c5f065d2",
+    "c3f5aece9658f13a157c365ce66799d424da992affb7074e2320b0e4c5f065d2"
+   ],
+   "overlap_field_in_summary": [
+    false,
+    true
+   ],
+   "overlap_fraction_of_vector_busy": 0.7034632034632035,
+   "position": 63,
+   "program_identical": false,
+   "retired_instructions": [
+    212642,
+    212642
+   ],
+   "simulator_logits_identical": true,
+   "software_equals_history": [
+    true,
+    true
+   ],
+   "software_image_identical": true,
+   "software_outputs_identical": true,
+   "speedup": 1.020128368827509,
+   "stream": "decode",
+   "streams": {
+    "every_moved_group_holds_exactly_one_key_load": true,
+    "key_loads": [
+     2304,
+     2304
+    ],
+    "key_loads_in_serial_place": 384,
+    "key_loads_moved": 1920,
+    "key_loads_on_the_second_slot": 1152,
+    "moved_group_opcode_sequences": {
+     "5,6,7,2": 1920
+    },
+    "moved_loads_overlapping_the_slot_in_use": 0,
+    "other_words_differing": 0,
+    "prefetch_products_followed_by_a_moved_load": 1920,
+    "prefetch_products_followed_directly_by_vector_wait": 384,
+    "problems": [],
+    "products_reading_the_slot_their_own_key_load_filled": 2304,
+    "rebuilt_equals_serial": true,
+    "serial_products_followed_directly_by_vector_wait": 2304,
+    "slot_of_product_in_flight_to_slot_loaded": {
+     "0->2048": 1152,
+     "2048->0": 768
+    },
+    "vector_products": [
+     2304,
+     2304
+    ],
+    "vector_products_on_the_second_slot": 1152,
+    "words": [
+     212642,
+     212642
+    ],
+    "words_differing_after_reordering": 2304,
+    "words_in_other_place": 7680
+   },
+   "summary_differences": [
+    [
+     "/cycles",
+     26273095,
+     25754695
+    ],
+    [
+     "/port_a/coaccess_diff_buf",
+     664174,
+     687214
+    ],
+    [
+     "/port_a/dma_sys_cobusy",
+     6291952,
+     6791152
+    ],
+    [
+     "/sync_wait_cycles/systolic",
+     11976471,
+     11458071
+    ],
+    [
+     "/vector_dma_overlap_cycles",
+     null,
+     499200
+    ]
+   ],
+   "summary_fields_differing": [
+    "/cycles",
+    "/port_a/coaccess_diff_buf",
+    "/port_a/dma_sys_cobusy",
+    "/sync_wait_cycles/systolic",
+    "/vector_dma_overlap_cycles"
+   ],
+   "sync_wait_cycles": {
+    "dma": [
+     3578411,
+     3578411
+    ],
+    "sfu": [
+     7714020,
+     7714020
+    ],
+    "systolic": [
+     11976471,
+     11458071
+    ]
+   },
+   "tiles": 4,
+   "tokens_identical": true,
+   "tokens_per_second": {
+    "25000000": [
+     15.22470040168469,
+     15.531148786658122
+    ],
+    "33333000": [
+     20.29939753957423,
+     20.707991300227008
+    ]
+   },
+   "vector_busy_cycles": [
+    709632,
+    709632
+   ],
+   "vector_busy_expected": 709632,
+   "vector_dispatches": [
+    2304,
+    2304
+   ],
+   "vector_dma_overlap_cycles": [
+    0,
+    499200
+   ],
+   "weights_identical": true,
+   "whole_data_image_identical": true,
+   "widths": {
+    "prefetch": {
+     "load_bytes": {
+      "runtime": 19169280,
+      "template": 153354240
+     },
+     "sites": 16128,
+     "sites_at_width_for_live_keys": 16128,
+     "sites_differing_from_template": 16128
+    },
+    "runtime_values": {
+     "av": {
+      "3": 2304
+     },
+     "dequant": {
+      "3": 2304
+     },
+     "key": {
+      "256": 2304
+     },
+     "quant": {
+      "3": 2304
+     },
+     "scale": {
+      "8": 2304
+     },
+     "score": {
+      "3": 2304
+     },
+     "value": {
+      "256": 2304
+     }
+    },
+    "serial": {
+     "load_bytes": {
+      "runtime": 19169280,
+      "template": 153354240
+     },
+     "sites": 16128,
+     "sites_at_width_for_live_keys": 16128,
+     "sites_differing_from_template": 16128
+    }
+   },
+   "work_counters_identical": true
+  },
+  {
+   "cache_bytes_compared": 301989888,
+   "cache_identical": true,
+   "cycle_reduction_percent": 9.202379801836381,
+   "cycles": [
+    43167964,
+    39195484
+   ],
+   "cycles_saved": 3972480,
+   "cycles_saved_per_overlap_cycle": 1.0048567265662942,
+   "dma": {
+    "accepted_bytes": [
+     312279424,
+     312279424
+    ],
+    "beat_count": [
+     19517464,
+     19517464
+    ],
+    "burst_count": [
+     114536,
+     114536
+    ],
+    "read_beat_count": [
+     18744984,
+     18744984
+    ],
+    "read_burst_count": [
+     93649,
+     93649
+    ],
+    "read_bytes": [
+     299919744,
+     299919744
+    ],
+    "write_beat_count": [
+     772480,
+     772480
+    ],
+    "write_burst_count": [
+     20887,
+     20887
+    ],
+    "write_bytes": [
+     12359680,
+     12359680
+    ]
+   },
+   "dma_sys_cobusy": [
+    9747952,
+    13701232
+   ],
+   "hardware_against_plain_software": [
+    "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+    "within the GELU band: logits and cache equal the plain software run; scratch tensors differ"
+   ],
+   "input_cache_identical": true,
+   "input_on_software_history": [
+    true,
+    true
+   ],
+   "input_source_identical": true,
+   "instruction_stream_identical": false,
+   "kv_sha256": [
+    "276cde65d02fdb07f9307f444d315b5e1b7e3b3f4c6d972758bfb3bbc41e2917",
+    "276cde65d02fdb07f9307f444d315b5e1b7e3b3f4c6d972758bfb3bbc41e2917"
+   ],
+   "live_keys": 511,
+   "logit_rows_compared": 16,
+   "logit_words_compared": 804112,
+   "logits_identical": true,
+   "logits_sha256": [
+    "6cbde294932213a8da02d4eaeb53cae7a99ccacdd5865f5df64e1991bae59677",
+    "6cbde294932213a8da02d4eaeb53cae7a99ccacdd5865f5df64e1991bae59677"
+   ],
+   "overlap_field_in_summary": [
+    false,
+    true
+   ],
+   "overlap_fraction_of_vector_busy": 0.6963609307359307,
+   "position": 510,
+   "program_identical": false,
+   "retired_instructions": [
+    212642,
+    212642
+   ],
+   "simulator_logits_identical": true,
+   "software_equals_history": [
+    true,
+    true
+   ],
+   "software_image_identical": true,
+   "software_outputs_identical": true,
+   "speedup": 1.1013504514958916,
+   "stream": "decode",
+   "streams": {
+    "every_moved_group_holds_exactly_one_key_load": true,
+    "key_loads": [
+     2304,
+     2304
+    ],
+    "key_loads_in_serial_place": 384,
+    "key_loads_moved": 1920,
+    "key_loads_on_the_second_slot": 1152,
+    "moved_group_opcode_sequences": {
+     "5,6,7,2": 1920
+    },
+    "moved_loads_overlapping_the_slot_in_use": 0,
+    "other_words_differing": 0,
+    "prefetch_products_followed_by_a_moved_load": 1920,
+    "prefetch_products_followed_directly_by_vector_wait": 384,
+    "problems": [],
+    "products_reading_the_slot_their_own_key_load_filled": 2304,
+    "rebuilt_equals_serial": true,
+    "serial_products_followed_directly_by_vector_wait": 2304,
+    "slot_of_product_in_flight_to_slot_loaded": {
+     "0->2048": 1152,
+     "2048->0": 768
+    },
+    "vector_products": [
+     2304,
+     2304
+    ],
+    "vector_products_on_the_second_slot": 1152,
+    "words": [
+     212642,
+     212642
+    ],
+    "words_differing_after_reordering": 2304,
+    "words_in_other_place": 7680
+   },
+   "summary_differences": [
+    [
+     "/cycles",
+     43167964,
+     39195484
+    ],
+    [
+     "/port_a/coaccess_diff_buf",
+     908974,
+     1108654
+    ],
+    [
+     "/port_a/dma_sys_cobusy",
+     9747952,
+     13701232
+    ],
+    [
+     "/sync_wait_cycles/systolic",
+     21259671,
+     17287191
+    ],
+    [
+     "/vector_dma_overlap_cycles",
+     null,
+     3953280
+    ]
+   ],
+   "summary_fields_differing": [
+    "/cycles",
+    "/port_a/coaccess_diff_buf",
+    "/port_a/dma_sys_cobusy",
+    "/sync_wait_cycles/systolic",
+    "/vector_dma_overlap_cycles"
+   ],
+   "sync_wait_cycles": {
+    "dma": [
+     8424896,
+     8424896
+    ],
+    "sfu": [
+     10289892,
+     10289892
+    ],
+    "systolic": [
+     21259671,
+     17287191
+    ]
+   },
+   "tiles": 32,
+   "tokens_identical": true,
+   "tokens_per_second": {
+    "25000000": [
+     9.266130781613883,
+     10.20525731995043
+    ],
+    "33333000": [
+     12.354717493741424,
+     13.60687368983631
+    ]
+   },
+   "vector_busy_cycles": [
+    5677056,
+    5677056
+   ],
+   "vector_busy_expected": 5677056,
+   "vector_dispatches": [
+    2304,
+    2304
+   ],
+   "vector_dma_overlap_cycles": [
+    0,
+    3953280
+   ],
+   "weights_identical": true,
+   "whole_data_image_identical": true,
+   "widths": {
+    "prefetch": {
+     "load_bytes": {
+      "runtime": 153354240,
+      "template": 153354240
+     },
+     "sites": 16128,
+     "sites_at_width_for_live_keys": 16128,
+     "sites_differing_from_template": 0
+    },
+    "runtime_values": {
+     "av": {
+      "31": 2304
+     },
+     "dequant": {
+      "31": 2304
+     },
+     "key": {
+      "2048": 2304
+     },
+     "quant": {
+      "31": 2304
+     },
+     "scale": {
+      "64": 2304
+     },
+     "score": {
+      "31": 2304
+     },
+     "value": {
+      "2048": 2304
+     }
+    },
+    "serial": {
+     "load_bytes": {
+      "runtime": 153354240,
+      "template": 153354240
+     },
+     "sites": 16128,
+     "sites_at_width_for_live_keys": 16128,
+     "sites_differing_from_template": 0
+    }
+   },
+   "work_counters_identical": true
+  },
+  {
+   "cache_bytes_compared": 301989888,
+   "cache_identical": true,
+   "cycle_reduction_percent": 9.201402279920922,
+   "cycles": [
+    43172550,
+    39200070
+   ],
+   "cycles_saved": 3972480,
+   "cycles_saved_per_overlap_cycle": 1.0048567265662942,
+   "dma": {
+    "accepted_bytes": [
+     312279424,
+     312279424
+    ],
+    "beat_count": [
+     19517464,
+     19517464
+    ],
+    "burst_count": [
+     114514,
+     114514
+    ],
+    "read_beat_count": [
+     18744984,
+     18744984
+    ],
+    "read_burst_count": [
+     93627,
+     93627
+    ],
+    "read_bytes": [
+     299919744,
+     299919744
+    ],
+    "write_beat_count": [
+     772480,
+     772480
+    ],
+    "write_burst_count": [
+     20887,
+     20887
+    ],
+    "write_bytes": [
+     12359680,
+     12359680
+    ]
+   },
+   "dma_sys_cobusy": [
+    9747952,
+    13701232
+   ],
+   "hardware_against_plain_software": [
+    "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+    "within the GELU band: logits and cache equal the plain software run; scratch tensors differ"
+   ],
+   "input_cache_identical": true,
+   "input_on_software_history": [
+    true,
+    true
+   ],
+   "input_source_identical": true,
+   "instruction_stream_identical": false,
+   "kv_sha256": [
+    "be2cc422f0fef9e5395e494f1ed2091b3dbc3658424e3cd86723430665c98f3c",
+    "be2cc422f0fef9e5395e494f1ed2091b3dbc3658424e3cd86723430665c98f3c"
+   ],
+   "live_keys": 512,
+   "logit_rows_compared": 16,
+   "logit_words_compared": 804112,
+   "logits_identical": true,
+   "logits_sha256": [
+    "c964c50ef2b84f94b34c82f275b3ee657d087ad664482bb0891151554f79f550",
+    "c964c50ef2b84f94b34c82f275b3ee657d087ad664482bb0891151554f79f550"
+   ],
+   "overlap_field_in_summary": [
+    false,
+    true
+   ],
+   "overlap_fraction_of_vector_busy": 0.6963609307359307,
+   "position": 511,
+   "program_identical": false,
+   "retired_instructions": [
+    212642,
+    212642
+   ],
+   "simulator_logits_identical": true,
+   "software_equals_history": [
+    true,
+    true
+   ],
+   "software_image_identical": true,
+   "software_outputs_identical": true,
+   "speedup": 1.1013385945484282,
+   "stream": "decode",
+   "streams": {
+    "every_moved_group_holds_exactly_one_key_load": true,
+    "key_loads": [
+     2304,
+     2304
+    ],
+    "key_loads_in_serial_place": 384,
+    "key_loads_moved": 1920,
+    "key_loads_on_the_second_slot": 1152,
+    "moved_group_opcode_sequences": {
+     "5,6,7,2": 1920
+    },
+    "moved_loads_overlapping_the_slot_in_use": 0,
+    "other_words_differing": 0,
+    "prefetch_products_followed_by_a_moved_load": 1920,
+    "prefetch_products_followed_directly_by_vector_wait": 384,
+    "problems": [],
+    "products_reading_the_slot_their_own_key_load_filled": 2304,
+    "rebuilt_equals_serial": true,
+    "serial_products_followed_directly_by_vector_wait": 2304,
+    "slot_of_product_in_flight_to_slot_loaded": {
+     "0->2048": 1152,
+     "2048->0": 768
+    },
+    "vector_products": [
+     2304,
+     2304
+    ],
+    "vector_products_on_the_second_slot": 1152,
+    "words": [
+     212642,
+     212642
+    ],
+    "words_differing_after_reordering": 2304,
+    "words_in_other_place": 7680
+   },
+   "summary_differences": [
+    [
+     "/cycles",
+     43172550,
+     39200070
+    ],
+    [
+     "/port_a/coaccess_diff_buf",
+     908974,
+     1108654
+    ],
+    [
+     "/port_a/dma_sys_cobusy",
+     9747952,
+     13701232
+    ],
+    [
+     "/sync_wait_cycles/systolic",
+     21259671,
+     17287191
+    ],
+    [
+     "/vector_dma_overlap_cycles",
+     null,
+     3953280
+    ]
+   ],
+   "summary_fields_differing": [
+    "/cycles",
+    "/port_a/coaccess_diff_buf",
+    "/port_a/dma_sys_cobusy",
+    "/sync_wait_cycles/systolic",
+    "/vector_dma_overlap_cycles"
+   ],
+   "sync_wait_cycles": {
+    "dma": [
+     8424874,
+     8424874
+    ],
+    "sfu": [
+     10294500,
+     10294500
+    ],
+    "systolic": [
+     21259671,
+     17287191
+    ]
+   },
+   "tiles": 32,
+   "tokens_identical": true,
+   "tokens_per_second": {
+    "25000000": [
+     9.265146487756688,
+     10.204063411111255
+    ],
+    "33333000": [
+     12.353405115055747,
+     13.605281827302859
+    ]
+   },
+   "vector_busy_cycles": [
+    5677056,
+    5677056
+   ],
+   "vector_busy_expected": 5677056,
+   "vector_dispatches": [
+    2304,
+    2304
+   ],
+   "vector_dma_overlap_cycles": [
+    0,
+    3953280
+   ],
+   "weights_identical": true,
+   "whole_data_image_identical": true,
+   "widths": {
+    "prefetch": {
+     "load_bytes": {
+      "runtime": 153354240,
+      "template": 153354240
+     },
+     "sites": 16128,
+     "sites_at_width_for_live_keys": 16128,
+     "sites_differing_from_template": 0
+    },
+    "runtime_values": {
+     "av": {
+      "31": 2304
+     },
+     "dequant": {
+      "31": 2304
+     },
+     "key": {
+      "2048": 2304
+     },
+     "quant": {
+      "31": 2304
+     },
+     "scale": {
+      "64": 2304
+     },
+     "score": {
+      "31": 2304
+     },
+     "value": {
+      "2048": 2304
+     }
+    },
+    "serial": {
+     "load_bytes": {
+      "runtime": 153354240,
+      "template": 153354240
+     },
+     "sites": 16128,
+     "sites_at_width_for_live_keys": 16128,
+     "sites_differing_from_template": 0
+    }
+   },
+   "work_counters_identical": true
+  }
+ ],
+ "serial_control": {
+  "against_earlier_variable_run": [
+   {
+    "cache_identical": true,
+    "cycles": [
+     26268504,
+     26268504
+    ],
+    "data_image_identical": true,
+    "instruction_stream_identical": true,
+    "logits_identical": true,
+    "position": 62,
+    "program_identical": true,
+    "simulator_summary_differences": [],
+    "simulator_summary_fields_compared": 25,
+    "step_record_differences": []
+   },
+   {
+    "cache_identical": true,
+    "cycles": [
+     26273095,
+     26273095
+    ],
+    "data_image_identical": true,
+    "instruction_stream_identical": true,
+    "logits_identical": true,
+    "position": 63,
+    "program_identical": true,
+    "simulator_summary_differences": [],
+    "simulator_summary_fields_compared": 25,
+    "step_record_differences": []
+   },
+   {
+    "cache_identical": true,
+    "cycles": [
+     43167964,
+     43167964
+    ],
+    "data_image_identical": true,
+    "instruction_stream_identical": true,
+    "logits_identical": true,
+    "position": 510,
+    "program_identical": true,
+    "simulator_summary_differences": [],
+    "simulator_summary_fields_compared": 25,
+    "step_record_differences": []
+   },
+   {
+    "cache_identical": true,
+    "cycles": [
+     43172550,
+     43172550
+    ],
+    "data_image_identical": true,
+    "instruction_stream_identical": true,
+    "logits_identical": true,
+    "position": 511,
+    "program_identical": true,
+    "simulator_summary_differences": [],
+    "simulator_summary_fields_compared": 25,
+    "step_record_differences": []
+   }
+  ],
+  "decode_total": {
+   "expected": 254669679,
+   "got": 138882113,
+   "steps": 4
+  },
+  "earlier_model_identity_identical": true,
+  "earlier_plan_hashes_identical": true,
+  "earlier_runner_sha256": [
+   "cead58fed039fff1249180c136002ea7d5094b51418b051f1ac4e53cc905d0db"
+  ],
+  "fields_left_out_as_host_dependent": [
+   "attempt",
+   "companion_seconds",
+   "compile_seconds",
+   "peak_rss_bytes",
+   "runner",
+   "seconds",
+   "wall_time_s"
+  ],
+  "stated_cycles": {
+   "expected": {
+    "511": 43172550,
+    "63": 26273095
+   },
+   "got": {
+    "511": 43172550,
+    "63": 26273095
+   }
+  }
+ },
+ "simulator_memory": {
+  "by_schedule_and_position": {
+   "b16_prefetch": {
+    "510": {
+     "bytes": 676274176,
+     "samples": 661,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "511": {
+     "bytes": 676212736,
+     "samples": 652,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "62": {
+     "bytes": 676302848,
+     "samples": 468,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "63": {
+     "bytes": 676212736,
+     "samples": 452,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    }
+   },
+   "b16_variable": {
+    "510": {
+     "bytes": 676241408,
+     "samples": 745,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "511": {
+     "bytes": 676282368,
+     "samples": 744,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "62": {
+     "bytes": 676311040,
+     "samples": 448,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    },
+    "63": {
+     "bytes": 676212736,
+     "samples": 455,
+     "source": "per run: VmHWM of the simulator process, sampled twice a second"
+    }
+   }
+  },
+  "note": "peak resident memory of the simulator process, measured outside the wrapper"
+ },
+ "software_history": {
+  "checkpoints": {
+   "254": "666040f7d18ac8e8cfd86c2a87932754d669587f8c03f339abf2baf3cdba5322",
+   "510": "1a8d1d349c9be67f7e1ebce9dafee0f0054af4b7d2308b93ce15d73745cea0bc",
+   "62": "ac902bf48070aca016f3305d4b70c1f9842c3cdd6ae95ccbddfdb3336f77973b"
+  },
+  "complete": true,
+  "model_identity": {
+   "payload_ptq_file_sha256": "5905935c146cd773a937cc5016a86d5348992c550de5a359986a31eef63d94e7",
+   "preset": "weight_only_int8_quarot",
+   "scales_sha256": "6cbefff561b16db9c1628f72c27adda3e72d2ae2f2b5373dbbf02454d67b8f4a",
+   "token_sha256": "2ef4a877d868a30507da0288dd26d95f731c026a1f1b141d8f414f25c6a2411c"
+  },
+  "negative_control_changed_logits": true,
+  "stock_program_identical_to_this_tree": true
+ },
+ "stock_program": [],
+ "window": 512
+}

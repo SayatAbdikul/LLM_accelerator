@@ -1,0 +1,8 @@
+main checkout: branch main, HEAD fbe1be8a1d9c6f5fb874302a08d40b8cb0c41cc6, 0 changed files, 1 worktree (the scratch worktree was removed with git worktree remove, then git worktree prune)
+origin/main, fetched only and not merged: 8ef7c15b56101f9c243d65c3123f749dc42b63b2
+nothing committed or pushed by this run: local main is where it was before the fetch
+scratch folder of this experiment: emptied (0 files left)
+results folder without the ZIP: 1111146496 bytes allocated (du -s -B1); of that work 1110114304
+with the 2527207424 bytes of the earlier experiments: 3638353920 of 8000000000
+earlier variable-attention results: unchanged (381 files); its ZIP sha256 cdf1ee6d9db03f66b7890f5551e988b913283ac2a85699106fb62b37e536a999 as before
+earlier packages, SHA256SUMS verified: 20261230:ok 20261231_sim124m:ok 20261231_section5:ok

@@ -1,0 +1,158 @@
+[
+ {
+  "batch": 16,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 0,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 0,
+  "schedules": [
+   "b16_array@on",
+   "b16_prefetch",
+   "b16_variable"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 16,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 3,
+  "input_cache_identical": true,
+  "input_on_software_history": false,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 1,
+  "schedules": [
+   "b16_array@on",
+   "b16_prefetch",
+   "b16_variable"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 16,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 3,
+  "input_cache_identical": true,
+  "input_on_software_history": false,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 2,
+  "schedules": [
+   "b16_array@on",
+   "b16_prefetch",
+   "b16_variable"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": true,
+  "weights_identical": true
+ },
+ {
+  "batch": 16,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 2,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 62,
+  "schedules": [
+   "b16_prefetch",
+   "b16_variable"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": false,
+  "weights_identical": true
+ },
+ {
+  "batch": 16,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 0,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 63,
+  "schedules": [
+   "b16_prefetch",
+   "b16_variable"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": false,
+  "weights_identical": true
+ },
+ {
+  "batch": 16,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 2,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 254,
+  "schedules": [
+   "b16_prefetch",
+   "b16_variable"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": false,
+  "weights_identical": true
+ },
+ {
+  "batch": 16,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 0,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 255,
+  "schedules": [
+   "b16_prefetch",
+   "b16_variable"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": false,
+  "weights_identical": true
+ },
+ {
+  "batch": 16,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 2,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 510,
+  "schedules": [
+   "b16_prefetch",
+   "b16_variable"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": false,
+  "weights_identical": true
+ },
+ {
+  "batch": 16,
+  "hardware_equals_plain_software_image": 0,
+  "hardware_equals_plain_software_outputs": 2,
+  "input_cache_identical": true,
+  "input_on_software_history": true,
+  "kv_identical": true,
+  "logits_identical": true,
+  "position": 511,
+  "schedules": [
+   "b16_prefetch",
+   "b16_variable"
+  ],
+  "software_outputs_identical": true,
+  "stock_program_among_schedules": false,
+  "weights_identical": true
+ }
+]

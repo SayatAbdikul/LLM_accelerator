@@ -1,0 +1,7 @@
+verify: 10 step records, 5 positions compared between the schedules, 274 checks, 5 failed
+  FAILED: b16_prefetch p2: stored outputs are the ones the driver recorded 
+  FAILED: b16_prefetch p63: stored outputs are the ones the driver recorded 
+  FAILED: p2: logits_identical {"first_logit_difference": {"differing_elements": 1, "element_bytes": 2, "first_index": 37, "first_values": [46478, 46479], "last_index": 37, "row": 1, "column": 4}}
+  FAILED: p63: cache_identical {"first_cache_difference": {"differing_elements": 1, "element_bytes": 1, "first_index": 777, "first_values": [2, 18], "last_index": 777}}
+  FAILED: stock p2: logits_identical_to_prefetch 
+decode cycles over 4 steps: serial 748497, prefetch 728481, speedup 1.0275, reduction 2.67%, overlap 16320
