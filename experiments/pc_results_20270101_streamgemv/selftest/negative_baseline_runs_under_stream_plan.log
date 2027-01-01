@@ -1,0 +1,27 @@
+verify: 19 step records, 7 comparisons between the schedules, 612 checks, 60 failed
+  FAILED: interval 1 b1_stream p1: 31 MATMUL.S words in the stream that ran, each dispatched once [0, 0, []]
+  FAILED: interval 1 b1_stream p1: 6336 streaming beats, as the shapes of the MATMUL.S words give [0, 0]
+  FAILED: interval 1 b1_stream p1: streaming fields in the simulator summary only where a stream ran []
+  FAILED: interval 1 b1_stream p2: 31 MATMUL.S words in the stream that ran, each dispatched once [0, 0, []]
+  FAILED: interval 1 b1_stream p2: 6336 streaming beats, as the shapes of the MATMUL.S words give [0, 0]
+  FAILED: interval 1 b1_stream p2: streaming fields in the simulator summary only where a stream ran []
+  FAILED: interval 1 b1_stream p62: 31 MATMUL.S words in the stream that ran, each dispatched once [0, 0, []]
+  FAILED: interval 1 b1_stream p62: 6336 streaming beats, as the shapes of the MATMUL.S words give [0, 0]
+  FAILED: interval 1 b1_stream p62: streaming fields in the simulator summary only where a stream ran []
+  FAILED: interval 1 b1_stream p63: 31 MATMUL.S words in the stream that ran, each dispatched once [0, 0, []]
+  FAILED: interval 1 b1_stream p63: 6336 streaming beats, as the shapes of the MATMUL.S words give [0, 0]
+  FAILED: interval 1 b1_stream p63: streaming fields in the simulator summary only where a stream ran []
+  FAILED: interval 1 p1: the two schedules ran different programs 
+  FAILED: interval 1 p1: WBUF writes fall by one per streaming beat (6336) {"reads": [7004, 7004], "writes": [7004, 7004]}
+  FAILED: interval 1 p1: the WBUF load beats fall by the streaming beats; the other WBUF writes are unchanged [[7004, 7004], [0, 0]]
+  FAILED: interval 1 p1: fewer WBUF reads in the streaming schedule {"reads": [7004, 7004], "writes": [7004, 7004]}
+  FAILED: interval 1 p1: every streaming dispatch stands for one array product of the baseline [39, 39]
+  FAILED: interval 1 p1: every resizable attention instruction of both streams at the width for 2 live keys {"baseline": {"sites": 48, "sites_at_width_for_live_keys": 48, "sites_differing_from_template": 48, "load_bytes": {"template": 17408, "runtime": 4352}}, "stream": {"sites": 48, "sites_at_width_for_live_keys": 11, "sites_differing_from_template": 48, "load_bytes": {"template": 17408, "runtime": 43113
+  FAILED: interval 1 p1: b1_stream widths as read by the wrapper with the compiler's decoder agree 
+  FAILED: interval 1 p2: the two schedules ran different programs 
+  FAILED: interval 1 p2: WBUF writes fall by one per streaming beat (6336) {"reads": [7004, 7004], "writes": [7004, 7004]}
+  FAILED: interval 1 p2: the WBUF load beats fall by the streaming beats; the other WBUF writes are unchanged [[7004, 7004], [0, 0]]
+  FAILED: interval 1 p2: fewer WBUF reads in the streaming schedule {"reads": [7004, 7004], "writes": [7004, 7004]}
+  FAILED: interval 1 p2: every streaming dispatch stands for one array product of the baseline [39, 39]
+  FAILED: interval 1 p2: every resizable attention instruction of both streams at the width for 3 live keys {"baseline": {"sites": 48, "sites_at_width_for_live_keys": 48, "sites_differing_from_template": 48, "load_bytes": {"template": 17408, "runtime": 4352}}, "stream": {"sites": 48, "sites_at_width_for_live_keys": 11, "sites_differing_from_template": 48, "load_bytes": {"template": 17408, "runtime": 43195
+decode cycles over 4 steps: baseline 167916, stream 167916, speedup 1.0000, reduction 0.00%, streaming busy 0 for 0 beats

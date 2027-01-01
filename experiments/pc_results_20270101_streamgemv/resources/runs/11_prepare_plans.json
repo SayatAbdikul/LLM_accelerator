@@ -1,0 +1,48 @@
+{
+ "argv": [
+  "bash",
+  "scripts/20_prepare.sh"
+ ],
+ "cpu": 0,
+ "cpu_choice": {
+  "busy_percent": [
+   1.0,
+   0.0
+  ],
+  "kind": "P-core, both threads idle",
+  "waited_s": 1
+ },
+ "cwd": "<results>",
+ "disk_after": 5011341312,
+ "disk_before": 5011161088,
+ "disk_peak_sampled": 5011341312,
+ "exit_code": 0,
+ "finished": "2027-01-01T19:08:54+0500",
+ "hard_cap": 8000000000,
+ "harness_sha256": "211248d4e2fda43996fd9071ddddce9be40f8873ff90dd17c5771a3f62561323",
+ "killed": null,
+ "loadavg_end": [
+  4.12255859375,
+  4.14892578125,
+  3.70556640625
+ ],
+ "loadavg_start": [
+  3.68212890625,
+  4.07080078125,
+  3.67333984375
+ ],
+ "name": "11_prepare_plans",
+ "over_plan_cap": false,
+ "peak_rss_by_name": {
+  "bash": 5799936,
+  "cut": 2002944,
+  "head": 2072576,
+  "python": 3239485440
+ },
+ "peak_session_rss_bytes": 3249324032,
+ "plan_cap": 8000000000,
+ "started": "2027-01-01T19:08:39+0500",
+ "swap_used_after": 6165348352,
+ "swap_used_before": 6165348352,
+ "wall_seconds": 15.234
+}

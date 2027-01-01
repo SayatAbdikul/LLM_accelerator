@@ -1,0 +1,139 @@
+{
+ "pair": {
+  "cache_bytes_compared": 18874368,
+  "cache_identical": true,
+  "cache_sha256": "013069189893c1d38f57c317909daf6616d227e5f510ad141cfe7b16cd89a8fc",
+  "dump_bytes": [
+   372480576,
+   372480576
+  ],
+  "folders": [
+   "b1_baseline_p511_interval1",
+   "b1_stream_p511_interval1"
+  ],
+  "logits_bytes_compared": 100514,
+  "logits_identical": true,
+  "logits_sha256": "bc6d80eed44ebf2eda567fed2aff502311db8dda51873a062f5828ebafa539fa",
+  "positions": [
+   [
+    511
+   ],
+   [
+    511
+   ]
+  ],
+  "programs_differ": true,
+  "tokens_identical": true,
+  "whole_dump_identical": true
+ },
+ "passed": true,
+ "runner_sha256": "c0b47c2b944c71ea9f2727e97a4122b12bd7b49803ac4b4637315d9ac74786b1",
+ "runs": {
+  "b1_baseline_p511_interval1": {
+   "dump_identical": true,
+   "kept_run": {
+    "cycles": 16461287,
+    "dump_bytes": 372480576,
+    "dump_sha256": "71ec27eb2ab6619cc7e7970dd8e97a0ab83d32f6aa4717d48570f5140a082ac2",
+    "status": "halted"
+   },
+   "options": [
+    "--program",
+    "--json-out",
+    "--fast-beats",
+    "--beat-interval",
+    "1",
+    "--max-cycles",
+    "400000000",
+    "--dram-dump-offset",
+    "1488672",
+    "--dram-dump-size",
+    "372480576",
+    "--dram-dump-out"
+   ],
+   "program_bytes": 373219312,
+   "program_sha256": "4fcaaf230fd8df1a7ea7085f149077022990a25643db4e1802e0af24d5f3baee",
+   "replay": {
+    "assertion_failed_lines": 0,
+    "cycles": 16461287,
+    "dma_read_bytes": 162388032,
+    "dma_write_bytes": 5856448,
+    "dump_sha256": "71ec27eb2ab6619cc7e7970dd8e97a0ab83d32f6aa4717d48570f5140a082ac2",
+    "error_lines": 0,
+    "exit_status": 0,
+    "fault": false,
+    "output_bytes": 0,
+    "peak_rss_bytes": 381267968,
+    "status": "halted",
+    "stream_gemv_beats": 0,
+    "stream_gemv_cycles": 0,
+    "stream_gemv_dispatches": 0,
+    "systolic_busy_cycles": 10594118,
+    "user_seconds": 139.9,
+    "vector_busy_cycles": 354816,
+    "vector_dispatches": 144,
+    "wall_seconds": 140.2,
+    "wbuf": {
+     "reads": 8385112,
+     "writes": 8385112
+    }
+   },
+   "reproduced": true,
+   "summary_fields_compared": 24,
+   "summary_fields_differing": []
+  },
+  "b1_stream_p511_interval1": {
+   "dump_identical": true,
+   "kept_run": {
+    "cycles": 12621140,
+    "dump_bytes": 372480576,
+    "dump_sha256": "71ec27eb2ab6619cc7e7970dd8e97a0ab83d32f6aa4717d48570f5140a082ac2",
+    "status": "halted"
+   },
+   "options": [
+    "--program",
+    "--json-out",
+    "--fast-beats",
+    "--beat-interval",
+    "1",
+    "--max-cycles",
+    "400000000",
+    "--dram-dump-offset",
+    "1488672",
+    "--dram-dump-size",
+    "372480576",
+    "--dram-dump-out"
+   ],
+   "program_bytes": 373204784,
+   "program_sha256": "72663ca64fdc1e8b1151d132187bcb1488b85f42298b5a048a1f21de9680d380",
+   "replay": {
+    "assertion_failed_lines": 0,
+    "cycles": 12621140,
+    "dma_read_bytes": 162388032,
+    "dma_write_bytes": 5856448,
+    "dump_sha256": "71ec27eb2ab6619cc7e7970dd8e97a0ab83d32f6aa4717d48570f5140a082ac2",
+    "error_lines": 0,
+    "exit_status": 0,
+    "fault": false,
+    "output_bytes": 0,
+    "peak_rss_bytes": 381181952,
+    "status": "halted",
+    "stream_gemv_beats": 7721472,
+    "stream_gemv_cycles": 7818881,
+    "stream_gemv_dispatches": 1335,
+    "systolic_busy_cycles": 8552129,
+    "user_seconds": 97.8,
+    "vector_busy_cycles": 354816,
+    "vector_dispatches": 144,
+    "wall_seconds": 98.0,
+    "wbuf": {
+     "reads": 663640,
+     "writes": 663640
+    }
+   },
+   "reproduced": true,
+   "summary_fields_compared": 27,
+   "summary_fields_differing": []
+  }
+ }
+}

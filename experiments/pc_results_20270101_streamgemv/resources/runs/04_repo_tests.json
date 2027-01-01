@@ -1,0 +1,52 @@
+{
+ "argv": [
+  "bash",
+  "scripts/05_repo_tests.sh"
+ ],
+ "cpu": 0,
+ "cpu_choice": {
+  "busy_percent": [
+   0.0,
+   0.0
+  ],
+  "kind": "P-core, both threads idle",
+  "waited_s": 1
+ },
+ "cwd": "<results>",
+ "disk_after": 4856025088,
+ "disk_before": 4543881216,
+ "disk_peak_sampled": 4856025088,
+ "exit_code": 0,
+ "finished": "2027-01-01T18:58:25+0500",
+ "hard_cap": 8000000000,
+ "harness_sha256": "b052d15c06c8439fbd5e1d305bba0903e37f80e3f704d7258d570d65a26617b8",
+ "killed": null,
+ "loadavg_end": [
+  4.21923828125,
+  3.8994140625,
+  3.48828125
+ ],
+ "loadavg_start": [
+  4.505859375,
+  3.77978515625,
+  3.3916015625
+ ],
+ "name": "04_repo_tests",
+ "over_plan_cap": false,
+ "peak_rss_by_name": {
+  "Vtaccel_top": 23085056,
+  "bash": 3760128,
+  "cc1plus": 297869312,
+  "ld-linux-x86-64": 257261568,
+  "make": 6234112,
+  "perl": 13504512,
+  "python": 1178136576,
+  "sh": 3825664
+ },
+ "peak_session_rss_bytes": 1183989760,
+ "plan_cap": 8000000000,
+ "started": "2027-01-01T18:56:01+0500",
+ "swap_used_after": 6165348352,
+ "swap_used_before": 6165348352,
+ "wall_seconds": 143.997
+}

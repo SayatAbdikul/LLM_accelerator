@@ -1,0 +1,4 @@
+runner sha256: f21af55cf5c2cd97234d0b8eb83e0883f84c2bcedf45b29fe50221b26d876342
+runner bytes: 2736928
+verilator arguments: -GGEMV_ENABLE=1'b1 --timing --x-assign --x-initial -DSFU_SYNTH_NO_DPI -GSYSTOLIC_ARCH_MODE=1 -GSFU_SYNTH_MODE=1 -GHELPER_SYNTH_MODE=1 -GFETCH_BUFFER_ENABLE=1'b1 -GDRAM_SIZE=16777216 --top-module --assert -CFLAGS -O2 
+build tree bytes: 188682516

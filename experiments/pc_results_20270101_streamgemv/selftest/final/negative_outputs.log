@@ -1,0 +1,9 @@
+verify: 19 step records, 7 comparisons between the schedules, 618 checks, 7 failed
+  FAILED: interval 1 b1_stream p2: stored outputs are the ones the driver recorded 
+  FAILED: interval 1 b1_stream p63: stored outputs are the ones the driver recorded 
+  FAILED: interval 1 p2: logits_identical {"first_logit_difference": {"differing_elements": 1, "element_bytes": 2, "first_index": 5, "first_values": [44714, 44715], "last_index": 5, "row": 0, "column": 5}}
+  FAILED: interval 1 p63: cache_identical {"first_cache_difference": {"differing_elements": 1, "element_bytes": 1, "first_index": 777, "first_values": [2, 18], "last_index": 777}}
+  FAILED: b1_stream p63, four against one cycle per read beat: cache_identical 
+  FAILED: stock p2: logits_identical_to_stream 
+  FAILED: stock p63: cache_identical_to_stream 
+decode cycles over 4 steps: baseline 167916, stream 108088, speedup 1.5535, reduction 35.63%, streaming busy 27308 for 25344 beats

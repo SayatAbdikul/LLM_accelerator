@@ -1,0 +1,299 @@
+{
+ "busy_cycles": {
+  "array": 9965126,
+  "helper": 39936,
+  "sfu": 491887,
+  "stream": 0,
+  "systolic_total": 10009478,
+  "vector": 44352
+ },
+ "compile": {
+  "attention_sites": 864,
+  "bundle_class": "VariableAttentionBundle",
+  "compiler_dma_load_bytes": {
+   "decode": 162388032,
+   "prefill": 153066048
+  },
+  "compiler_dma_store_bytes": {
+   "decode": 5856448,
+   "prefill": 5561536
+  },
+  "compiler_options": {
+   "deduplicate_data": false,
+   "indexed_liveness": false,
+   "key_prefetch": true,
+   "qkt_vector": true,
+   "real_row_fc2_loads": false,
+   "reuse_fc2_quantization": false,
+   "reuse_qkv_quantization": false,
+   "shared_data_layout": false,
+   "stream_gemv": false,
+   "variable_attention": true
+  },
+  "decode_instrs_sha256": "00c0e1fce0c46ba1e313abc89e38608530cd4df49239bd705a32eeb529f7aee8",
+  "head_products": 144,
+  "key_prefetch": {
+   "events_in_prefill": 0,
+   "first_event": null,
+   "groups": 0,
+   "groups_with_second_slot": 0,
+   "prefetched_heads": 0,
+   "prefetched_heads_per_group": [],
+   "slot_bytes": []
+  },
+  "schedule": "baseline",
+  "stream_gemv": {
+   "beats": 0,
+   "by_node_kind": {},
+   "events": 0,
+   "events_in_prefill": 0,
+   "first_event": null,
+   "model_linear_weight_bytes": 123543552,
+   "shapes_k_x_n": {},
+   "weight_bytes": 0
+  },
+  "variable_attention_events": {
+   "decode": [
+    {
+     "enabled": true,
+     "heads": 144,
+     "keys": 512,
+     "kind": "variable_attention",
+     "sites": 864
+    }
+   ],
+   "prefill": []
+  },
+  "vector_products_in_decode": 144,
+  "words": {
+   "decode": {
+    "config_tile": 4077,
+    "instructions": 92334,
+    "loads_by_buffer": {
+     "0": {
+      "bytes": 28226240,
+      "count": 6546
+     },
+     "1": {
+      "bytes": 134161792,
+      "count": 4199
+     }
+    },
+    "matmul": {
+     "array": 1479,
+     "stream": 0,
+     "vector": 144
+    },
+    "set_addr": 44028,
+    "stores": {
+     "bytes": 5856448,
+     "count": 11269
+    },
+    "sync": 13383
+   },
+   "prefill": {
+    "config_tile": 4365,
+    "instructions": 93198,
+    "loads_by_buffer": {
+     "0": {
+      "bytes": 28484288,
+      "count": 6690
+     },
+     "1": {
+      "bytes": 124581760,
+      "count": 3911
+     }
+    },
+    "matmul": {
+     "array": 1623,
+     "stream": 0,
+     "vector": 0
+    },
+    "set_addr": 43452,
+    "stores": {
+     "bytes": 5561536,
+     "count": 11125
+    },
+    "sync": 13815
+   }
+  }
+ },
+ "data_base": 1488672,
+ "data_sha256": "08e0247564c2e99eaeb8560298753546a573f4965cf7f7147038214b013edf7f",
+ "instruction_sha256": "fd6bbf9d3091e27fe656df83952d6da995ed27d10a4f757b0b37245ca25e3f68",
+ "instruction_words": 92334,
+ "kv_bytes": 18874368,
+ "kv_sha256": "1cb3a68d7176fda6a14dbaeab99fb4e3ed056e6d21bb6c3bde111c7a51384761",
+ "live_keys": 64,
+ "logits_all_finite": true,
+ "logits_bytes": 100514,
+ "logits_rows": 1,
+ "logits_sha256": "44743bfa0a366458dd80447033a171d6be6e6a7abaa9eb0a3f80ee26e5a9af10",
+ "memory_model": {
+  "beat_interval": 1,
+  "fast_beats": true,
+  "options": [
+   "--program",
+   "--json-out",
+   "--fast-beats",
+   "--beat-interval",
+   "1",
+   "--max-cycles",
+   "400000000",
+   "--dram-dump-offset",
+   "1488672",
+   "--dram-dump-size",
+   "372480576",
+   "--dram-dump-out"
+  ]
+ },
+ "overlap": {
+  "dma_sys_cobusy": 5961512,
+  "field_in_summary": false,
+  "vector_busy_cycles": 44352,
+  "vector_dma_overlap_cycles": 0
+ },
+ "position": 63,
+ "program_sha256": "aafbbed7c09e62b1f1565ea7d9e1b054575dd48c6b62b88b7bffcf8e7c3d57f4",
+ "python_peak_rss_bytes_so_far": 4458102784,
+ "runner": {
+  "done": true,
+  "fault": false,
+  "fault_code": 0,
+  "forbidden_overlap_violation": false,
+  "parse_error": null,
+  "status": "halted",
+  "timeout": false,
+  "violations": []
+ },
+ "schedule": "baseline",
+ "simulator": {
+  "exit_status": 0,
+  "system_seconds": 0.181973,
+  "user_seconds": 128.916891,
+  "wall_seconds": 129.11852776096202
+ },
+ "simulator_output": {
+  "assertion_failed_lines": 0,
+  "error_lines": 0,
+  "stderr_bytes": 0,
+  "stdout_bytes": 0
+ },
+ "stream": "decode",
+ "streaming": {
+  "beats": 0,
+  "busy_cycles": 0,
+  "dispatches": 0,
+  "fields_in_summary": []
+ },
+ "tag": "b1_baseline",
+ "tiles": 4,
+ "weights_bytes": 347768192,
+ "weights_region_equals_compiled_weights": true,
+ "weights_region_sha256": "0be56dbe237142601fbcde42eb865874d84f1f5aa1d3a9f14d928e514435049b",
+ "widths": {
+  "by_role": {
+   "av": {
+    "field": "K",
+    "runtime_values": {
+     "3": 144
+    },
+    "sites": 144,
+    "sites_at_width_for_live_keys": 144,
+    "sites_equal_to_template": 0,
+    "template_values": {
+     "31": 144
+    },
+    "values_for_live_keys": {
+     "3": 144
+    }
+   },
+   "key": {
+    "field": "xfer_len",
+    "runtime_values": {
+     "256": 144
+    },
+    "sites": 144,
+    "sites_at_width_for_live_keys": 144,
+    "sites_equal_to_template": 0,
+    "template_values": {
+     "2048": 144
+    },
+    "values_for_live_keys": {
+     "256": 144
+    }
+   },
+   "quant": {
+    "field": "N",
+    "runtime_values": {
+     "3": 144
+    },
+    "sites": 144,
+    "sites_at_width_for_live_keys": 144,
+    "sites_equal_to_template": 0,
+    "template_values": {
+     "31": 144
+    },
+    "values_for_live_keys": {
+     "3": 144
+    }
+   },
+   "scale": {
+    "field": "xfer_len",
+    "runtime_values": {
+     "8": 144
+    },
+    "sites": 144,
+    "sites_at_width_for_live_keys": 144,
+    "sites_equal_to_template": 0,
+    "template_values": {
+     "64": 144
+    },
+    "values_for_live_keys": {
+     "8": 144
+    }
+   },
+   "score": {
+    "field": "N",
+    "runtime_values": {
+     "3": 144
+    },
+    "sites": 144,
+    "sites_at_width_for_live_keys": 144,
+    "sites_equal_to_template": 0,
+    "template_values": {
+     "31": 144
+    },
+    "values_for_live_keys": {
+     "3": 144
+    }
+   },
+   "value": {
+    "field": "xfer_len",
+    "runtime_values": {
+     "256": 144
+    },
+    "sites": 144,
+    "sites_at_width_for_live_keys": 144,
+    "sites_equal_to_template": 0,
+    "template_values": {
+     "2048": 144
+    },
+    "values_for_live_keys": {
+     "256": 144
+    }
+   }
+  },
+  "every_site_at_width_for_live_keys": true,
+  "every_site_equals_template": false,
+  "full_tiles": 32,
+  "live_keys": 64,
+  "load_bytes_runtime": 1198080,
+  "load_bytes_saved_against_template": 8386560,
+  "load_bytes_template": 9584640,
+  "sites": 864,
+  "sites_differing_from_template": 864,
+  "tiles": 4
+ },
+ "wrapper_sha256": "211248d4e2fda43996fd9071ddddce9be40f8873ff90dd17c5771a3f62561323"
+}

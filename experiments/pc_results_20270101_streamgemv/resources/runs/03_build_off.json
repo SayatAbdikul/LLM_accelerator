@@ -1,0 +1,52 @@
+{
+ "argv": [
+  "bash",
+  "scripts/02c_build_off.sh"
+ ],
+ "cpu": 0,
+ "cpu_choice": {
+  "busy_percent": [
+   0.0,
+   0.0
+  ],
+  "kind": "P-core, both threads idle",
+  "waited_s": 1
+ },
+ "cwd": "<results>",
+ "disk_after": 4543873024,
+ "disk_before": 4354375680,
+ "disk_peak_sampled": 4543873024,
+ "exit_code": 0,
+ "finished": "2027-01-01T18:55:51+0500",
+ "hard_cap": 8000000000,
+ "harness_sha256": "b052d15c06c8439fbd5e1d305bba0903e37f80e3f704d7258d570d65a26617b8",
+ "killed": null,
+ "loadavg_end": [
+  4.96142578125,
+  3.8408203125,
+  3.4072265625
+ ],
+ "loadavg_start": [
+  3.484375,
+  3.3291015625,
+  3.21875
+ ],
+ "name": "03_build_off",
+ "over_plan_cap": false,
+ "peak_rss_by_name": {
+  "as": 8773632,
+  "bash": 3706880,
+  "cc1plus": 320806912,
+  "g++": 2785280,
+  "ld-linux-x86-64": 278528000,
+  "make": 6332416,
+  "perl": 13160448,
+  "sh": 3817472
+ },
+ "peak_session_rss_bytes": 628977664,
+ "plan_cap": 8000000000,
+ "started": "2027-01-01T18:54:45+0500",
+ "swap_used_after": 6165348352,
+ "swap_used_before": 6165348352,
+ "wall_seconds": 66.169
+}

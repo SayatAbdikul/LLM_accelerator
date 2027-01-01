@@ -1,0 +1,7 @@
+{
+ "b1": {
+  "complete": true,
+  "complete_through": 511,
+  "negative_control_changed_logits": true
+ }
+}

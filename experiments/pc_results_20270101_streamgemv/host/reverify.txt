@@ -1,0 +1,3 @@
+comparison.json: byte-identical to the final one
+steps.csv: byte-identical to the final one
+made after the cleanup, from the kept records alone (no worktree, no model payload, no simulator build): job 62_reverify_from_records

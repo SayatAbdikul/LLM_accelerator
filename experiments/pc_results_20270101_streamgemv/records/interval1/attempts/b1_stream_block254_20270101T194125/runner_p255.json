@@ -1,0 +1,99 @@
+{
+ "array_steps": 164736,
+ "busy_cycles": {
+  "helper": 39936,
+  "sfu": 561007,
+  "systolic": 8218049
+ },
+ "configuration": {
+  "fetch_buffer_enabled": true,
+  "helper_synth_mode": 1,
+  "sfu_synth_mode": 1
+ },
+ "cycles": 11894228,
+ "dma": {
+  "accepted_bytes": 163452160,
+  "beat_count": 10215760,
+  "burst_count": 62072,
+  "read_beat_count": 9849732,
+  "read_burst_count": 49377,
+  "read_bytes": 157595712,
+  "write_beat_count": 366028,
+  "write_burst_count": 12695,
+  "write_bytes": 5856448
+ },
+ "done": true,
+ "fault": false,
+ "fault_code": 0,
+ "fault_context": {
+  "fault_code": 0,
+  "opcode": 0,
+  "opcode_valid": false,
+  "pc": 0,
+  "source": 0,
+  "source_name": "none",
+  "valid": false
+ },
+ "fetch_ar_stall_cycles": 407073,
+ "forbidden_overlap_violation": false,
+ "instruction_read_count": 63319,
+ "logits": {
+  "count": 1000,
+  "removed": "logits values",
+  "sha256_of_json_list": "5cadaac3a6ee5cb35f397503c32d196d01db65ef6014cb293fc62c0f0dacf2f3"
+ },
+ "parse_error": null,
+ "port_a": {
+  "coaccess_diff_buf": 0,
+  "coaccess_same_buf": 0,
+  "dma_a_abuf_cycles": 2130168,
+  "dma_sys_cobusy": 7756228,
+  "sys_a_abuf_cycles": 0,
+  "sys_lost": 0,
+  "sys_lost_abuf": 0,
+  "sys_lost_accum": 0,
+  "sys_lost_drain": 0,
+  "sys_lost_preclear": 0,
+  "sys_lost_wbuf": 0,
+  "sys_lost_write": 0
+ },
+ "program_sha256": "0fca4761a714a8c6f32382d6ad0f8d33999d990b636ed8e3514c0f055ef08e35",
+ "retired_instructions": 90518,
+ "sram_accesses": {
+  "abuf": {
+   "reads": 896380,
+   "writes": 1881064
+  },
+  "accum": {
+   "reads": 71791,
+   "writes": 104728
+  },
+  "wbuf": {
+   "reads": 364120,
+   "writes": 364120
+  }
+ },
+ "status": "halted",
+ "stream_gemv_beats": 7721472,
+ "stream_gemv_cycles": 7818881,
+ "stream_gemv_dispatches": 1335,
+ "sync_wait_cycles": {
+  "dma": 1792701,
+  "sfu": 548771,
+  "systolic": 8146505
+ },
+ "systolic_phases": {
+  "compute_steps": 8047854,
+  "data_cycles": 8016384,
+  "drain_cycles": 108943,
+  "flush_cycles": 31470,
+  "k_boundary_cycles": 8640,
+  "load_cycles": 52612,
+  "other_cycles": 0
+ },
+ "timeout": false,
+ "vector_busy_cycles": 177408,
+ "vector_dispatches": 144,
+ "violations": [],
+ "wall_time_s": 91.33340745489113
+}

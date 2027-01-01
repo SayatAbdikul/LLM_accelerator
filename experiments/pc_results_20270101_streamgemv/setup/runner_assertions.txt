@@ -1,0 +1,11 @@
+assertion-failure messages in the runner binary (strings | grep -c 'Assertion failed'): 62
+named assertions of this commit's streaming unit and of the vector unit found in the binary's messages (occurrences):
+      3 a_gemv_exclusive
+      3 a_gemv_launch
+      3 a_key_prefetch
+      3 a_key_prefetch_write
+      3 a_stream_data
+      3 a_stream_launch
+      3 a_stream_owner
+      3 a_vector_key_read
+the key-prefetch validation's runner held 59 such messages; the three added here are the streaming assertions

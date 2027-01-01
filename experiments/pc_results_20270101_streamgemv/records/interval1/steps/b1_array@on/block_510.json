@@ -1,0 +1,358 @@
+{
+ "attempt": "b1_array@on_block510_20270101T211034",
+ "batch": 1,
+ "block": [
+  510,
+  511
+ ],
+ "driver_sha256": "09d3f7bcb743109fb6f5cff23ad2e68af12a85dfef99a24a88b8c2631b3f2ae6",
+ "driver_version": 3,
+ "passed": true,
+ "peak_rss_bytes": 4475695104,
+ "reference_history_complete_when_run": true,
+ "steps": [
+  {
+   "batch": 1,
+   "compile_seconds": 1.9823111118748784,
+   "data_base": 1488672,
+   "data_bytes": 372480576,
+   "default_data_base": 1488672,
+   "driver_sha256": "09d3f7bcb743109fb6f5cff23ad2e68af12a85dfef99a24a88b8c2631b3f2ae6",
+   "driver_version": 3,
+   "hardware": {
+    "array_steps": 8906676,
+    "busy_cycles": {
+     "array": 11073350,
+     "helper": 958464,
+     "sfu": 652879,
+     "vector": 0
+    },
+    "configuration": {
+     "fetch_buffer_enabled": true,
+     "helper_synth_mode": 1,
+     "sfu_synth_mode": 1
+    },
+    "cycles": 17860692,
+    "data_sha256": "498c123d5b6ef2f6e31dc0f3a10f067a4cfe4e15e55aeebdf462c4e8168345c8",
+    "difference_from_software": {
+     "bytes_by_region": {
+      "kv": 0,
+      "logits": 0,
+      "scratch": 230,
+      "tail": 0,
+      "weights": 0
+     },
+     "companion_equals_hardware_data": true,
+     "companion_seconds": 1.4905778809916228,
+     "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+     "gelu": {
+      "differing_words": 166,
+      "live_words": 36864,
+      "max_fp16_units": 3,
+      "operations": 36,
+      "units_histogram": {
+       "1": 144,
+       "2": 20,
+       "3": 2
+      },
+      "words_stored_more_than_once": 0
+     },
+     "gelu_band_fp16_units": 3,
+     "scratch_by_kind": {
+      "blockN_fcN_wNaN_out_fpN": {
+       "differing_words": 64,
+       "max_fp16_units": 2,
+       "tensors": 11
+      },
+      "blockN_gelu_wNaN_out_fpN": {
+       "differing_words": 166,
+       "max_fp16_units": 3,
+       "tensors": 12
+      }
+     },
+     "scratch_bytes_outside_named_tensors": 0
+    },
+    "dma": {
+     "accepted_bytes": 168244480,
+     "beat_count": 10515280,
+     "burst_count": 63225,
+     "read_beat_count": 10149252,
+     "read_burst_count": 50530,
+     "read_bytes": 162388032,
+     "write_beat_count": 366028,
+     "write_burst_count": 12695,
+     "write_bytes": 5856448
+    },
+    "equals_software_cache": true,
+    "equals_software_data": false,
+    "equals_software_logits": true,
+    "fetch_ar_stall_cycles": 581863,
+    "instruction_read_count": 64123,
+    "kv_sha256": "a3a2935494d72ac909d9400f8b836dbb9804f6a1da8d515d1a14e241b2ea5f0c",
+    "logits_sha256": "72c47618537d3b4d7311a8bfbc5160331a5df6b255cb26118a17220c5e5760f5",
+    "pilot_rows_reported": 0,
+    "pilot_rows_rle": [],
+    "port_a": {
+     "coaccess_diff_buf": 547534,
+     "coaccess_same_buf": 0,
+     "dma_a_abuf_cycles": 2425080,
+     "dma_sys_cobusy": 5961512,
+     "sys_a_abuf_cycles": 0,
+     "sys_lost": 0,
+     "sys_lost_abuf": 0,
+     "sys_lost_accum": 0,
+     "sys_lost_drain": 0,
+     "sys_lost_preclear": 0,
+     "sys_lost_wbuf": 0,
+     "sys_lost_write": 0
+    },
+    "reference_comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+    "retired_instructions": 92886,
+    "sram_accesses": {
+     "abuf": {
+      "reads": 9174316,
+      "writes": 2199784
+     },
+     "accum": {
+      "reads": 81007,
+      "writes": 1270144
+     },
+     "wbuf": {
+      "reads": 8385112,
+      "writes": 8385112
+     }
+    },
+    "sync_wait_cycles": {
+     "dma": 3722899,
+     "sfu": 641097,
+     "systolic": 10996023
+    },
+    "systolic_phases": {
+     "compute_steps": 8906676,
+     "data_cycles": 8311296,
+     "drain_cycles": 1289990,
+     "flush_cycles": 595380,
+     "k_boundary_cycles": 499610,
+     "load_cycles": 377074,
+     "other_cycles": 0
+    },
+    "vector_busy_cycles": 0,
+    "vector_dispatches": 0,
+    "wall_time_s": 152.2824511830695
+   },
+   "input_equals_reference_history": true,
+   "input_kv_sha256": "3284f2558f2551c42812208f23634d937bfe680ff287174a9db7c8cb8035da2d",
+   "input_kv_source": "software checkpoint after 510 tokens",
+   "instruction_bytes": 743088,
+   "kv_bytes_changed": 18153,
+   "passed": true,
+   "position": 510,
+   "program_sha256": "eebdb79ce05f8ea059f31f9cfb6001b6f8615cb595d6e2f17e2bfee66cfd1f47",
+   "runner": {
+    "parameters": {
+     "DRAM_SIZE": "1073741824",
+     "FETCH_BUFFER_ENABLE": "1'b1",
+     "GEMV_ENABLE": "1'b1",
+     "HELPER_SYNTH_MODE": "1",
+     "SFU_SYNTH_MODE": "1",
+     "STREAM_GEMV_ENABLE": "1'b1",
+     "SYSTOLIC_ARCH_MODE": "1"
+    },
+    "path": "<scratch>/build/run_program_synth/Vtaccel_top",
+    "sha256": "c0b47c2b944c71ea9f2727e97a4122b12bd7b49803ac4b4637315d9ac74786b1",
+    "verfiles_sha256": "20488214afe7cbf5bafa90c7ceec90d0e54b03439332d22ea79036d1355064d5"
+   },
+   "runner_role": "on",
+   "software": {
+    "data_sha256": "7882a194d4d32a5c1805370324dbc34c7282a4671a9adeadb24551af179b2916",
+    "instructions_executed": 92886,
+    "kv_sha256": "a3a2935494d72ac909d9400f8b836dbb9804f6a1da8d515d1a14e241b2ea5f0c",
+    "logits_sha256": "72c47618537d3b4d7311a8bfbc5160331a5df6b255cb26118a17220c5e5760f5",
+    "poison": false,
+    "seconds": 1.5460546279791743
+   },
+   "software_equals_reference_history": true,
+   "stored_rows": 1,
+   "stream": "decode",
+   "tokens": {
+    "count": 1,
+    "removed": "token ids"
+   },
+   "variant": "array",
+   "weights_sha256": "0be56dbe237142601fbcde42eb865874d84f1f5aa1d3a9f14d928e514435049b",
+   "window": 512
+  },
+  {
+   "batch": 1,
+   "compile_seconds": 1.9823111118748784,
+   "data_base": 1488672,
+   "data_bytes": 372480576,
+   "default_data_base": 1488672,
+   "driver_sha256": "09d3f7bcb743109fb6f5cff23ad2e68af12a85dfef99a24a88b8c2631b3f2ae6",
+   "driver_version": 3,
+   "hardware": {
+    "array_steps": 8906676,
+    "busy_cycles": {
+     "array": 11073350,
+     "helper": 958464,
+     "sfu": 653167,
+     "vector": 0
+    },
+    "configuration": {
+     "fetch_buffer_enabled": true,
+     "helper_synth_mode": 1,
+     "sfu_synth_mode": 1
+    },
+    "cycles": 17860979,
+    "data_sha256": "d6fd03f2f47c11ed76535560e6244833d1ed680b2380672f73b8be8cac0a55e1",
+    "difference_from_software": {
+     "bytes_by_region": {
+      "kv": 0,
+      "logits": 0,
+      "scratch": 137,
+      "tail": 0,
+      "weights": 0
+     },
+     "companion_equals_hardware_data": true,
+     "companion_seconds": 1.514830072876066,
+     "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+     "gelu": {
+      "differing_words": 111,
+      "live_words": 36864,
+      "max_fp16_units": 3,
+      "operations": 36,
+      "units_histogram": {
+       "1": 93,
+       "2": 17,
+       "3": 1
+      },
+      "words_stored_more_than_once": 0
+     },
+     "gelu_band_fp16_units": 3,
+     "scratch_by_kind": {
+      "blockN_fcN_wNaN_out_fpN": {
+       "differing_words": 26,
+       "max_fp16_units": 3,
+       "tensors": 8
+      },
+      "blockN_gelu_wNaN_out_fpN": {
+       "differing_words": 111,
+       "max_fp16_units": 3,
+       "tensors": 12
+      }
+     },
+     "scratch_bytes_outside_named_tensors": 0
+    },
+    "dma": {
+     "accepted_bytes": 168244480,
+     "beat_count": 10515280,
+     "burst_count": 63224,
+     "read_beat_count": 10149252,
+     "read_burst_count": 50529,
+     "read_bytes": 162388032,
+     "write_beat_count": 366028,
+     "write_burst_count": 12695,
+     "write_bytes": 5856448
+    },
+    "equals_software_cache": true,
+    "equals_software_data": false,
+    "equals_software_logits": true,
+    "fetch_ar_stall_cycles": 581863,
+    "instruction_read_count": 64123,
+    "kv_sha256": "013069189893c1d38f57c317909daf6616d227e5f510ad141cfe7b16cd89a8fc",
+    "logits_sha256": "bc6d80eed44ebf2eda567fed2aff502311db8dda51873a062f5828ebafa539fa",
+    "pilot_rows_reported": 0,
+    "pilot_rows_rle": [],
+    "port_a": {
+     "coaccess_diff_buf": 547534,
+     "coaccess_same_buf": 0,
+     "dma_a_abuf_cycles": 2425080,
+     "dma_sys_cobusy": 5961512,
+     "sys_a_abuf_cycles": 0,
+     "sys_lost": 0,
+     "sys_lost_abuf": 0,
+     "sys_lost_accum": 0,
+     "sys_lost_drain": 0,
+     "sys_lost_preclear": 0,
+     "sys_lost_wbuf": 0,
+     "sys_lost_write": 0
+    },
+    "reference_comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+    "retired_instructions": 92886,
+    "sram_accesses": {
+     "abuf": {
+      "reads": 9174316,
+      "writes": 2199784
+     },
+     "accum": {
+      "reads": 81007,
+      "writes": 1270144
+     },
+     "wbuf": {
+      "reads": 8385112,
+      "writes": 8385112
+     }
+    },
+    "sync_wait_cycles": {
+     "dma": 3722898,
+     "sfu": 641385,
+     "systolic": 10996023
+    },
+    "systolic_phases": {
+     "compute_steps": 8906676,
+     "data_cycles": 8311296,
+     "drain_cycles": 1289990,
+     "flush_cycles": 595380,
+     "k_boundary_cycles": 499610,
+     "load_cycles": 377074,
+     "other_cycles": 0
+    },
+    "vector_busy_cycles": 0,
+    "vector_dispatches": 0,
+    "wall_time_s": 150.3432888018433
+   },
+   "input_equals_reference_history": true,
+   "input_kv_sha256": "a3a2935494d72ac909d9400f8b836dbb9804f6a1da8d515d1a14e241b2ea5f0c",
+   "input_kv_source": "this schedule's own hardware output of position 510",
+   "instruction_bytes": 743088,
+   "kv_bytes_changed": 18109,
+   "passed": true,
+   "position": 511,
+   "program_sha256": "0e0a54b4a8db79b21e1a28960ef74b1b66c2141fc233f7d502607f97982613d2",
+   "runner": {
+    "parameters": {
+     "DRAM_SIZE": "1073741824",
+     "FETCH_BUFFER_ENABLE": "1'b1",
+     "GEMV_ENABLE": "1'b1",
+     "HELPER_SYNTH_MODE": "1",
+     "SFU_SYNTH_MODE": "1",
+     "STREAM_GEMV_ENABLE": "1'b1",
+     "SYSTOLIC_ARCH_MODE": "1"
+    },
+    "path": "<scratch>/build/run_program_synth/Vtaccel_top",
+    "sha256": "c0b47c2b944c71ea9f2727e97a4122b12bd7b49803ac4b4637315d9ac74786b1",
+    "verfiles_sha256": "20488214afe7cbf5bafa90c7ceec90d0e54b03439332d22ea79036d1355064d5"
+   },
+   "runner_role": "on",
+   "software": {
+    "data_sha256": "bc2408e31150feb9e39545b5d904c7bff84733b533d76939577c69294cc023ff",
+    "instructions_executed": 92886,
+    "kv_sha256": "013069189893c1d38f57c317909daf6616d227e5f510ad141cfe7b16cd89a8fc",
+    "logits_sha256": "bc6d80eed44ebf2eda567fed2aff502311db8dda51873a062f5828ebafa539fa",
+    "poison": false,
+    "seconds": 1.491162875900045
+   },
+   "software_equals_reference_history": true,
+   "stored_rows": 1,
+   "stream": "decode",
+   "tokens": {
+    "count": 1,
+    "removed": "token ids"
+   },
+   "variant": "array",
+   "weights_sha256": "0be56dbe237142601fbcde42eb865874d84f1f5aa1d3a9f14d928e514435049b",
+   "window": 512
+  }
+ ],
+ "variant": "array"
+}

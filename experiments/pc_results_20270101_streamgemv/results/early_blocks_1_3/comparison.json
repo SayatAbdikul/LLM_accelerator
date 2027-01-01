@@ -1,0 +1,3544 @@
+{
+ "baseline_against_stream": {
+  "1": [
+   {
+    "array_products_in_program": [
+     1479,
+     144
+    ],
+    "array_products_left_in_stream_program": {
+     "all_are_attention_times_value": true,
+     "attention_times_value_sites": 144,
+     "count": 144
+    },
+    "array_steps": [
+     8215476,
+     54144
+    ],
+    "array_utilization": [
+     0.6560793758443253,
+     0.009186557539874855
+    ],
+    "busy_cycles": {
+     "array": [
+      9965126,
+      104256
+     ],
+     "helper": [
+      39936,
+      39936
+     ],
+     "sfu": [
+      491599,
+      491599
+     ],
+     "stream": [
+      0,
+      7818881
+     ],
+     "systolic_total": [
+      10009478,
+      7967489
+     ],
+     "vector": [
+      44352,
+      44352
+     ]
+    },
+    "cache_bytes_compared": 18874368,
+    "cache_identical": true,
+    "cycle_reduction_percent": 25.28258294888051,
+    "cycles": [
+     15188903,
+     11348756
+    ],
+    "cycles_saved": 3840147,
+    "data_address_identical": true,
+    "dma": {
+     "accepted_bytes": [
+      159857920,
+      159857920
+     ],
+     "beat_count": [
+      9991120,
+      9991120
+     ],
+     "burst_count": [
+      61208,
+      61208
+     ],
+     "read_beat_count": [
+      9625092,
+      9625092
+     ],
+     "read_burst_count": [
+      48513,
+      48513
+     ],
+     "read_bytes": [
+      154001472,
+      154001472
+     ],
+     "write_beat_count": [
+      366028,
+      366028
+     ],
+     "write_burst_count": [
+      12695,
+      12695
+     ],
+     "write_bytes": [
+      5856448,
+      5856448
+     ]
+    },
+    "dma_fields_differing": [],
+    "dma_sys_cobusy": [
+     5961512,
+     7756228
+    ],
+    "fetch_ar_stall_cycles": [
+     581863,
+     405345
+    ],
+    "hardware_against_plain_software": [
+     "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+     "within the GELU band: logits and cache equal the plain software run; scratch tensors differ"
+    ],
+    "input_cache_identical": true,
+    "input_on_software_history": [
+     true,
+     true
+    ],
+    "input_source_identical": true,
+    "instruction_stream_identical": false,
+    "interval": 1,
+    "kv_sha256": [
+     "9a7f93effbe5ce977588c8cd8a72321c4c308c4f4185a91d4a6f27a0af76cf81",
+     "9a7f93effbe5ce977588c8cd8a72321c4c308c4f4185a91d4a6f27a0af76cf81"
+    ],
+    "live_keys": 63,
+    "logit_rows_compared": 1,
+    "logit_words_compared": 50257,
+    "logits_identical": true,
+    "logits_sha256": [
+     "582f070c6afd293a8ac08239a489c5c024ee027685f9da27d0d2162bb76b39bb",
+     "582f070c6afd293a8ac08239a489c5c024ee027685f9da27d0d2162bb76b39bb"
+    ],
+    "position": 62,
+    "program_identical": false,
+    "program_loads_by_buffer": [
+     {
+      "abuf": {
+       "bytes": 28226240,
+       "count": 6546
+      },
+      "wbuf": {
+       "bytes": 125775232,
+       "count": 4199
+      }
+     },
+     {
+      "abuf": {
+       "bytes": 28226240,
+       "count": 6546
+      },
+      "wbuf": {
+       "bytes": 2231680,
+       "count": 2864
+      }
+     }
+    ],
+    "program_words": [
+     92334,
+     90518
+    ],
+    "regression": false,
+    "retired_instructions": [
+     92334,
+     90518
+    ],
+    "software_equals_history": [
+     true,
+     true
+    ],
+    "software_image_identical": true,
+    "software_outputs_identical": true,
+    "speedup": 1.3383760299366732,
+    "sram_accesses": {
+     "abuf": {
+      "reads": [
+       8338348,
+       671740
+      ],
+      "writes": [
+       1875880,
+       1875880
+      ]
+     },
+     "accum": {
+      "reads": [
+       64879,
+       64879
+      ],
+      "writes": [
+       977536,
+       97816
+      ]
+     },
+     "wbuf": {
+      "reads": [
+       7860952,
+       139480
+      ],
+      "writes": [
+       7860952,
+       139480
+      ]
+     }
+    },
+    "stream": "decode",
+    "streaming": {
+     "beats": 7721472,
+     "busy_cycles": 7818881,
+     "dispatches": 1335
+    },
+    "streaming_busy_cycles_per_beat": 1.0126153407018765,
+    "summary_fields_differing": [
+     "array_steps",
+     "busy_cycles",
+     "cycles",
+     "fetch_ar_stall_cycles",
+     "instruction_read_count",
+     "logits",
+     "port_a",
+     "retired_instructions",
+     "sram_accesses",
+     "stream_gemv_beats",
+     "stream_gemv_cycles",
+     "stream_gemv_dispatches",
+     "sync_wait_cycles",
+     "systolic_phases"
+    ],
+    "sync_wait_cycles": {
+     "dma": [
+      3196722,
+      1568925
+     ],
+     "sfu": [
+      479817,
+      479363
+     ],
+     "systolic": [
+      9932151,
+      7895945
+     ]
+    },
+    "systolic_phases": {
+     "compute_steps": [
+      8255220,
+      7818030
+     ],
+     "data_cycles": [
+      7795200,
+      7795200
+     ],
+     "drain_cycles": [
+      993350,
+      100303
+     ],
+     "flush_cycles": [
+      460020,
+      22830
+     ],
+     "k_boundary_cycles": [
+      469658,
+      1728
+     ],
+     "load_cycles": [
+      291250,
+      47428
+     ],
+     "other_cycles": [
+      0,
+      0
+     ]
+    },
+    "tiles": 4,
+    "tokens_identical": true,
+    "tokens_per_second": {
+     "25000000": [
+      1.645938485485094,
+      2.2028846157235207
+     ],
+     "33333000": [
+      2.1945627014669853,
+      2.9371501158364848
+     ]
+    },
+    "vector_dispatches": [
+     144,
+     144
+    ],
+    "vector_dma_overlap_cycles": [
+     0,
+     0
+    ],
+    "wbuf_load_beats": [
+     7860952,
+     139480
+    ],
+    "wbuf_writes_not_from_loads": [
+     0,
+     0
+    ],
+    "weights_identical": true,
+    "whole_data_image_identical": true,
+    "widths": {
+     "baseline": {
+      "load_bytes": {
+       "runtime": 1198080,
+       "template": 9584640
+      },
+      "sites": 864,
+      "sites_at_width_for_live_keys": 864,
+      "sites_differing_from_template": 864
+     },
+     "runtime_values": {
+      "av": {
+       "3": 144
+      },
+      "key": {
+       "256": 144
+      },
+      "quant": {
+       "3": 144
+      },
+      "scale": {
+       "8": 144
+      },
+      "score": {
+       "3": 144
+      },
+      "value": {
+       "256": 144
+      }
+     },
+     "stream": {
+      "load_bytes": {
+       "runtime": 1198080,
+       "template": 9584640
+      },
+      "sites": 864,
+      "sites_at_width_for_live_keys": 864,
+      "sites_differing_from_template": 864
+     }
+    }
+   },
+   {
+    "array_products_in_program": [
+     1479,
+     144
+    ],
+    "array_products_left_in_stream_program": {
+     "all_are_attention_times_value": true,
+     "attention_times_value_sites": 144,
+     "count": 144
+    },
+    "array_steps": [
+     8215476,
+     54144
+    ],
+    "array_utilization": [
+     0.6560668928274789,
+     0.009186323606964286
+    ],
+    "busy_cycles": {
+     "array": [
+      9965126,
+      104256
+     ],
+     "helper": [
+      39936,
+      39936
+     ],
+     "sfu": [
+      491887,
+      491887
+     ],
+     "stream": [
+      0,
+      7818881
+     ],
+     "systolic_total": [
+      10009478,
+      7967489
+     ],
+     "vector": [
+      44352,
+      44352
+     ]
+    },
+    "cache_bytes_compared": 18874368,
+    "cache_identical": true,
+    "cycle_reduction_percent": 25.282101905091462,
+    "cycles": [
+     15189192,
+     11349045
+    ],
+    "cycles_saved": 3840147,
+    "data_address_identical": true,
+    "dma": {
+     "accepted_bytes": [
+      159857920,
+      159857920
+     ],
+     "beat_count": [
+      9991120,
+      9991120
+     ],
+     "burst_count": [
+      61209,
+      61209
+     ],
+     "read_beat_count": [
+      9625092,
+      9625092
+     ],
+     "read_burst_count": [
+      48514,
+      48514
+     ],
+     "read_bytes": [
+      154001472,
+      154001472
+     ],
+     "write_beat_count": [
+      366028,
+      366028
+     ],
+     "write_burst_count": [
+      12695,
+      12695
+     ],
+     "write_bytes": [
+      5856448,
+      5856448
+     ]
+    },
+    "dma_fields_differing": [],
+    "dma_sys_cobusy": [
+     5961512,
+     7756228
+    ],
+    "fetch_ar_stall_cycles": [
+     581863,
+     405345
+    ],
+    "hardware_against_plain_software": [
+     "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+     "within the GELU band: logits and cache equal the plain software run; scratch tensors differ"
+    ],
+    "input_cache_identical": true,
+    "input_on_software_history": [
+     true,
+     true
+    ],
+    "input_source_identical": true,
+    "instruction_stream_identical": false,
+    "interval": 1,
+    "kv_sha256": [
+     "1cb3a68d7176fda6a14dbaeab99fb4e3ed056e6d21bb6c3bde111c7a51384761",
+     "1cb3a68d7176fda6a14dbaeab99fb4e3ed056e6d21bb6c3bde111c7a51384761"
+    ],
+    "live_keys": 64,
+    "logit_rows_compared": 1,
+    "logit_words_compared": 50257,
+    "logits_identical": true,
+    "logits_sha256": [
+     "44743bfa0a366458dd80447033a171d6be6e6a7abaa9eb0a3f80ee26e5a9af10",
+     "44743bfa0a366458dd80447033a171d6be6e6a7abaa9eb0a3f80ee26e5a9af10"
+    ],
+    "position": 63,
+    "program_identical": false,
+    "program_loads_by_buffer": [
+     {
+      "abuf": {
+       "bytes": 28226240,
+       "count": 6546
+      },
+      "wbuf": {
+       "bytes": 125775232,
+       "count": 4199
+      }
+     },
+     {
+      "abuf": {
+       "bytes": 28226240,
+       "count": 6546
+      },
+      "wbuf": {
+       "bytes": 2231680,
+       "count": 2864
+      }
+     }
+    ],
+    "program_words": [
+     92334,
+     90518
+    ],
+    "regression": false,
+    "retired_instructions": [
+     92334,
+     90518
+    ],
+    "software_equals_history": [
+     true,
+     true
+    ],
+    "software_image_identical": true,
+    "software_outputs_identical": true,
+    "speedup": 1.3383674132933652,
+    "sram_accesses": {
+     "abuf": {
+      "reads": [
+       8338348,
+       671740
+      ],
+      "writes": [
+       1875880,
+       1875880
+      ]
+     },
+     "accum": {
+      "reads": [
+       64879,
+       64879
+      ],
+      "writes": [
+       977536,
+       97816
+      ]
+     },
+     "wbuf": {
+      "reads": [
+       7860952,
+       139480
+      ],
+      "writes": [
+       7860952,
+       139480
+      ]
+     }
+    },
+    "stream": "decode",
+    "streaming": {
+     "beats": 7721472,
+     "busy_cycles": 7818881,
+     "dispatches": 1335
+    },
+    "streaming_busy_cycles_per_beat": 1.0126153407018765,
+    "summary_fields_differing": [
+     "array_steps",
+     "busy_cycles",
+     "cycles",
+     "fetch_ar_stall_cycles",
+     "instruction_read_count",
+     "logits",
+     "port_a",
+     "retired_instructions",
+     "sram_accesses",
+     "stream_gemv_beats",
+     "stream_gemv_cycles",
+     "stream_gemv_dispatches",
+     "sync_wait_cycles",
+     "systolic_phases"
+    ],
+    "sync_wait_cycles": {
+     "dma": [
+      3196723,
+      1568926
+     ],
+     "sfu": [
+      480105,
+      479651
+     ],
+     "systolic": [
+      9932151,
+      7895945
+     ]
+    },
+    "systolic_phases": {
+     "compute_steps": [
+      8255220,
+      7818030
+     ],
+     "data_cycles": [
+      7795200,
+      7795200
+     ],
+     "drain_cycles": [
+      993350,
+      100303
+     ],
+     "flush_cycles": [
+      460020,
+      22830
+     ],
+     "k_boundary_cycles": [
+      469658,
+      1728
+     ],
+     "load_cycles": [
+      291250,
+      47428
+     ],
+     "other_cycles": [
+      0,
+      0
+     ]
+    },
+    "tiles": 4,
+    "tokens_identical": true,
+    "tokens_per_second": {
+     "25000000": [
+      1.6459071687289226,
+      2.2028285199327344
+     ],
+     "33333000": [
+      2.194520946209647,
+      2.9370753221967134
+     ]
+    },
+    "vector_dispatches": [
+     144,
+     144
+    ],
+    "vector_dma_overlap_cycles": [
+     0,
+     0
+    ],
+    "wbuf_load_beats": [
+     7860952,
+     139480
+    ],
+    "wbuf_writes_not_from_loads": [
+     0,
+     0
+    ],
+    "weights_identical": true,
+    "whole_data_image_identical": true,
+    "widths": {
+     "baseline": {
+      "load_bytes": {
+       "runtime": 1198080,
+       "template": 9584640
+      },
+      "sites": 864,
+      "sites_at_width_for_live_keys": 864,
+      "sites_differing_from_template": 864
+     },
+     "runtime_values": {
+      "av": {
+       "3": 144
+      },
+      "key": {
+       "256": 144
+      },
+      "quant": {
+       "3": 144
+      },
+      "scale": {
+       "8": 144
+      },
+      "score": {
+       "3": 144
+      },
+      "value": {
+       "256": 144
+      }
+     },
+     "stream": {
+      "load_bytes": {
+       "runtime": 1198080,
+       "template": 9584640
+      },
+      "sites": 864,
+      "sites_at_width_for_live_keys": 864,
+      "sites_differing_from_template": 864
+     }
+    }
+   },
+   {
+    "array_products_in_program": [
+     1479,
+     144
+    ],
+    "array_products_left_in_stream_program": {
+     "all_are_attention_times_value": true,
+     "attention_times_value_sites": 144,
+     "count": 144
+    },
+    "array_steps": [
+     8473524,
+     312192
+    ],
+    "array_utilization": [
+     0.6220340198043861,
+     0.02998466110016494
+    ],
+    "busy_cycles": {
+     "array": [
+      10239302,
+      378432
+     ],
+     "helper": [
+      39936,
+      39936
+     ],
+     "sfu": [
+      652879,
+      652879
+     ],
+     "stream": [
+      0,
+      7818881
+     ],
+     "systolic_total": [
+      10594118,
+      8552129
+     ],
+     "vector": [
+      354816,
+      354816
+     ]
+    },
+    "cache_bytes_compared": 18874368,
+    "cache_identical": true,
+    "cycle_reduction_percent": 23.328758884636414,
+    "cycles": [
+     16461000,
+     12620853
+    ],
+    "cycles_saved": 3840147,
+    "data_address_identical": true,
+    "dma": {
+     "accepted_bytes": [
+      168244480,
+      168244480
+     ],
+     "beat_count": [
+      10515280,
+      10515280
+     ],
+     "burst_count": [
+      63225,
+      63225
+     ],
+     "read_beat_count": [
+      10149252,
+      10149252
+     ],
+     "read_burst_count": [
+      50530,
+      50530
+     ],
+     "read_bytes": [
+      162388032,
+      162388032
+     ],
+     "write_beat_count": [
+      366028,
+      366028
+     ],
+     "write_burst_count": [
+      12695,
+      12695
+     ],
+     "write_bytes": [
+      5856448,
+      5856448
+     ]
+    },
+    "dma_fields_differing": [],
+    "dma_sys_cobusy": [
+     5961512,
+     7756228
+    ],
+    "fetch_ar_stall_cycles": [
+     581863,
+     409377
+    ],
+    "hardware_against_plain_software": [
+     "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+     "within the GELU band: logits and cache equal the plain software run; scratch tensors differ"
+    ],
+    "input_cache_identical": true,
+    "input_on_software_history": [
+     true,
+     true
+    ],
+    "input_source_identical": true,
+    "instruction_stream_identical": false,
+    "interval": 1,
+    "kv_sha256": [
+     "a3a2935494d72ac909d9400f8b836dbb9804f6a1da8d515d1a14e241b2ea5f0c",
+     "a3a2935494d72ac909d9400f8b836dbb9804f6a1da8d515d1a14e241b2ea5f0c"
+    ],
+    "live_keys": 511,
+    "logit_rows_compared": 1,
+    "logit_words_compared": 50257,
+    "logits_identical": true,
+    "logits_sha256": [
+     "72c47618537d3b4d7311a8bfbc5160331a5df6b255cb26118a17220c5e5760f5",
+     "72c47618537d3b4d7311a8bfbc5160331a5df6b255cb26118a17220c5e5760f5"
+    ],
+    "position": 510,
+    "program_identical": false,
+    "program_loads_by_buffer": [
+     {
+      "abuf": {
+       "bytes": 28226240,
+       "count": 6546
+      },
+      "wbuf": {
+       "bytes": 134161792,
+       "count": 4199
+      }
+     },
+     {
+      "abuf": {
+       "bytes": 28226240,
+       "count": 6546
+      },
+      "wbuf": {
+       "bytes": 10618240,
+       "count": 2864
+      }
+     }
+    ],
+    "program_words": [
+     92334,
+     90518
+    ],
+    "regression": false,
+    "retired_instructions": [
+     92334,
+     90518
+    ],
+    "software_equals_history": [
+     true,
+     true
+    ],
+    "software_image_identical": true,
+    "software_outputs_identical": true,
+    "speedup": 1.3042700045710065,
+    "sram_accesses": {
+     "abuf": {
+      "reads": [
+       8862508,
+       1195900
+      ],
+      "writes": [
+       1887976,
+       1887976
+      ]
+     },
+     "accum": {
+      "reads": [
+       81007,
+       81007
+      ],
+      "writes": [
+       993664,
+       113944
+      ]
+     },
+     "wbuf": {
+      "reads": [
+       8385112,
+       663640
+      ],
+      "writes": [
+       8385112,
+       663640
+      ]
+     }
+    },
+    "stream": "decode",
+    "streaming": {
+     "beats": 7721472,
+     "busy_cycles": 7818881,
+     "dispatches": 1335
+    },
+    "streaming_busy_cycles_per_beat": 1.0126153407018765,
+    "summary_fields_differing": [
+     "array_steps",
+     "busy_cycles",
+     "cycles",
+     "fetch_ar_stall_cycles",
+     "instruction_read_count",
+     "logits",
+     "port_a",
+     "retired_instructions",
+     "sram_accesses",
+     "stream_gemv_beats",
+     "stream_gemv_cycles",
+     "stream_gemv_dispatches",
+     "sync_wait_cycles",
+     "systolic_phases"
+    ],
+    "sync_wait_cycles": {
+     "dma": [
+      3722899,
+      2091070
+     ],
+     "sfu": [
+      641097,
+      640643
+     ],
+     "systolic": [
+      10516791,
+      8480585
+     ]
+    },
+    "systolic_phases": {
+     "compute_steps": [
+      8791476,
+      8354286
+     ],
+     "data_cycles": [
+      8311296,
+      8311296
+     ],
+     "drain_cycles": [
+      1013510,
+      120463
+     ],
+     "flush_cycles": [
+      480180,
+      42990
+     ],
+     "k_boundary_cycles": [
+      485786,
+      17856
+     ],
+     "load_cycles": [
+      303346,
+      59524
+     ],
+     "other_cycles": [
+      0,
+      0
+     ]
+    },
+    "tiles": 32,
+    "tokens_identical": true,
+    "tokens_per_second": {
+     "25000000": [
+      1.5187412672377134,
+      1.9808486795623086
+     ],
+     "33333000": [
+      2.024968106433388,
+      2.6411051614340173
+     ]
+    },
+    "vector_dispatches": [
+     144,
+     144
+    ],
+    "vector_dma_overlap_cycles": [
+     0,
+     0
+    ],
+    "wbuf_load_beats": [
+     8385112,
+     663640
+    ],
+    "wbuf_writes_not_from_loads": [
+     0,
+     0
+    ],
+    "weights_identical": true,
+    "whole_data_image_identical": true,
+    "widths": {
+     "baseline": {
+      "load_bytes": {
+       "runtime": 9584640,
+       "template": 9584640
+      },
+      "sites": 864,
+      "sites_at_width_for_live_keys": 864,
+      "sites_differing_from_template": 0
+     },
+     "runtime_values": {
+      "av": {
+       "31": 144
+      },
+      "key": {
+       "2048": 144
+      },
+      "quant": {
+       "31": 144
+      },
+      "scale": {
+       "64": 144
+      },
+      "score": {
+       "31": 144
+      },
+      "value": {
+       "2048": 144
+      }
+     },
+     "stream": {
+      "load_bytes": {
+       "runtime": 9584640,
+       "template": 9584640
+      },
+      "sites": 864,
+      "sites_at_width_for_live_keys": 864,
+      "sites_differing_from_template": 0
+     }
+    }
+   },
+   {
+    "array_products_in_program": [
+     1479,
+     144
+    ],
+    "array_products_left_in_stream_program": {
+     "all_are_attention_times_value": true,
+     "attention_times_value_sites": 144,
+     "count": 144
+    },
+    "array_steps": [
+     8473524,
+     312192
+    ],
+    "array_utilization": [
+     0.6220231747371879,
+     0.02998397926019361
+    ],
+    "busy_cycles": {
+     "array": [
+      10239302,
+      378432
+     ],
+     "helper": [
+      39936,
+      39936
+     ],
+     "sfu": [
+      653167,
+      653167
+     ],
+     "stream": [
+      0,
+      7818881
+     ],
+     "systolic_total": [
+      10594118,
+      8552129
+     ],
+     "vector": [
+      354816,
+      354816
+     ]
+    },
+    "cache_bytes_compared": 18874368,
+    "cache_identical": true,
+    "cycle_reduction_percent": 23.328352151323283,
+    "cycles": [
+     16461287,
+     12621140
+    ],
+    "cycles_saved": 3840147,
+    "data_address_identical": true,
+    "dma": {
+     "accepted_bytes": [
+      168244480,
+      168244480
+     ],
+     "beat_count": [
+      10515280,
+      10515280
+     ],
+     "burst_count": [
+      63224,
+      63224
+     ],
+     "read_beat_count": [
+      10149252,
+      10149252
+     ],
+     "read_burst_count": [
+      50529,
+      50529
+     ],
+     "read_bytes": [
+      162388032,
+      162388032
+     ],
+     "write_beat_count": [
+      366028,
+      366028
+     ],
+     "write_burst_count": [
+      12695,
+      12695
+     ],
+     "write_bytes": [
+      5856448,
+      5856448
+     ]
+    },
+    "dma_fields_differing": [],
+    "dma_sys_cobusy": [
+     5961512,
+     7756228
+    ],
+    "fetch_ar_stall_cycles": [
+     581863,
+     409377
+    ],
+    "hardware_against_plain_software": [
+     "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+     "within the GELU band: logits and cache equal the plain software run; scratch tensors differ"
+    ],
+    "input_cache_identical": true,
+    "input_on_software_history": [
+     true,
+     true
+    ],
+    "input_source_identical": true,
+    "instruction_stream_identical": false,
+    "interval": 1,
+    "kv_sha256": [
+     "013069189893c1d38f57c317909daf6616d227e5f510ad141cfe7b16cd89a8fc",
+     "013069189893c1d38f57c317909daf6616d227e5f510ad141cfe7b16cd89a8fc"
+    ],
+    "live_keys": 512,
+    "logit_rows_compared": 1,
+    "logit_words_compared": 50257,
+    "logits_identical": true,
+    "logits_sha256": [
+     "bc6d80eed44ebf2eda567fed2aff502311db8dda51873a062f5828ebafa539fa",
+     "bc6d80eed44ebf2eda567fed2aff502311db8dda51873a062f5828ebafa539fa"
+    ],
+    "position": 511,
+    "program_identical": false,
+    "program_loads_by_buffer": [
+     {
+      "abuf": {
+       "bytes": 28226240,
+       "count": 6546
+      },
+      "wbuf": {
+       "bytes": 134161792,
+       "count": 4199
+      }
+     },
+     {
+      "abuf": {
+       "bytes": 28226240,
+       "count": 6546
+      },
+      "wbuf": {
+       "bytes": 10618240,
+       "count": 2864
+      }
+     }
+    ],
+    "program_words": [
+     92334,
+     90518
+    ],
+    "regression": false,
+    "retired_instructions": [
+     92334,
+     90518
+    ],
+    "software_equals_history": [
+     true,
+     true
+    ],
+    "software_image_identical": true,
+    "software_outputs_identical": true,
+    "speedup": 1.3042630855849788,
+    "sram_accesses": {
+     "abuf": {
+      "reads": [
+       8862508,
+       1195900
+      ],
+      "writes": [
+       1887976,
+       1887976
+      ]
+     },
+     "accum": {
+      "reads": [
+       81007,
+       81007
+      ],
+      "writes": [
+       993664,
+       113944
+      ]
+     },
+     "wbuf": {
+      "reads": [
+       8385112,
+       663640
+      ],
+      "writes": [
+       8385112,
+       663640
+      ]
+     }
+    },
+    "stream": "decode",
+    "streaming": {
+     "beats": 7721472,
+     "busy_cycles": 7818881,
+     "dispatches": 1335
+    },
+    "streaming_busy_cycles_per_beat": 1.0126153407018765,
+    "summary_fields_differing": [
+     "array_steps",
+     "busy_cycles",
+     "cycles",
+     "fetch_ar_stall_cycles",
+     "instruction_read_count",
+     "logits",
+     "port_a",
+     "retired_instructions",
+     "sram_accesses",
+     "stream_gemv_beats",
+     "stream_gemv_cycles",
+     "stream_gemv_dispatches",
+     "sync_wait_cycles",
+     "systolic_phases"
+    ],
+    "sync_wait_cycles": {
+     "dma": [
+      3722898,
+      2091069
+     ],
+     "sfu": [
+      641385,
+      640931
+     ],
+     "systolic": [
+      10516791,
+      8480585
+     ]
+    },
+    "systolic_phases": {
+     "compute_steps": [
+      8791476,
+      8354286
+     ],
+     "data_cycles": [
+      8311296,
+      8311296
+     ],
+     "drain_cycles": [
+      1013510,
+      120463
+     ],
+     "flush_cycles": [
+      480180,
+      42990
+     ],
+     "k_boundary_cycles": [
+      485786,
+      17856
+     ],
+     "load_cycles": [
+      303346,
+      59524
+     ],
+     "other_cycles": [
+      0,
+      0
+     ]
+    },
+    "tiles": 32,
+    "tokens_identical": true,
+    "tokens_per_second": {
+     "25000000": [
+      1.5187147882179566,
+      1.9808036358046897
+     ],
+     "33333000": [
+      2.0249328014267656,
+      2.6410451036911087
+     ]
+    },
+    "vector_dispatches": [
+     144,
+     144
+    ],
+    "vector_dma_overlap_cycles": [
+     0,
+     0
+    ],
+    "wbuf_load_beats": [
+     8385112,
+     663640
+    ],
+    "wbuf_writes_not_from_loads": [
+     0,
+     0
+    ],
+    "weights_identical": true,
+    "whole_data_image_identical": true,
+    "widths": {
+     "baseline": {
+      "load_bytes": {
+       "runtime": 9584640,
+       "template": 9584640
+      },
+      "sites": 864,
+      "sites_at_width_for_live_keys": 864,
+      "sites_differing_from_template": 0
+     },
+     "runtime_values": {
+      "av": {
+       "31": 144
+      },
+      "key": {
+       "2048": 144
+      },
+      "quant": {
+       "31": 144
+      },
+      "scale": {
+       "64": 144
+      },
+      "score": {
+       "31": 144
+      },
+      "value": {
+       "2048": 144
+      }
+     },
+     "stream": {
+      "load_bytes": {
+       "runtime": 9584640,
+       "template": 9584640
+      },
+      "sites": 864,
+      "sites_at_width_for_live_keys": 864,
+      "sites_differing_from_template": 0
+     }
+    }
+   }
+  ]
+ },
+ "batch": 1,
+ "blocks_run": {
+  "1": {
+   "b1_baseline": [
+    62,
+    510
+   ],
+   "b1_stream": [
+    62,
+    510
+   ]
+  }
+ },
+ "cache_continuity": [
+  {
+   "as_required": true,
+   "input_kv_sha256": "9bfd4ec914887ccf495c40158e11ecf7ddc68dcf2fe0873f752cdb48ace5f410",
+   "interval": 1,
+   "position": 62,
+   "schedule": "b1_baseline",
+   "source": "software checkpoint after 62 tokens"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "9a7f93effbe5ce977588c8cd8a72321c4c308c4f4185a91d4a6f27a0af76cf81",
+   "interval": 1,
+   "position": 63,
+   "schedule": "b1_baseline",
+   "source": "this schedule's own hardware output of position 62"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "3284f2558f2551c42812208f23634d937bfe680ff287174a9db7c8cb8035da2d",
+   "interval": 1,
+   "position": 510,
+   "schedule": "b1_baseline",
+   "source": "software checkpoint after 510 tokens"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "a3a2935494d72ac909d9400f8b836dbb9804f6a1da8d515d1a14e241b2ea5f0c",
+   "interval": 1,
+   "position": 511,
+   "schedule": "b1_baseline",
+   "source": "this schedule's own hardware output of position 510"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "9bfd4ec914887ccf495c40158e11ecf7ddc68dcf2fe0873f752cdb48ace5f410",
+   "interval": 1,
+   "position": 62,
+   "schedule": "b1_stream",
+   "source": "software checkpoint after 62 tokens"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "9a7f93effbe5ce977588c8cd8a72321c4c308c4f4185a91d4a6f27a0af76cf81",
+   "interval": 1,
+   "position": 63,
+   "schedule": "b1_stream",
+   "source": "this schedule's own hardware output of position 62"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "3284f2558f2551c42812208f23634d937bfe680ff287174a9db7c8cb8035da2d",
+   "interval": 1,
+   "position": 510,
+   "schedule": "b1_stream",
+   "source": "software checkpoint after 510 tokens"
+  },
+  {
+   "as_required": true,
+   "input_kv_sha256": "a3a2935494d72ac909d9400f8b836dbb9804f6a1da8d515d1a14e241b2ea5f0c",
+   "interval": 1,
+   "position": 511,
+   "schedule": "b1_stream",
+   "source": "this schedule's own hardware output of position 510"
+  }
+ ],
+ "checks": [
+  {
+   "check": "baseline options: qkt_vector, variable_attention, key_prefetch, no stream_gemv",
+   "passed": true
+  },
+  {
+   "check": "stream options: qkt_vector, variable_attention, key_prefetch, stream_gemv",
+   "passed": true
+  },
+  {
+   "check": "the two compiles differ in stream_gemv only",
+   "passed": true
+  },
+  {
+   "check": "variable attention reported enabled by the compiler in both schedules",
+   "passed": true
+  },
+  {
+   "check": "key prefetch: the compiler reports the same groups and slots in both schedules",
+   "passed": true
+  },
+  {
+   "check": "every decode head product on the vector unit",
+   "passed": true
+  },
+  {
+   "check": "the plans are equal apart from the decode instruction stream and its length",
+   "passed": true
+  },
+  {
+   "check": "weights and prefill program identical across the plans",
+   "passed": true
+  },
+  {
+   "check": "the streaming decode program differs from the baseline's",
+   "passed": true
+  },
+  {
+   "check": "baseline: no streaming event and no MATMUL.S word",
+   "passed": true
+  },
+  {
+   "check": "stream: every streaming event is one MATMUL.S word of the decode stream, none in prefill",
+   "passed": true
+  },
+  {
+   "check": "stream: each streamed product replaces one array product; vector products unchanged",
+   "passed": true
+  },
+  {
+   "check": "stream: the streamed weight bytes are all linear weights of the model (12 d^2 per layer and the padded head)",
+   "passed": true
+  },
+  {
+   "check": "GPT-2 124M: 123543552 streamed weight bytes, 144 head products",
+   "passed": true
+  },
+  {
+   "check": "stream: the WBUF loads of the decode template shrink by exactly the streamed weight bytes",
+   "passed": true
+  },
+  {
+   "check": "the compiler's own DMA load and store byte totals are the same for both schedules",
+   "passed": true
+  },
+  {
+   "check": "b1_baseline: table of resizable instructions belongs to this plan",
+   "passed": true
+  },
+  {
+   "check": "b1_baseline: instruction fields read here are those of the compiling tree",
+   "passed": true
+  },
+  {
+   "check": "b1_stream: table of resizable instructions belongs to this plan",
+   "passed": true
+  },
+  {
+   "check": "b1_stream: instruction fields read here are those of the compiling tree",
+   "passed": true
+  },
+  {
+   "check": "software history: complete, negative control, same model, weights, batch and cache size",
+   "passed": true
+  },
+  {
+   "check": "stock plan compiled in this tree",
+   "passed": true
+  },
+  {
+   "check": "software history made with the stock program as compiled by this tree",
+   "passed": true
+  },
+  {
+   "check": "stock plan: array products only",
+   "passed": true
+  },
+  {
+   "check": "one data address for every schedule: the largest default of the plans compiled here",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline block_510.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline block_62.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream block_510.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream block_62.json: passed flag set, written by the archived driver",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62 passed flag",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62 halted without fault or violation",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62: no assertion or error message from the simulator, exit status 0",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62: the simulator ran with --fast-beats --beat-interval 1",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62: output sizes",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62: finite logits",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62: data address 1488672",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62: tokens",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62: streaming, busy and cycle counters read from the raw simulator summary",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62: streaming beats within streaming busy cycles and DMA read beats; array busy not negative",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62: 0 MATMUL.S words in the stream that ran, each dispatched once",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62: 0 streaming beats, as the shapes of the MATMUL.S words give",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62: streaming fields in the simulator summary only where a stream ran",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62: DMA bytes are the LOAD, MATMUL.S and STORE bytes of the program that ran",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62: every WBUF load beat of the program that ran is a WBUF write",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62: 144 vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63 passed flag",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63 halted without fault or violation",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63: no assertion or error message from the simulator, exit status 0",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63: the simulator ran with --fast-beats --beat-interval 1",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63: output sizes",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63: finite logits",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63: data address 1488672",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63: tokens",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63: streaming, busy and cycle counters read from the raw simulator summary",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63: streaming beats within streaming busy cycles and DMA read beats; array busy not negative",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63: 0 MATMUL.S words in the stream that ran, each dispatched once",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63: 0 streaming beats, as the shapes of the MATMUL.S words give",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63: streaming fields in the simulator summary only where a stream ran",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63: DMA bytes are the LOAD, MATMUL.S and STORE bytes of the program that ran",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63: every WBUF load beat of the program that ran is a WBUF write",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63: 144 vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p510 passed flag",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p510 halted without fault or violation",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p510: no assertion or error message from the simulator, exit status 0",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p510: the simulator ran with --fast-beats --beat-interval 1",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p510: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p510: output sizes",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p510: finite logits",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p510: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p510: data address 1488672",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p510: tokens",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p510: streaming, busy and cycle counters read from the raw simulator summary",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p510: streaming beats within streaming busy cycles and DMA read beats; array busy not negative",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p510: 0 MATMUL.S words in the stream that ran, each dispatched once",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p510: 0 streaming beats, as the shapes of the MATMUL.S words give",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p510: streaming fields in the simulator summary only where a stream ran",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p510: DMA bytes are the LOAD, MATMUL.S and STORE bytes of the program that ran",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p510: every WBUF load beat of the program that ran is a WBUF write",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p510: 144 vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511 passed flag",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511 halted without fault or violation",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511: no assertion or error message from the simulator, exit status 0",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511: the simulator ran with --fast-beats --beat-interval 1",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511: output sizes",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511: finite logits",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511: data address 1488672",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511: tokens",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511: streaming, busy and cycle counters read from the raw simulator summary",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511: streaming beats within streaming busy cycles and DMA read beats; array busy not negative",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511: 0 MATMUL.S words in the stream that ran, each dispatched once",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511: 0 streaming beats, as the shapes of the MATMUL.S words give",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511: streaming fields in the simulator summary only where a stream ran",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511: DMA bytes are the LOAD, MATMUL.S and STORE bytes of the program that ran",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511: every WBUF load beat of the program that ran is a WBUF write",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511: 144 vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62 passed flag",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62 halted without fault or violation",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62: no assertion or error message from the simulator, exit status 0",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62: the simulator ran with --fast-beats --beat-interval 1",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62: output sizes",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62: finite logits",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62: data address 1488672",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62: tokens",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62: streaming, busy and cycle counters read from the raw simulator summary",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62: streaming beats within streaming busy cycles and DMA read beats; array busy not negative",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62: 1335 MATMUL.S words in the stream that ran, each dispatched once",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62: 7721472 streaming beats, as the shapes of the MATMUL.S words give",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62: streaming fields in the simulator summary only where a stream ran",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62: DMA bytes are the LOAD, MATMUL.S and STORE bytes of the program that ran",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62: every WBUF load beat of the program that ran is a WBUF write",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62: 144 vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63 passed flag",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63 halted without fault or violation",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63: no assertion or error message from the simulator, exit status 0",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63: the simulator ran with --fast-beats --beat-interval 1",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63: output sizes",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63: finite logits",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63: data address 1488672",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63: tokens",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63: streaming, busy and cycle counters read from the raw simulator summary",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63: streaming beats within streaming busy cycles and DMA read beats; array busy not negative",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63: 1335 MATMUL.S words in the stream that ran, each dispatched once",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63: 7721472 streaming beats, as the shapes of the MATMUL.S words give",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63: streaming fields in the simulator summary only where a stream ran",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63: DMA bytes are the LOAD, MATMUL.S and STORE bytes of the program that ran",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63: every WBUF load beat of the program that ran is a WBUF write",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63: 144 vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510 passed flag",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510 halted without fault or violation",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510: no assertion or error message from the simulator, exit status 0",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510: the simulator ran with --fast-beats --beat-interval 1",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510: output sizes",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510: finite logits",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510: data address 1488672",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510: tokens",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510: streaming, busy and cycle counters read from the raw simulator summary",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510: streaming beats within streaming busy cycles and DMA read beats; array busy not negative",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510: 1335 MATMUL.S words in the stream that ran, each dispatched once",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510: 7721472 streaming beats, as the shapes of the MATMUL.S words give",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510: streaming fields in the simulator summary only where a stream ran",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510: DMA bytes are the LOAD, MATMUL.S and STORE bytes of the program that ran",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510: every WBUF load beat of the program that ran is a WBUF write",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510: 144 vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511 passed flag",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511 halted without fault or violation",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511: no assertion or error message from the simulator, exit status 0",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511: the simulator ran with --fast-beats --beat-interval 1",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511: stored outputs are the ones the driver recorded",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511: output sizes",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511: finite logits",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511: weights unchanged by the run",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511: data address 1488672",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511: tokens",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511: streaming, busy and cycle counters read from the raw simulator summary",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511: streaming beats within streaming busy cycles and DMA read beats; array busy not negative",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511: 1335 MATMUL.S words in the stream that ran, each dispatched once",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511: 7721472 streaming beats, as the shapes of the MATMUL.S words give",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511: streaming fields in the simulator summary only where a stream ran",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511: DMA bytes are the LOAD, MATMUL.S and STORE bytes of the program that ran",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511: every WBUF load beat of the program that ran is a WBUF write",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511: 144 vector dispatches",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62: input cache",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63: input cache",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p510: input cache",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511: input cache",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62: input cache",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63: input cache",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510: input cache",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511: input cache",
+   "passed": true
+  },
+  {
+   "check": "interval 1: the two schedules cover the same positions",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: data_address_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: the whole data image (scratch included) is identical in hardware and in software",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: the two schedules ran different programs",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: DMA bytes and beats identical (streaming keeps the DRAM traffic)",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: WBUF writes fall by one per streaming beat (7721472)",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: the WBUF load beats fall by the streaming beats; the other WBUF writes are unchanged",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: fewer WBUF reads in the streaming schedule",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: every streaming dispatch stands for one array product of the baseline",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: the only products left on the array in the streaming program are the 144 attention-times-value products",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: attention on the vector unit unchanged (dispatches, busy cycles, key-prefetch overlap)",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: SFU and helper busy cycles unchanged",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: no streaming in the baseline",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: every resizable attention instruction of both streams at the width for 63 live keys",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: b1_baseline widths as read by the wrapper with the compiler's decoder agree",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p62: b1_stream widths as read by the wrapper with the compiler's decoder agree",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: data_address_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: the whole data image (scratch included) is identical in hardware and in software",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: the two schedules ran different programs",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: DMA bytes and beats identical (streaming keeps the DRAM traffic)",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: WBUF writes fall by one per streaming beat (7721472)",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: the WBUF load beats fall by the streaming beats; the other WBUF writes are unchanged",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: fewer WBUF reads in the streaming schedule",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: every streaming dispatch stands for one array product of the baseline",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: the only products left on the array in the streaming program are the 144 attention-times-value products",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: attention on the vector unit unchanged (dispatches, busy cycles, key-prefetch overlap)",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: SFU and helper busy cycles unchanged",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: no streaming in the baseline",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: every resizable attention instruction of both streams at the width for 64 live keys",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: b1_baseline widths as read by the wrapper with the compiler's decoder agree",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p63: b1_stream widths as read by the wrapper with the compiler's decoder agree",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: data_address_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: the whole data image (scratch included) is identical in hardware and in software",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: the two schedules ran different programs",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: DMA bytes and beats identical (streaming keeps the DRAM traffic)",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: WBUF writes fall by one per streaming beat (7721472)",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: the WBUF load beats fall by the streaming beats; the other WBUF writes are unchanged",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: fewer WBUF reads in the streaming schedule",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: every streaming dispatch stands for one array product of the baseline",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: the only products left on the array in the streaming program are the 144 attention-times-value products",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: attention on the vector unit unchanged (dispatches, busy cycles, key-prefetch overlap)",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: SFU and helper busy cycles unchanged",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: no streaming in the baseline",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: every resizable attention instruction of both streams at the width for 511 live keys",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: b1_baseline widths as read by the wrapper with the compiler's decoder agree",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p510: b1_stream widths as read by the wrapper with the compiler's decoder agree",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: logits_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: cache_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: input_cache_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: input_source_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: tokens_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: weights_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: data_address_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: software_outputs_identical",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: the whole data image (scratch included) is identical in hardware and in software",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: the two schedules ran different programs",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: DMA bytes and beats identical (streaming keeps the DRAM traffic)",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: WBUF writes fall by one per streaming beat (7721472)",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: the WBUF load beats fall by the streaming beats; the other WBUF writes are unchanged",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: fewer WBUF reads in the streaming schedule",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: every streaming dispatch stands for one array product of the baseline",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: the only products left on the array in the streaming program are the 144 attention-times-value products",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: attention on the vector unit unchanged (dispatches, busy cycles, key-prefetch overlap)",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: SFU and helper busy cycles unchanged",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: no streaming in the baseline",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: every resizable attention instruction of both streams at the width for 512 live keys",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: b1_baseline widths as read by the wrapper with the compiler's decoder agree",
+   "passed": true
+  },
+  {
+   "check": "interval 1 p511: b1_stream widths as read by the wrapper with the compiler's decoder agree",
+   "passed": true
+  },
+  {
+   "check": "nine positions per schedule at one cycle per read beat",
+   "passed": false
+  },
+  {
+   "check": "one simulator for every step of both schedules and both memory speeds",
+   "passed": true
+  },
+  {
+   "check": "the simulator is the one built from the commit under test",
+   "passed": true
+  },
+  {
+   "check": "simulator configuration: vector and streaming units explicit, 1 GiB memory, synthesizable helper and SFU, fetch buffer",
+   "passed": true
+  },
+  {
+   "check": "a stock record for every position off the software history",
+   "passed": true
+  },
+  {
+   "check": "eight decode steps compared",
+   "passed": false
+  },
+  {
+   "check": "interval 1 b1_baseline p510: difference from plain software is the GELU band (companion run reproduces the hardware image)",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p511: difference from plain software is the GELU band (companion run reproduces the hardware image)",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p62: difference from plain software is the GELU band (companion run reproduces the hardware image)",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_baseline p63: difference from plain software is the GELU band (companion run reproduces the hardware image)",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p510: difference from plain software is the GELU band (companion run reproduces the hardware image)",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p511: difference from plain software is the GELU band (companion run reproduces the hardware image)",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p62: difference from plain software is the GELU band (companion run reproduces the hardware image)",
+   "passed": true
+  },
+  {
+   "check": "interval 1 b1_stream p63: difference from plain software is the GELU band (companion run reproduces the hardware image)",
+   "passed": true
+  }
+ ],
+ "checks_failed": 2,
+ "checks_run": 284,
+ "clocks_hz": [
+  25000000,
+  33333000
+ ],
+ "decode_totals": {
+  "array_steps": [
+   33378000,
+   732672
+  ],
+  "baseline_cycles": 63300382,
+  "baseline_cycles_per_token": 15825095.5,
+  "busy_cycles": {
+   "array": [
+    40408856,
+    965376
+   ],
+   "helper": [
+    159744,
+    159744
+   ],
+   "sfu": [
+    2289532,
+    2289532
+   ],
+   "stream": [
+    0,
+    31275524
+   ],
+   "systolic_total": [
+    41207192,
+    33039236
+   ],
+   "vector": [
+    798336,
+    798336
+   ]
+  },
+  "cycle_reduction_percent": 24.266185313068096,
+  "cycles_saved": 15360588,
+  "dma": {
+   "accepted_bytes": [
+    656204800,
+    656204800
+   ],
+   "beat_count": [
+    41012800,
+    41012800
+   ],
+   "burst_count": [
+    248866,
+    248866
+   ],
+   "read_beat_count": [
+    39548688,
+    39548688
+   ],
+   "read_burst_count": [
+    198086,
+    198086
+   ],
+   "read_bytes": [
+    632779008,
+    632779008
+   ],
+   "write_beat_count": [
+    1464112,
+    1464112
+   ],
+   "write_burst_count": [
+    50780,
+    50780
+   ],
+   "write_bytes": [
+    23425792,
+    23425792
+   ]
+  },
+  "memory": "one core cycle per 16-byte read beat",
+  "note": "chip cycles are deterministic counters of the simulated design with an ideal memory of one 16-byte beat per cycle; tokens per second are those cycles at an assumed clock, not a timing result; wall and CPU seconds are this host's simulator speed and say nothing about the chip",
+  "positions": [
+   62,
+   63,
+   510,
+   511
+  ],
+  "positions_where_stream_is_slower": [],
+  "retired_instructions": [
+   369336,
+   362072
+  ],
+  "simulator_user_seconds": {
+   "baseline": 535.71123,
+   "stream": 368.807904
+  },
+  "simulator_wall_seconds": {
+   "baseline": 536.5365595747717,
+   "stream": 369.6659165599849
+  },
+  "speedup_baseline_over_stream": 1.3204141427891827,
+  "sram_accesses": {
+   "abuf": {
+    "reads": [
+     34401712,
+     3735280
+    ],
+    "writes": [
+     7527712,
+     7527712
+    ]
+   },
+   "accum": {
+    "reads": [
+     291772,
+     291772
+    ],
+    "writes": [
+     3942400,
+     423520
+    ]
+   },
+   "wbuf": {
+    "reads": [
+     32492128,
+     1606240
+    ],
+    "writes": [
+     32492128,
+     1606240
+    ]
+   }
+  },
+  "steps": 4,
+  "stream_cycles": 47939794,
+  "stream_cycles_per_token": 11984948.5,
+  "streaming": {
+   "beats": 30885888,
+   "busy_cycles": 31275524,
+   "dispatches": 5340
+  },
+  "tokens": 4,
+  "tokens_per_second": {
+   "25000000": {
+    "baseline": 1.5797692974427864,
+    "stream": 2.085949722687586
+   },
+   "33333000": {
+    "baseline": 2.1063379996664158,
+    "stream": 2.7812384842538123
+   }
+  },
+  "vector_dispatches": [
+   576,
+   576
+  ],
+  "vector_dma_overlap_cycles": [
+   0,
+   0
+  ]
+ },
+ "failures": [
+  {
+   "check": "nine positions per schedule at one cycle per read beat",
+   "detail": [
+    62,
+    63,
+    510,
+    511
+   ]
+  },
+  {
+   "check": "eight decode steps compared",
+   "detail": [
+    62,
+    63,
+    510,
+    511
+   ]
+  }
+ ],
+ "memory_speeds": [],
+ "model": "gpt2",
+ "passed": false,
+ "plain_software_differences": [
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 161,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 1.4349332209676504,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 111,
+     "live_words": 36864,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 100,
+      "2": 10,
+      "3": 1
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_fcN_wNaN_out_fpN": {
+      "differing_words": 50,
+      "max_fp16_units": 2,
+      "tensors": 10
+     },
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 111,
+      "max_fp16_units": 3,
+      "tensors": 11
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "interval": 1,
+   "position": 62,
+   "schedule": "b1_baseline"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 160,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 1.4333330660592765,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 120,
+     "live_words": 36864,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 95,
+      "2": 23,
+      "3": 2
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_fcN_wNaN_out_fpN": {
+      "differing_words": 40,
+      "max_fp16_units": 2,
+      "tensors": 11
+     },
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 120,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "interval": 1,
+   "position": 63,
+   "schedule": "b1_baseline"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 230,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 1.457871163962409,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 166,
+     "live_words": 36864,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 144,
+      "2": 20,
+      "3": 2
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_fcN_wNaN_out_fpN": {
+      "differing_words": 64,
+      "max_fp16_units": 2,
+      "tensors": 11
+     },
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 166,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "interval": 1,
+   "position": 510,
+   "schedule": "b1_baseline"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 137,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 1.4572443258948624,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 111,
+     "live_words": 36864,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 93,
+      "2": 17,
+      "3": 1
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_fcN_wNaN_out_fpN": {
+      "differing_words": 26,
+      "max_fp16_units": 3,
+      "tensors": 8
+     },
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 111,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "interval": 1,
+   "position": 511,
+   "schedule": "b1_baseline"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 161,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 0.5629250500351191,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 111,
+     "live_words": 36864,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 100,
+      "2": 10,
+      "3": 1
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_fcN_wNaN_out_fpN": {
+      "differing_words": 50,
+      "max_fp16_units": 2,
+      "tensors": 10
+     },
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 111,
+      "max_fp16_units": 3,
+      "tensors": 11
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "interval": 1,
+   "position": 62,
+   "schedule": "b1_stream"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 160,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 0.5432207440026104,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 120,
+     "live_words": 36864,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 95,
+      "2": 23,
+      "3": 2
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_fcN_wNaN_out_fpN": {
+      "differing_words": 40,
+      "max_fp16_units": 2,
+      "tensors": 11
+     },
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 120,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "interval": 1,
+   "position": 63,
+   "schedule": "b1_stream"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 230,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 0.5748636948410422,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 166,
+     "live_words": 36864,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 144,
+      "2": 20,
+      "3": 2
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_fcN_wNaN_out_fpN": {
+      "differing_words": 64,
+      "max_fp16_units": 2,
+      "tensors": 11
+     },
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 166,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "interval": 1,
+   "position": 510,
+   "schedule": "b1_stream"
+  },
+  {
+   "comparison": "within the GELU band: logits and cache equal the plain software run; scratch tensors differ",
+   "difference": {
+    "bytes_by_region": {
+     "kv": 0,
+     "logits": 0,
+     "scratch": 137,
+     "tail": 0,
+     "weights": 0
+    },
+    "companion_equals_hardware_data": true,
+    "companion_seconds": 0.5767018550541252,
+    "first_differing_tensor": "block0_gelu_w8a16_out_fp32",
+    "gelu": {
+     "differing_words": 111,
+     "live_words": 36864,
+     "max_fp16_units": 3,
+     "operations": 36,
+     "units_histogram": {
+      "1": 93,
+      "2": 17,
+      "3": 1
+     },
+     "words_stored_more_than_once": 0
+    },
+    "gelu_band_fp16_units": 3,
+    "scratch_by_kind": {
+     "blockN_fcN_wNaN_out_fpN": {
+      "differing_words": 26,
+      "max_fp16_units": 3,
+      "tensors": 8
+     },
+     "blockN_gelu_wNaN_out_fpN": {
+      "differing_words": 111,
+      "max_fp16_units": 3,
+      "tensors": 12
+     }
+    },
+    "scratch_bytes_outside_named_tensors": 0
+   },
+   "interval": 1,
+   "position": 511,
+   "schedule": "b1_stream"
+  }
+ ],
+ "plans": {
+  "attention_sites": {
+   "baseline": 864,
+   "stream": 864
+  },
+  "baseline_options": {
+   "deduplicate_data": false,
+   "indexed_liveness": false,
+   "key_prefetch": true,
+   "qkt_vector": true,
+   "real_row_fc2_loads": false,
+   "reuse_fc2_quantization": false,
+   "reuse_qkv_quantization": false,
+   "shared_data_layout": false,
+   "stream_gemv": false,
+   "variable_attention": true
+  },
+  "compiler_dma_load_bytes": {
+   "baseline": {
+    "decode": 162388032,
+    "prefill": 153066048
+   },
+   "stream": {
+    "decode": 162388032,
+    "prefill": 153066048
+   }
+  },
+  "compiler_dma_store_bytes": {
+   "baseline": {
+    "decode": 5856448,
+    "prefill": 5561536
+   },
+   "stream": {
+    "decode": 5856448,
+    "prefill": 5561536
+   }
+  },
+  "data_base_default": {
+   "baseline": 1484256,
+   "stream": 1469728
+  },
+  "data_base_used": 1488672,
+  "decode_bytes": {
+   "baseline": 738672,
+   "stream": 724144
+  },
+  "decode_template_identical": false,
+  "differences_between_the_plans": [],
+  "hashes": {
+   "baseline": {
+    "decode_instrs": "00c0e1fce0c46ba1e313abc89e38608530cd4df49239bd705a32eeb529f7aee8",
+    "prefill_instrs": "1f44edb4ec181db0d540e10cdfd0ac8b8f22e870ba921f0893e36501bbad0031",
+    "shared_data": "0be56dbe237142601fbcde42eb865874d84f1f5aa1d3a9f14d928e514435049b"
+   },
+   "stream": {
+    "decode_instrs": "da08b96b233ad1e65488c250867ea3450212ccff0990abfc7005cf357d227d8a",
+    "prefill_instrs": "1f44edb4ec181db0d540e10cdfd0ac8b8f22e870ba921f0893e36501bbad0031",
+    "shared_data": "0be56dbe237142601fbcde42eb865874d84f1f5aa1d3a9f14d928e514435049b"
+   }
+  },
+  "head_products": 144,
+  "instruction_fields_of_the_compiling_tree": {
+   "a_addr_reg_shift": 57,
+   "buf_abuf": 0,
+   "buf_accum": 2,
+   "buf_wbuf": 1,
+   "c_k_shift": 29,
+   "c_m_exact_shift": 16,
+   "c_m_shift": 49,
+   "c_n_shift": 39,
+   "c_weight_int4_shift": 28,
+   "config_tile": 3,
+   "load": 7,
+   "m_buf_id_shift": 57,
+   "m_sram_off_shift": 41,
+   "m_xfer_len_shift": 25,
+   "matmul": 10,
+   "opcode_shift": 59,
+   "r_dst_buf_shift": 21,
+   "r_dst_off_shift": 5,
+   "r_flags_shift": 0,
+   "r_src1_buf_shift": 57,
+   "r_src1_off_shift": 41,
+   "r_src2_buf_shift": 39,
+   "r_src2_off_shift": 23,
+   "r_sreg_shift": 1,
+   "set_addr_hi": 6,
+   "set_addr_lo": 5,
+   "store": 8,
+   "stream_escape": [
+    3,
+    12
+   ],
+   "stream_max_bytes": 262144,
+   "stream_max_n": 1024,
+   "sync": 2,
+   "sync_mask_shift": 56,
+   "vector_escape": [
+    3,
+    15
+   ],
+   "wbuf_bytes": 262144
+  },
+  "key_prefetch": {
+   "baseline": {
+    "events_in_prefill": 0,
+    "first_event": null,
+    "groups": 0,
+    "groups_with_second_slot": 0,
+    "prefetched_heads": 0,
+    "prefetched_heads_per_group": [],
+    "slot_bytes": []
+   },
+   "identical": true,
+   "stream": {
+    "events_in_prefill": 0,
+    "first_event": null,
+    "groups": 0,
+    "groups_with_second_slot": 0,
+    "prefetched_heads": 0,
+    "prefetched_heads_per_group": [],
+    "slot_bytes": []
+   }
+  },
+  "options_differing": [
+   "stream_gemv"
+  ],
+  "prefill_program_identical": true,
+  "stream_gemv": {
+   "baseline": {
+    "beats": 0,
+    "by_node_kind": {},
+    "events": 0,
+    "events_in_prefill": 0,
+    "first_event": null,
+    "model_linear_weight_bytes": 123543552,
+    "shapes_k_x_n": {},
+    "weight_bytes": 0
+   },
+   "stream": {
+    "beats": 7721472,
+    "by_node_kind": {
+     "blockN_fcN": {
+      "events": 528,
+      "weight_bytes": 56623104
+     },
+     "blockN_headN_key": {
+      "events": 144,
+      "weight_bytes": 7077888
+     },
+     "blockN_headN_query": {
+      "events": 144,
+      "weight_bytes": 7077888
+     },
+     "blockN_headN_value": {
+      "events": 144,
+      "weight_bytes": 7077888
+     },
+     "blockN_out_proj": {
+      "events": 60,
+      "weight_bytes": 7077888
+     },
+     "lm_head": {
+      "events": 315,
+      "weight_bytes": 38608896
+     }
+    },
+    "events": 1335,
+    "events_in_prefill": 0,
+    "first_event": {
+     "k": 768,
+     "kind": "stream_gemv",
+     "n": 64,
+     "node": "block0_head0_query",
+     "weight_bytes": 49152
+    },
+    "model_linear_weight_bytes": 123543552,
+    "shapes_k_x_n": {
+     "256x256": 144,
+     "256x512": 144,
+     "768x128": 12,
+     "768x160": 590,
+     "768x32": 13,
+     "768x64": 432
+    },
+    "weight_bytes": 123543552
+   }
+  },
+  "stream_options": {
+   "deduplicate_data": false,
+   "indexed_liveness": false,
+   "key_prefetch": true,
+   "qkt_vector": true,
+   "real_row_fc2_loads": false,
+   "reuse_fc2_quantization": false,
+   "reuse_qkv_quantization": false,
+   "shared_data_layout": false,
+   "stream_gemv": true,
+   "variable_attention": true
+  },
+  "variable_attention_event": {
+   "baseline": [
+    {
+     "enabled": true,
+     "heads": 144,
+     "keys": 512,
+     "kind": "variable_attention",
+     "sites": 864
+    }
+   ],
+   "stream": [
+    {
+     "enabled": true,
+     "heads": 144,
+     "keys": 512,
+     "kind": "variable_attention",
+     "sites": 864
+    }
+   ]
+  },
+  "wbuf_load_bytes_in_decode_template": {
+   "baseline": 134161792,
+   "difference": 123543552,
+   "stream": 10618240
+  },
+  "weights_identical": true,
+  "words": {
+   "baseline": {
+    "decode": {
+     "config_tile": 4077,
+     "instructions": 92334,
+     "loads_by_buffer": {
+      "0": {
+       "bytes": 28226240,
+       "count": 6546
+      },
+      "1": {
+       "bytes": 134161792,
+       "count": 4199
+      }
+     },
+     "matmul": {
+      "array": 1479,
+      "stream": 0,
+      "vector": 144
+     },
+     "set_addr": 44028,
+     "stores": {
+      "bytes": 5856448,
+      "count": 11269
+     },
+     "sync": 13383
+    },
+    "prefill": {
+     "config_tile": 4365,
+     "instructions": 93198,
+     "loads_by_buffer": {
+      "0": {
+       "bytes": 28484288,
+       "count": 6690
+      },
+      "1": {
+       "bytes": 124581760,
+       "count": 3911
+      }
+     },
+     "matmul": {
+      "array": 1623,
+      "stream": 0,
+      "vector": 0
+     },
+     "set_addr": 43452,
+     "stores": {
+      "bytes": 5561536,
+      "count": 11125
+     },
+     "sync": 13815
+    }
+   },
+   "stream": {
+    "decode": {
+     "config_tile": 4077,
+     "instructions": 90518,
+     "loads_by_buffer": {
+      "0": {
+       "bytes": 28226240,
+       "count": 6546
+      },
+      "1": {
+       "bytes": 10618240,
+       "count": 2864
+      }
+     },
+     "matmul": {
+      "array": 144,
+      "stream": 1335,
+      "vector": 144
+     },
+     "set_addr": 44028,
+     "stores": {
+      "bytes": 5856448,
+      "count": 11269
+     },
+     "sync": 12902
+    },
+    "prefill": {
+     "config_tile": 4365,
+     "instructions": 93198,
+     "loads_by_buffer": {
+      "0": {
+       "bytes": 28484288,
+       "count": 6690
+      },
+      "1": {
+       "bytes": 124581760,
+       "count": 3911
+      }
+     },
+     "matmul": {
+      "array": 1623,
+      "stream": 0,
+      "vector": 0
+     },
+     "set_addr": 43452,
+     "stores": {
+      "bytes": 5561536,
+      "count": 11125
+     },
+     "sync": 13815
+    }
+   }
+  },
+  "wrapper_sha256": [
+   "211248d4e2fda43996fd9071ddddce9be40f8873ff90dd17c5771a3f62561323"
+  ]
+ },
+ "positions": [
+  62,
+  63,
+  510,
+  511
+ ],
+ "positions_off_software_history": [],
+ "regressions": {
+  "1": []
+ },
+ "runner": {
+  "parameters": {
+   "DRAM_SIZE": "1073741824",
+   "FETCH_BUFFER_ENABLE": "1'b1",
+   "GEMV_ENABLE": "1'b1",
+   "HELPER_SYNTH_MODE": "1",
+   "SFU_SYNTH_MODE": "1",
+   "STREAM_GEMV_ENABLE": "1'b1",
+   "SYSTOLIC_ARCH_MODE": "1"
+  },
+  "sha256": [
+   "c0b47c2b944c71ea9f2727e97a4122b12bd7b49803ac4b4637315d9ac74786b1"
+  ]
+ },
+ "schedules": {
+  "baseline": "b1_baseline",
+  "stream": "b1_stream"
+ },
+ "schedules_match": true,
+ "simulator_memory": {
+  "by_interval_schedule_and_position": {
+   "1": {
+    "b1_baseline": {
+     "510": {
+      "bytes": 381239296,
+      "samples": 276,
+      "source": "per run: VmHWM of the simulator process, sampled twice a second"
+     },
+     "511": {
+      "bytes": 381239296,
+      "samples": 276,
+      "source": "per run: VmHWM of the simulator process, sampled twice a second"
+     },
+     "62": {
+      "bytes": 381235200,
+      "samples": 256,
+      "source": "per run: VmHWM of the simulator process, sampled twice a second"
+     },
+     "63": {
+      "bytes": 381263872,
+      "samples": 255,
+      "source": "per run: VmHWM of the simulator process, sampled twice a second"
+     }
+    },
+    "b1_stream": {
+     "510": {
+      "bytes": 381222912,
+      "samples": 193,
+      "source": "per run: VmHWM of the simulator process, sampled twice a second"
+     },
+     "511": {
+      "bytes": 381222912,
+      "samples": 194,
+      "source": "per run: VmHWM of the simulator process, sampled twice a second"
+     },
+     "62": {
+      "bytes": 381235200,
+      "samples": 172,
+      "source": "per run: VmHWM of the simulator process, sampled twice a second"
+     },
+     "63": {
+      "bytes": 381222912,
+      "samples": 173,
+      "source": "per run: VmHWM of the simulator process, sampled twice a second"
+     }
+    }
+   }
+  },
+  "note": "peak resident memory of the simulator process, measured outside the wrapper"
+ },
+ "software_equivalence": {
+  "gelu_band_fp16_units": [
+   3
+  ],
+  "hardware_image_equals_plain_software": 0,
+  "largest_gelu_difference_fp16_units": 3,
+  "logits_or_cache_differ": 0,
+  "note": "every hardware step is compared by the driver with the software model's run of the identical program image; an image that differs is accepted only if the software model reproduces it bit for bit once the hardware's GELU outputs are substituted, and no GELU output is further than the band from the model's",
+  "scratch_differences_only": 8,
+  "software_run_on_history_equals_history": true,
+  "steps": 8
+ },
+ "software_history": {
+  "checkpoints": {
+   "254": "42a3b06a4cc38166ae3e51ddfb5e335f386de4a8f985185e190d05fd28f255e3",
+   "510": "3284f2558f2551c42812208f23634d937bfe680ff287174a9db7c8cb8035da2d",
+   "62": "9bfd4ec914887ccf495c40158e11ecf7ddc68dcf2fe0873f752cdb48ace5f410"
+  },
+  "complete": true,
+  "model_identity": {
+   "payload_ptq_file_sha256": "5905935c146cd773a937cc5016a86d5348992c550de5a359986a31eef63d94e7",
+   "preset": "weight_only_int8_quarot",
+   "scales_sha256": "6cbefff561b16db9c1628f72c27adda3e72d2ae2f2b5373dbbf02454d67b8f4a",
+   "token_sha256": "2ef4a877d868a30507da0288dd26d95f731c026a1f1b141d8f414f25c6a2411c"
+  },
+  "negative_control_changed_logits": true,
+  "stock_program_identical_to_this_tree": true
+ },
+ "stock_program": [],
+ "stock_tag": "b1_array@on",
+ "window": 512
+}

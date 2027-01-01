@@ -1,0 +1,120 @@
+{
+ "archived_record": "section4/records/ref_b1/reference.json of the first package",
+ "checkpoint_digests": {
+  "254": "42a3b06a4cc38166ae3e51ddfb5e335f386de4a8f985185e190d05fd28f255e3",
+  "510": "3284f2558f2551c42812208f23634d937bfe680ff287174a9db7c8cb8035da2d",
+  "62": "9bfd4ec914887ccf495c40158e11ecf7ddc68dcf2fe0873f752cdb48ace5f410"
+ },
+ "checkpoints_identical": {
+  "254": true,
+  "510": true,
+  "62": true
+ },
+ "model_identity_identical": true,
+ "passed": true,
+ "peak_rss_bytes": 3639410688,
+ "positions": [
+  0,
+  1,
+  2,
+  62,
+  63,
+  254,
+  255,
+  510,
+  511
+ ],
+ "stock_program_hashes": {
+  "archive": {
+   "decode_instrs": "9ef71f87d41585fd8b74ef71379d7c858b7368dd75b284415193733588c01bc0",
+   "prefill_instrs": "1f44edb4ec181db0d540e10cdfd0ac8b8f22e870ba921f0893e36501bbad0031",
+   "shared_data": "0be56dbe237142601fbcde42eb865874d84f1f5aa1d3a9f14d928e514435049b"
+  },
+  "identical": {
+   "decode_instrs": true,
+   "prefill_instrs": true,
+   "shared_data": true
+  },
+  "this_tree": {
+   "decode_instrs": "9ef71f87d41585fd8b74ef71379d7c858b7368dd75b284415193733588c01bc0",
+   "prefill_instrs": "1f44edb4ec181db0d540e10cdfd0ac8b8f22e870ba921f0893e36501bbad0031",
+   "shared_data": "0be56dbe237142601fbcde42eb865874d84f1f5aa1d3a9f14d928e514435049b"
+  }
+ },
+ "targets_identical": {
+  "0": {
+   "argmax": true,
+   "kv_sha256": true,
+   "logits_sha256": true,
+   "rows": true,
+   "tokens": true
+  },
+  "1": {
+   "argmax": true,
+   "kv_sha256": true,
+   "logits_sha256": true,
+   "rows": true,
+   "tokens": true
+  },
+  "2": {
+   "argmax": true,
+   "kv_sha256": true,
+   "logits_sha256": true,
+   "rows": true,
+   "tokens": true
+  },
+  "254": {
+   "argmax": true,
+   "kv_sha256": true,
+   "logits_sha256": true,
+   "rows": true,
+   "tokens": true
+  },
+  "255": {
+   "argmax": true,
+   "kv_sha256": true,
+   "logits_sha256": true,
+   "rows": true,
+   "tokens": true
+  },
+  "510": {
+   "argmax": true,
+   "kv_sha256": true,
+   "logits_sha256": true,
+   "rows": true,
+   "tokens": true
+  },
+  "511": {
+   "argmax": true,
+   "kv_sha256": true,
+   "logits_sha256": true,
+   "rows": true,
+   "tokens": true
+  },
+  "62": {
+   "argmax": true,
+   "kv_sha256": true,
+   "logits_sha256": true,
+   "rows": true,
+   "tokens": true
+  },
+  "63": {
+   "argmax": true,
+   "kv_sha256": true,
+   "logits_sha256": true,
+   "rows": true,
+   "tokens": true
+  }
+ },
+ "top1_equals_next_token": {
+  "0": 0,
+  "1": 0,
+  "2": 0,
+  "254": 0,
+  "255": 0,
+  "510": 1,
+  "511": null,
+  "62": 1,
+  "63": 0
+ }
+}

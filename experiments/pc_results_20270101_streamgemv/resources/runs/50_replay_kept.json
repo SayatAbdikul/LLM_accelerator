@@ -1,0 +1,50 @@
+{
+ "argv": [
+  "python3",
+  "-I",
+  "-B",
+  "scripts/60_replay_kept.py",
+  "<results>/kept_replay",
+  "<scratch>/replay_kept"
+ ],
+ "cpu": 6,
+ "cpu_choice": {
+  "busy_percent": [
+   2.0,
+   0.0
+  ],
+  "kind": "P-core, both threads idle",
+  "waited_s": 1
+ },
+ "cwd": "<results>",
+ "disk_after": 6653374464,
+ "disk_before": 6653321216,
+ "disk_peak_sampled": 6653374464,
+ "exit_code": 0,
+ "finished": "2027-01-01T21:20:15+0500",
+ "hard_cap": 8000000000,
+ "harness_sha256": "211248d4e2fda43996fd9071ddddce9be40f8873ff90dd17c5771a3f62561323",
+ "killed": null,
+ "loadavg_end": [
+  8.140625,
+  7.08837890625,
+  7.65478515625
+ ],
+ "loadavg_start": [
+  6.6435546875,
+  5.94189453125,
+  7.5576171875
+ ],
+ "name": "50_replay_kept",
+ "over_plan_cap": false,
+ "peak_rss_by_name": {
+  "Vtaccel_top": 381325312,
+  "python3": 19431424
+ },
+ "peak_session_rss_bytes": 399171584,
+ "plan_cap": 8000000000,
+ "started": "2027-01-01T21:16:15+0500",
+ "swap_used_after": 6165348352,
+ "swap_used_before": 6165348352,
+ "wall_seconds": 239.773
+}

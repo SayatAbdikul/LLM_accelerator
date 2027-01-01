@@ -1,0 +1,18 @@
+[
+ "<scratch>/build/run_program_synth/Vtaccel_top",
+ "--program",
+ "<results>/work/tmp/tmpr3c_m1nx/run/program.bin",
+ "--json-out",
+ "<results>/work/tmp/tmpr3c_m1nx/run/runner.json",
+ "--fast-beats",
+ "--beat-interval",
+ "1",
+ "--max-cycles",
+ "400000000",
+ "--dram-dump-offset",
+ "1488672",
+ "--dram-dump-size",
+ "372480576",
+ "--dram-dump-out",
+ "<results>/work/tmp/tmpr3c_m1nx/run/dram.raw"
+]

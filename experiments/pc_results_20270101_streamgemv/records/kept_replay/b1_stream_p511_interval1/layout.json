@@ -1,0 +1,22 @@
+{
+ "data_base": 1488672,
+ "data_bytes": 372480576,
+ "kv_bytes": 18874368,
+ "kv_offset": 353606208,
+ "logical_source_rows": [
+  0
+ ],
+ "logits_offset": 353505664,
+ "logits_row_bytes": 100544,
+ "positions": [
+  511
+ ],
+ "rows": 1,
+ "token_rows": 1,
+ "tokens": {
+  "count": 1,
+  "removed": "token ids"
+ },
+ "vocab_size": 50257,
+ "weights_bytes": 347768192
+}

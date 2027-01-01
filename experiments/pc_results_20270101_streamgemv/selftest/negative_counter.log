@@ -1,0 +1,5 @@
+verify: 19 step records, 7 comparisons between the schedules, 612 checks, 3 failed
+  FAILED: interval 1 b1_stream p63: streaming, busy and cycle counters read from the raw simulator summary [{"beats": 6336, "busy_cycles": 6827, "dispatches": 31, "fields_in_summary": ["stream_gemv_beats", "stream_gemv_cycles", "stream_gemv_dispatches"]}, {"dispatches": 31, "beats": 6335, "busy_cycles": 6827}, {"array": 1448, "helper": 1792, "sfu": 6293, "stream": 6827, "systolic_total": 9203, "vector": 
+  FAILED: interval 1 b1_stream p63: 6336 streaming beats, as the shapes of the MATMUL.S words give [6336, 6335]
+  FAILED: b1_stream p63, four against one cycle per read beat: streaming dispatches and beats [{"dispatches": 31, "beats": 6335, "busy_cycles": 6827}, {"dispatches": 31, "beats": 6336, "busy_cycles": 32195}]
+decode cycles over 4 steps: baseline 167916, stream 108088, speedup 1.5535, reduction 35.63%, streaming busy 27308 for 25343 beats

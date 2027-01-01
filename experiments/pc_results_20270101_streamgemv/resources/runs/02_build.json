@@ -1,0 +1,51 @@
+{
+ "argv": [
+  "bash",
+  "scripts/02_build.sh"
+ ],
+ "cpu": 0,
+ "cpu_choice": {
+  "busy_percent": [
+   0.0,
+   0.0
+  ],
+  "kind": "P-core, both threads idle",
+  "waited_s": 1
+ },
+ "cwd": "<results>",
+ "disk_after": 4354334720,
+ "disk_before": 4164534272,
+ "disk_peak_sampled": 4354334720,
+ "exit_code": 0,
+ "finished": "2027-01-01T18:54:00+0500",
+ "hard_cap": 8000000000,
+ "harness_sha256": null,
+ "killed": null,
+ "loadavg_end": [
+  3.94775390625,
+  3.37841796875,
+  3.23046875
+ ],
+ "loadavg_start": [
+  3.56201171875,
+  3.1865234375,
+  3.16015625
+ ],
+ "name": "02_build",
+ "over_plan_cap": false,
+ "peak_rss_by_name": {
+  "bash": 3747840,
+  "cc1plus": 298192896,
+  "g++": 2785280,
+  "ld-linux-x86-64": 279756800,
+  "make": 6324224,
+  "perl": 13131776,
+  "sh": 3817472
+ },
+ "peak_session_rss_bytes": 607596544,
+ "plan_cap": 8000000000,
+ "started": "2027-01-01T18:52:55+0500",
+ "swap_used_after": 6165348352,
+ "swap_used_before": 6165348352,
+ "wall_seconds": 64.958
+}

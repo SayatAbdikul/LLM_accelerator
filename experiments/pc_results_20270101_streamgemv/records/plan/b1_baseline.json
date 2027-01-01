@@ -1,0 +1,190 @@
+{
+ "batch": 1,
+ "compile_seconds": 2.1687041129916906,
+ "data_base": 1484256,
+ "decode_bytes": 738672,
+ "expected": {
+  "d_head": 64,
+  "group_sizes": [
+   8,
+   4
+  ],
+  "head_products": 144,
+  "heads": 12,
+  "layers": 12
+ },
+ "hashes": {
+  "decode_instrs": "00c0e1fce0c46ba1e313abc89e38608530cd4df49239bd705a32eeb529f7aee8",
+  "prefill_instrs": "1f44edb4ec181db0d540e10cdfd0ac8b8f22e870ba921f0893e36501bbad0031",
+  "shared_data": "0be56dbe237142601fbcde42eb865874d84f1f5aa1d3a9f14d928e514435049b"
+ },
+ "image_bytes": 373964832,
+ "kv_cache_bytes": 18874368,
+ "logits_row_bytes": 100544,
+ "model": "gpt2",
+ "model_identity": {
+  "payload_ptq_file_sha256": "5905935c146cd773a937cc5016a86d5348992c550de5a359986a31eef63d94e7",
+  "preset": "weight_only_int8_quarot",
+  "scales_sha256": "6cbefff561b16db9c1628f72c27adda3e72d2ae2f2b5373dbbf02454d67b8f4a",
+  "token_sha256": "2ef4a877d868a30507da0288dd26d95f731c026a1f1b141d8f414f25c6a2411c"
+ },
+ "peak_rss_bytes": 3265597440,
+ "per_stream_attention_scale_keys_present": 0,
+ "prefill_bytes": 745584,
+ "prefill_store_rows": 1,
+ "qkt_selection": {
+  "decode": {
+   "vector|lower modeled cost|heads=1|keys=512|width=64": 144
+  },
+  "prefill": {}
+ },
+ "resolved_scale_count": 1265,
+ "resolved_scales_sha256": "5aa8f02c20c97aa39d0be4b6487590a1f347cbeb677626370bf248182cddb1d4",
+ "scan": {
+  "decode": {
+   "instructions": 92334,
+   "marked_products": 0,
+   "marked_rows_rle": [],
+   "marked_rows_total": 0,
+   "matmul": 1623,
+   "transposed_loads": 0,
+   "vector_matmul": 144
+  },
+  "prefill": {
+   "instructions": 93198,
+   "marked_products": 0,
+   "marked_rows_rle": [],
+   "marked_rows_total": 0,
+   "matmul": 1623,
+   "transposed_loads": 0,
+   "vector_matmul": 0
+  }
+ },
+ "shared_data_bytes": 347768192,
+ "switches": {
+  "key_prefetch": true,
+  "qkt_vector": true,
+  "runner": "on",
+  "stream_gemv": false,
+  "tree": "stock",
+  "variable_attention": true
+ },
+ "tree": "<tree>",
+ "variant": "baseline",
+ "vector_fallback": false,
+ "vector_products_expected": 144,
+ "vector_products_in_decode": 144,
+ "window": 512,
+ "wrapper": {
+  "attention_sites": 864,
+  "bundle_class": "VariableAttentionBundle",
+  "compiler_dma_load_bytes": {
+   "decode": 162388032,
+   "prefill": 153066048
+  },
+  "compiler_dma_store_bytes": {
+   "decode": 5856448,
+   "prefill": 5561536
+  },
+  "compiler_options": {
+   "deduplicate_data": false,
+   "indexed_liveness": false,
+   "key_prefetch": true,
+   "qkt_vector": true,
+   "real_row_fc2_loads": false,
+   "reuse_fc2_quantization": false,
+   "reuse_qkv_quantization": false,
+   "shared_data_layout": false,
+   "stream_gemv": false,
+   "variable_attention": true
+  },
+  "decode_instrs_sha256": "00c0e1fce0c46ba1e313abc89e38608530cd4df49239bd705a32eeb529f7aee8",
+  "head_products": 144,
+  "key_prefetch": {
+   "events_in_prefill": 0,
+   "first_event": null,
+   "groups": 0,
+   "groups_with_second_slot": 0,
+   "prefetched_heads": 0,
+   "prefetched_heads_per_group": [],
+   "slot_bytes": []
+  },
+  "schedule": "baseline",
+  "sha256": "211248d4e2fda43996fd9071ddddce9be40f8873ff90dd17c5771a3f62561323",
+  "stream_gemv": {
+   "beats": 0,
+   "by_node_kind": {},
+   "events": 0,
+   "events_in_prefill": 0,
+   "first_event": null,
+   "model_linear_weight_bytes": 123543552,
+   "shapes_k_x_n": {},
+   "weight_bytes": 0
+  },
+  "variable_attention_events": {
+   "decode": [
+    {
+     "enabled": true,
+     "heads": 144,
+     "keys": 512,
+     "kind": "variable_attention",
+     "sites": 864
+    }
+   ],
+   "prefill": []
+  },
+  "vector_products_in_decode": 144,
+  "words": {
+   "decode": {
+    "config_tile": 4077,
+    "instructions": 92334,
+    "loads_by_buffer": {
+     "0": {
+      "bytes": 28226240,
+      "count": 6546
+     },
+     "1": {
+      "bytes": 134161792,
+      "count": 4199
+     }
+    },
+    "matmul": {
+     "array": 1479,
+     "stream": 0,
+     "vector": 144
+    },
+    "set_addr": 44028,
+    "stores": {
+     "bytes": 5856448,
+     "count": 11269
+    },
+    "sync": 13383
+   },
+   "prefill": {
+    "config_tile": 4365,
+    "instructions": 93198,
+    "loads_by_buffer": {
+     "0": {
+      "bytes": 28484288,
+      "count": 6690
+     },
+     "1": {
+      "bytes": 124581760,
+      "count": 3911
+     }
+    },
+    "matmul": {
+     "array": 1623,
+     "stream": 0,
+     "vector": 0
+    },
+    "set_addr": 43452,
+    "stores": {
+     "bytes": 5561536,
+     "count": 11125
+    },
+    "sync": 13815
+   }
+  }
+ }
+}

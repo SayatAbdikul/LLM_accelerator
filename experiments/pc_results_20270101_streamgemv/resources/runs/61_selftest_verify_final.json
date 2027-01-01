@@ -1,0 +1,46 @@
+{
+ "argv": [
+  "bash",
+  "scripts/06b_selftest_verify.sh"
+ ],
+ "cpu": 6,
+ "cpu_choice": {
+  "busy_percent": [
+   0.0,
+   0.0
+  ],
+  "kind": "P-core, both threads idle",
+  "waited_s": 177
+ },
+ "cwd": "<results>",
+ "disk_after": 6662275072,
+ "disk_before": 6654758912,
+ "disk_peak_sampled": 6662275072,
+ "exit_code": 0,
+ "finished": "2027-01-01T21:29:58+0500",
+ "hard_cap": 8000000000,
+ "harness_sha256": "211248d4e2fda43996fd9071ddddce9be40f8873ff90dd17c5771a3f62561323",
+ "killed": null,
+ "loadavg_end": [
+  18.63818359375,
+  14.00048828125,
+  10.36279296875
+ ],
+ "loadavg_start": [
+  18.63818359375,
+  14.00048828125,
+  10.36279296875
+ ],
+ "name": "61_selftest_verify_final",
+ "over_plan_cap": false,
+ "peak_rss_by_name": {
+  "bash": 3739648,
+  "python": 39641088
+ },
+ "peak_session_rss_bytes": 43380736,
+ "plan_cap": 8000000000,
+ "started": "2027-01-01T21:29:57+0500",
+ "swap_used_after": 6165348352,
+ "swap_used_before": 6165348352,
+ "wall_seconds": 1.053
+}

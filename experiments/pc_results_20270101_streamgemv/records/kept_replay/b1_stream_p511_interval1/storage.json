@@ -1,0 +1,9 @@
+{
+ "dump_bytes": 372480576,
+ "free_bytes": 30168412160,
+ "metadata_margin_bytes": 16777216,
+ "program_bytes": 373204784,
+ "program_reused": false,
+ "required_bytes": 762462576,
+ "reserve_bytes": 8589934592
+}

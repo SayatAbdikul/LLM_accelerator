@@ -1,0 +1,10 @@
+runner sha256: c0b47c2b944c71ea9f2727e97a4122b12bd7b49803ac4b4637315d9ac74786b1
+runner bytes: 2749120
+verilator: Verilator 5.037 devel rev v5.036-106-ge84fe3651
+g++: g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+verilator arguments: -GGEMV_ENABLE=1'b1 -GSTREAM_GEMV_ENABLE=1'b1 --timing --x-assign --x-initial -DSFU_SYNTH_NO_DPI -GSYSTOLIC_ARCH_MODE=1 -GSFU_SYNTH_MODE=1 -GHELPER_SYNTH_MODE=1 -GFETCH_BUFFER_ENABLE=1'b1 -GDRAM_SIZE=1073741824 --top-module --assert -CFLAGS -O2 
+assertion file compiled in: 2 reference(s) in the build's file list
+assertion properties in that file: 66
+streaming assertions in that file: a_stream_data a_stream_launch a_stream_owner 
+vector and key prefetch assertions in that file: a_gemv_exclusive a_gemv_launch a_key_prefetch a_key_prefetch_write a_vector_key_read 
+build tree bytes: 189020422

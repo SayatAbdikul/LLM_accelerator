@@ -1,0 +1,10 @@
+Allocated bytes (du -s -B1) of what earlier runs of this project left on this PC, measured 2027-01-01T13:51:29Z before this run created anything but this folder's empty skeleton:
+      49917952  taccel_pc_results_20261230
+      11104256  taccel_pc_results_20261231_section5
+       9871360  taccel_pc_results_20261231_sim124m
+    2450235392  taccel_pc_results_20261231_varattn
+    1112788992  taccel_pc_results_20270101_prefetch
+       6078464  ignored files in the checkout (git status --ignored)
+    3639996416  total = PRIOR_BYTES
+session scratch before this run: 4096 bytes
+free on the filesystem: 31216173056 bytes

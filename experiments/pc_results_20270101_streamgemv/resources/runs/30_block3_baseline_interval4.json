@@ -1,0 +1,69 @@
+{
+ "argv": [
+  "<python>",
+  "-B",
+  "<results>/wrapper/sg.py",
+  "--",
+  "run",
+  "--work",
+  "<results>/work_i4",
+  "--model",
+  "gpt2",
+  "--stock-src",
+  "<tree>",
+  "--pilot-src",
+  "<tree>",
+  "--fixtures",
+  "<tree>/software/tests/fixtures/generated",
+  "--streams",
+  "<tree>/experiments/pc_results_20261230/section4/streams.json",
+  "--batch",
+  "1",
+  "--variant",
+  "baseline",
+  "--block",
+  "3",
+  "--runner",
+  "<scratch>/build/run_program_synth/Vtaccel_top"
+ ],
+ "cpu": 6,
+ "cpu_choice": {
+  "busy_percent": [
+   0.0,
+   0.0
+  ],
+  "kind": "P-core, both threads idle",
+  "waited_s": 1
+ },
+ "cwd": "<tree>",
+ "disk_after": 6602264576,
+ "disk_before": 6585004032,
+ "disk_peak_sampled": 6966870016,
+ "exit_code": 0,
+ "finished": "2027-01-01T20:38:07+0500",
+ "hard_cap": 8000000000,
+ "harness_sha256": "211248d4e2fda43996fd9071ddddce9be40f8873ff90dd17c5771a3f62561323",
+ "killed": null,
+ "loadavg_end": [
+  6.97216796875,
+  6.77685546875,
+  5.53173828125
+ ],
+ "loadavg_start": [
+  7.87060546875,
+  5.49853515625,
+  3.6806640625
+ ],
+ "name": "30_block3_baseline_interval4",
+ "over_plan_cap": false,
+ "peak_rss_by_name": {
+  "Vtaccel_top": 381247488,
+  "python": 3729043456
+ },
+ "peak_session_rss_bytes": 3729043456,
+ "plan_cap": 8000000000,
+ "started": "2027-01-01T20:23:24+0500",
+ "swap_used_after": 6165348352,
+ "swap_used_before": 6165348352,
+ "wall_seconds": 882.914
+}

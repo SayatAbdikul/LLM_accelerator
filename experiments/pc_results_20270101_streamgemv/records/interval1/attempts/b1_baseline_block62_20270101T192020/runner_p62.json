@@ -1,0 +1,96 @@
+{
+ "array_steps": 8215476,
+ "busy_cycles": {
+  "helper": 39936,
+  "sfu": 491599,
+  "systolic": 10009478
+ },
+ "configuration": {
+  "fetch_buffer_enabled": true,
+  "helper_synth_mode": 1,
+  "sfu_synth_mode": 1
+ },
+ "cycles": 15188903,
+ "dma": {
+  "accepted_bytes": 159857920,
+  "beat_count": 9991120,
+  "burst_count": 61208,
+  "read_beat_count": 9625092,
+  "read_burst_count": 48513,
+  "read_bytes": 154001472,
+  "write_beat_count": 366028,
+  "write_burst_count": 12695,
+  "write_bytes": 5856448
+ },
+ "done": true,
+ "fault": false,
+ "fault_code": 0,
+ "fault_context": {
+  "fault_code": 0,
+  "opcode": 0,
+  "opcode_valid": false,
+  "pc": 0,
+  "source": 0,
+  "source_name": "none",
+  "valid": false
+ },
+ "fetch_ar_stall_cycles": 581863,
+ "forbidden_overlap_violation": false,
+ "instruction_read_count": 63847,
+ "logits": {
+  "count": 1000,
+  "removed": "logits values",
+  "sha256_of_json_list": "47d77b76ed6afb13c564ff34e43b6bb53b48500453dd9d5a5cdabff9097c2e3e"
+ },
+ "parse_error": null,
+ "port_a": {
+  "coaccess_diff_buf": 547534,
+  "coaccess_same_buf": 0,
+  "dma_a_abuf_cycles": 2130168,
+  "dma_sys_cobusy": 5961512,
+  "sys_a_abuf_cycles": 0,
+  "sys_lost": 0,
+  "sys_lost_abuf": 0,
+  "sys_lost_accum": 0,
+  "sys_lost_drain": 0,
+  "sys_lost_preclear": 0,
+  "sys_lost_wbuf": 0,
+  "sys_lost_write": 0
+ },
+ "program_sha256": "2bb82d59800ffe0f6be0925366975a8071e98a2114274f73433ef2957e79eed6",
+ "retired_instructions": 92334,
+ "sram_accesses": {
+  "abuf": {
+   "reads": 8338348,
+   "writes": 1875880
+  },
+  "accum": {
+   "reads": 64879,
+   "writes": 977536
+  },
+  "wbuf": {
+   "reads": 7860952,
+   "writes": 7860952
+  }
+ },
+ "status": "halted",
+ "sync_wait_cycles": {
+  "dma": 3196722,
+  "sfu": 479817,
+  "systolic": 9932151
+ },
+ "systolic_phases": {
+  "compute_steps": 8255220,
+  "data_cycles": 7795200,
+  "drain_cycles": 993350,
+  "flush_cycles": 460020,
+  "k_boundary_cycles": 469658,
+  "load_cycles": 291250,
+  "other_cycles": 0
+ },
+ "timeout": false,
+ "vector_busy_cycles": 44352,
+ "vector_dispatches": 144,
+ "violations": [],
+ "wall_time_s": 129.107635732973
+}

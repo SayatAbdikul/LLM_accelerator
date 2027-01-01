@@ -1,0 +1,19 @@
+verify: 19 step records, 7 comparisons between the schedules, 612 checks, 17 failed
+  FAILED: stream options: qkt_vector, variable_attention, key_prefetch, stream_gemv {"deduplicate_data": false, "indexed_liveness": false, "key_prefetch": true, "qkt_vector": true, "real_row_fc2_loads": false, "reuse_fc2_quantization": false, "reuse_qkv_quantization": false, "shared_data_layout": false, "stream_gemv": false, "variable_attention": true}
+  FAILED: the two compiles differ in stream_gemv only []
+  FAILED: the streaming decode program differs from the baseline's 
+  FAILED: stream: every streaming event is one MATMUL.S word of the decode stream, none in prefill [0, {"array": 39, "stream": 0, "vector": 8}, {"array": 47, "stream": 0, "vector": 0}]
+  FAILED: stream: the streamed weight bytes are all linear weights of the model (12 d^2 per layer and the padded head) [0, 101376]
+  FAILED: interval 1 p1: the two schedules ran different programs 
+  FAILED: interval 1 p1: fewer WBUF reads in the streaming schedule {"reads": [7004, 7004], "writes": [7004, 7004]}
+  FAILED: interval 1 p2: the two schedules ran different programs 
+  FAILED: interval 1 p2: fewer WBUF reads in the streaming schedule {"reads": [7004, 7004], "writes": [7004, 7004]}
+  FAILED: interval 1 p62: the two schedules ran different programs 
+  FAILED: interval 1 p62: fewer WBUF reads in the streaming schedule {"reads": [7820, 7820], "writes": [7820, 7820]}
+  FAILED: interval 1 p63: the two schedules ran different programs 
+  FAILED: interval 1 p63: fewer WBUF reads in the streaming schedule {"reads": [7820, 7820], "writes": [7820, 7820]}
+  FAILED: interval 4 p62: the two schedules ran different programs 
+  FAILED: interval 4 p62: fewer WBUF reads in the streaming schedule {"reads": [7820, 7820], "writes": [7820, 7820]}
+  FAILED: interval 4 p63: the two schedules ran different programs 
+  FAILED: interval 4 p63: fewer WBUF reads in the streaming schedule {"reads": [7820, 7820], "writes": [7820, 7820]}
+decode cycles over 4 steps: baseline 167916, stream 167916, speedup 1.0000, reduction 0.00%, streaming busy 0 for 0 beats

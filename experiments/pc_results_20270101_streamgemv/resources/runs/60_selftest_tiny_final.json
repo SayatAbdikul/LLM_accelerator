@@ -1,0 +1,49 @@
+{
+ "argv": [
+  "bash",
+  "scripts/06_selftest_tiny.sh"
+ ],
+ "cpu": 6,
+ "cpu_choice": {
+  "busy_percent": [
+   0.0,
+   0.0
+  ],
+  "kind": "P-core, both threads idle",
+  "waited_s": 1
+ },
+ "cwd": "<results>",
+ "disk_after": 6654754816,
+ "disk_before": 6653444096,
+ "disk_peak_sampled": 6654754816,
+ "exit_code": 0,
+ "finished": "2027-01-01T21:27:00+0500",
+ "hard_cap": 8000000000,
+ "harness_sha256": "211248d4e2fda43996fd9071ddddce9be40f8873ff90dd17c5771a3f62561323",
+ "killed": null,
+ "loadavg_end": [
+  15.830078125,
+  10.1904296875,
+  8.59228515625
+ ],
+ "loadavg_start": [
+  14.75390625,
+  9.70166015625,
+  8.4111328125
+ ],
+ "name": "60_selftest_tiny_final",
+ "over_plan_cap": false,
+ "peak_rss_by_name": {
+  "Vtaccel_top": 8212480,
+  "bash": 5775360,
+  "cut": 2002944,
+  "python": 88371200,
+  "tail": 2097152
+ },
+ "peak_session_rss_bytes": 106438656,
+ "plan_cap": 8000000000,
+ "started": "2027-01-01T21:26:44+0500",
+ "swap_used_after": 6165348352,
+ "swap_used_before": 6165348352,
+ "wall_seconds": 15.923
+}

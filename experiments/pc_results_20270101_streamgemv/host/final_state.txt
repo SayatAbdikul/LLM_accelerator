@@ -1,0 +1,9 @@
+main checkout: branch main, HEAD 203624555681af3b836f47e746e970bc85166847, 0 changed files, 1 worktree (the scratch worktree was removed with git worktree remove, then git worktree prune)
+origin/main: 203624555681af3b836f47e746e970bc85166847 (local main was fast-forwarded to it before the run; nothing was committed or pushed by this run)
+ignored files in the checkout: 6078464 bytes (6078464 before this run)
+scratch folder of this experiment: emptied (0 files left)
+results folder without the ZIP: 1643184128 bytes allocated (du -s -B1); of that the kept paired replay 1494245376, the record folders 106807296 and 40239104
+with the 3639996416 bytes of the earlier experiments: 5283180544 of 8000000000 (the package ZIP is written after this record and adds its own size; 911415 bytes of ZIP present now)
+earlier variable-attention results: unchanged (382 files, its ZIP among them)
+earlier key-prefetch results: unchanged (339 files, its ZIP among them)
+earlier packages, SHA256SUMS verified: 20261230:ok 20261231_sim124m:ok 20261231_section5:ok

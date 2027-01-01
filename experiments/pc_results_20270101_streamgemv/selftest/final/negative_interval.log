@@ -1,0 +1,12 @@
+verify: 25 step records, 10 comparisons between the schedules, 837 checks, 10 failed
+  FAILED: interval 4 b1_baseline p0: the simulator ran with --fast-beats --beat-interval 4 ["--program", "--json-out", "--fast-beats", "--beat-interval", "--max-cycles", "--dram-dump-offset", "--dram-dump-size", "--dram-dump-out"]
+  FAILED: interval 4 b1_baseline p1: the simulator ran with --fast-beats --beat-interval 4 ["--program", "--json-out", "--fast-beats", "--beat-interval", "--max-cycles", "--dram-dump-offset", "--dram-dump-size", "--dram-dump-out"]
+  FAILED: interval 4 b1_baseline p2: the simulator ran with --fast-beats --beat-interval 4 ["--program", "--json-out", "--fast-beats", "--beat-interval", "--max-cycles", "--dram-dump-offset", "--dram-dump-size", "--dram-dump-out"]
+  FAILED: interval 4 b1_baseline p62: the simulator ran with --fast-beats --beat-interval 4 ["--program", "--json-out", "--fast-beats", "--beat-interval", "--max-cycles", "--dram-dump-offset", "--dram-dump-size", "--dram-dump-out"]
+  FAILED: interval 4 b1_baseline p63: the simulator ran with --fast-beats --beat-interval 4 ["--program", "--json-out", "--fast-beats", "--beat-interval", "--max-cycles", "--dram-dump-offset", "--dram-dump-size", "--dram-dump-out"]
+  FAILED: interval 4 b1_stream p0: the simulator ran with --fast-beats --beat-interval 4 ["--program", "--json-out", "--fast-beats", "--beat-interval", "--max-cycles", "--dram-dump-offset", "--dram-dump-size", "--dram-dump-out"]
+  FAILED: interval 4 b1_stream p1: the simulator ran with --fast-beats --beat-interval 4 ["--program", "--json-out", "--fast-beats", "--beat-interval", "--max-cycles", "--dram-dump-offset", "--dram-dump-size", "--dram-dump-out"]
+  FAILED: interval 4 b1_stream p2: the simulator ran with --fast-beats --beat-interval 4 ["--program", "--json-out", "--fast-beats", "--beat-interval", "--max-cycles", "--dram-dump-offset", "--dram-dump-size", "--dram-dump-out"]
+  FAILED: interval 4 b1_stream p62: the simulator ran with --fast-beats --beat-interval 4 ["--program", "--json-out", "--fast-beats", "--beat-interval", "--max-cycles", "--dram-dump-offset", "--dram-dump-size", "--dram-dump-out"]
+  FAILED: interval 4 b1_stream p63: the simulator ran with --fast-beats --beat-interval 4 ["--program", "--json-out", "--fast-beats", "--beat-interval", "--max-cycles", "--dram-dump-offset", "--dram-dump-size", "--dram-dump-out"]
+decode cycles over 4 steps: baseline 167916, stream 108088, speedup 1.5535, reduction 35.63%, streaming busy 27308 for 25344 beats

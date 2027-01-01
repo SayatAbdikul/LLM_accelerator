@@ -1,0 +1,175 @@
+{
+ "busy_cycles": {
+  "array": 11073350,
+  "helper": 958464,
+  "sfu": 524143,
+  "stream": 0,
+  "systolic_total": 11073350,
+  "vector": 0
+ },
+ "compile": {
+  "bundle_class": "ProgramBundle",
+  "compiler_dma_load_bytes": {
+   "decode": 162388032,
+   "prefill": 153066048
+  },
+  "compiler_dma_store_bytes": {
+   "decode": 5856448,
+   "prefill": 5561536
+  },
+  "compiler_options": null,
+  "decode_instrs_sha256": "9ef71f87d41585fd8b74ef71379d7c858b7368dd75b284415193733588c01bc0",
+  "head_products": 144,
+  "key_prefetch": {
+   "events_in_prefill": 0,
+   "first_event": null,
+   "groups": 0,
+   "groups_with_second_slot": 0,
+   "prefetched_heads": 0,
+   "prefetched_heads_per_group": [],
+   "slot_bytes": []
+  },
+  "schedule": "array",
+  "stream_gemv": {
+   "beats": 0,
+   "by_node_kind": {},
+   "events": 0,
+   "events_in_prefill": 0,
+   "first_event": null,
+   "model_linear_weight_bytes": 123543552,
+   "shapes_k_x_n": {},
+   "weight_bytes": 0
+  },
+  "variable_attention_events": {
+   "decode": [],
+   "prefill": []
+  },
+  "vector_products_in_decode": 0,
+  "words": {
+   "decode": {
+    "config_tile": 4077,
+    "instructions": 92886,
+    "loads_by_buffer": {
+     "0": {
+      "bytes": 32944832,
+      "count": 6690
+     },
+     "1": {
+      "bytes": 129443200,
+      "count": 4055
+     }
+    },
+    "matmul": {
+     "array": 1623,
+     "stream": 0,
+     "vector": 0
+    },
+    "set_addr": 44028,
+    "stores": {
+     "bytes": 5856448,
+     "count": 11269
+    },
+    "sync": 13659
+   },
+   "prefill": {
+    "config_tile": 4365,
+    "instructions": 93198,
+    "loads_by_buffer": {
+     "0": {
+      "bytes": 28484288,
+      "count": 6690
+     },
+     "1": {
+      "bytes": 124581760,
+      "count": 3911
+     }
+    },
+    "matmul": {
+     "array": 1623,
+     "stream": 0,
+     "vector": 0
+    },
+    "set_addr": 43452,
+    "stores": {
+     "bytes": 5561536,
+     "count": 11125
+    },
+    "sync": 13815
+   }
+  }
+ },
+ "data_base": 1488672,
+ "data_sha256": "08e0247564c2e99eaeb8560298753546a573f4965cf7f7147038214b013edf7f",
+ "instruction_sha256": "29a220c8926acb51e2223c7bddc737fb9ee79bfe064f610ea33f757c90110f8d",
+ "instruction_words": 92886,
+ "kv_bytes": 18874368,
+ "kv_sha256": "1cb3a68d7176fda6a14dbaeab99fb4e3ed056e6d21bb6c3bde111c7a51384761",
+ "live_keys": 64,
+ "logits_all_finite": true,
+ "logits_bytes": 100514,
+ "logits_rows": 1,
+ "logits_sha256": "44743bfa0a366458dd80447033a171d6be6e6a7abaa9eb0a3f80ee26e5a9af10",
+ "memory_model": {
+  "beat_interval": 1,
+  "fast_beats": true,
+  "options": [
+   "--program",
+   "--json-out",
+   "--fast-beats",
+   "--beat-interval",
+   "1",
+   "--max-cycles",
+   "400000000",
+   "--dram-dump-offset",
+   "1488672",
+   "--dram-dump-size",
+   "372480576",
+   "--dram-dump-out"
+  ]
+ },
+ "overlap": {
+  "dma_sys_cobusy": 5961512,
+  "field_in_summary": false,
+  "vector_busy_cycles": 0,
+  "vector_dma_overlap_cycles": 0
+ },
+ "position": 63,
+ "program_sha256": "3cea8f0404456bf60e7b85a16a7b336c79693dbf7359ada7a9857d3165c0084b",
+ "python_peak_rss_bytes_so_far": 4456194048,
+ "runner": {
+  "done": true,
+  "fault": false,
+  "fault_code": 0,
+  "forbidden_overlap_violation": false,
+  "parse_error": null,
+  "status": "halted",
+  "timeout": false,
+  "violations": []
+ },
+ "schedule": "array",
+ "simulator": {
+  "exit_status": 0,
+  "system_seconds": 0.227961,
+  "user_seconds": 151.03218,
+  "wall_seconds": 151.28670009993948
+ },
+ "simulator_output": {
+  "assertion_failed_lines": 0,
+  "error_lines": 0,
+  "stderr_bytes": 0,
+  "stdout_bytes": 0
+ },
+ "stream": "decode",
+ "streaming": {
+  "beats": 0,
+  "busy_cycles": 0,
+  "dispatches": 0,
+  "fields_in_summary": []
+ },
+ "tag": "b1_array@on",
+ "tiles": 4,
+ "weights_bytes": 347768192,
+ "weights_region_equals_compiled_weights": true,
+ "weights_region_sha256": "0be56dbe237142601fbcde42eb865874d84f1f5aa1d3a9f14d928e514435049b",
+ "wrapper_sha256": "211248d4e2fda43996fd9071ddddce9be40f8873ff90dd17c5771a3f62561323"
+}
