@@ -131,6 +131,9 @@ module taccel_sva
   input logic                   gemv_busy,
   input logic                   array_busy,
   input logic                   insn_gemv,
+  input logic                   stream_start,
+  input logic                   stream_busy,
+  input logic                   stream_beat,
   input logic                   sfu_busy,
   input logic                   helper_busy,
   input logic                   scale_we,
@@ -279,7 +282,7 @@ module taccel_sva
       if (m_axi_b_valid && m_axi_b_ready)
         wr_active_q <= 1'b0;
 
-      if (dma_dispatch) begin
+      if (dma_dispatch || stream_start) begin
         dma_win_lo_q <= dma_win_lo_w;
         dma_win_hi_q <= dma_win_hi_w;
       end
@@ -655,15 +658,31 @@ module taccel_sva
       ({1'b0, sram_a_row} < key_begin_q || {1'b0, sram_a_row} >= key_end_q))
     else `TACCEL_SVA_CTRL_MSG;
 
+  // One fused MATMUL owns both resources. DMA bypasses Port A. Only
+  // the result drain writes Port A, and the stream never reads Port W.
+  a_stream_launch: assert property (@(posedge clk) disable iff (!sva_en_q)
+      stream_start |-> sys_dispatch && !dma_dispatch && !any_busy_w &&
+                       dma_xfer_len != 0 && dma_base_addr[3:0] == 0)
+    else `TACCEL_SVA_CTRL_MSG;
+  a_stream_owner: assert property (@(posedge clk) disable iff (!sva_en_q)
+      stream_busy |-> sys_busy && !array_busy && !gemv_busy && !dma_dispatch &&
+                      !dma_sram_en && !sys_sram_w_en &&
+                      (!sys_sram_a_en || (sys_sram_a_we && !dma_busy)))
+    else `TACCEL_SVA_CTRL_MSG;
+  a_stream_data: assert property (@(posedge clk) disable iff (!sva_en_q)
+      stream_beat |-> stream_busy && dma_busy && m_axi_r_valid && m_axi_r_ready)
+    else `TACCEL_SVA_CTRL_MSG;
+
   a_matmul_owner: assert property (@(posedge clk) disable iff (!sva_en_q)
       sys_dispatch |=> (sys_busy && (gemv_busy == $past(insn_gemv)) &&
-                         (array_busy != gemv_busy)))
+                         (stream_busy == $past(stream_start)) &&
+                         $onehot({array_busy, gemv_busy, stream_busy})))
     else `TACCEL_SVA_CTRL_MSG;
 
   // With SYS_DMA_OVERLAP=0 (serialized control build) the DMA and the systolic
-  // controller are never busy together.
+  // controller cannot run independent instructions together.
   a_no_dma_sys_overlap_when_serialized: assert property (@(posedge clk) disable iff (!sva_en_q)
-      !SYS_DMA_OVERLAP |-> !(dma_busy && sys_busy))
+      !SYS_DMA_OVERLAP && !stream_busy |-> !(dma_busy && sys_busy))
     else `TACCEL_SVA_CTRL_MSG;
 
   // LOAD/STORE retires exactly when it was dispatched in the previous cycle
@@ -783,8 +802,8 @@ bind taccel_top taccel_sva #(
   .m_axi_b_ready          (m_axi_b_ready),
   .ar_is_dma              (select_dma_ar_w),
   .dma_base_addr          (addr_rdata),
-  .dma_dram_off           (insn.m_dram_off),
-  .dma_xfer_len           (insn.m_xfer_len),
+  .dma_dram_off           (dma_offset),
+  .dma_xfer_len           (dma_length),
   .dma_buf                (insn.m_buf_id),
   .dma_sram_off           (insn.m_sram_off),
   .dma_transpose          (insn.m_transpose),
@@ -808,6 +827,9 @@ bind taccel_top taccel_sva #(
   .gemv_busy              (gemv_busy),
   .array_busy             (array_busy),
   .insn_gemv              (insn.gemv),
+  .stream_start           (stream_start),
+  .stream_busy            (stream_busy),
+  .stream_beat            (stream_beat),
   .sfu_busy               (sfu_busy),
   .helper_busy            (helper_busy),
   .scale_we               (scale_we),

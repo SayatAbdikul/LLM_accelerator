@@ -3,7 +3,7 @@
 **Decision locked:** 2026-05-15
 **Contract status:** effective and implemented for the causal W8A16 target
 **Last documentation reconciliation:** 2026-09-03; tiny-model conformance
-wording, implementation status and revision log amended 2026-12-29
+wording, implementation status and revision log amended 2027-01-01
 
 This record freezes the maintained hardware-target ISA generation and records later compatible
 amendments. The exact current field layout and support matrix live in
@@ -158,6 +158,14 @@ It shares the array's SYNC bit. The controller can overlap a later disjoint
 WBUF load with vector execution. This scheduling change preserves all encodings.
 The default compiler target uses ordinary MATMUL.
 
+### Optional streaming MATMUL
+
+The 2027-01-01 amendment assigns the previously illegal MATMUL combination
+`src2_buf=3` and `sreg=12` to [MATMUL.S](isa_spec.md#streaming-matmul).
+The engine multiplies one INT8 activation row by contiguous INT8 weights
+from DRAM at R0. It overwrites one INT32 result row and reserves DMA and
+systolic resources until completion. The compiler and RTL default to off.
+
 ### Single-row decoder operations
 
 The 2026-12-29 amendment adds [RMSNORM, ROPE and SWIGLU](isa_spec.md#single-row-decoder-operations).
@@ -177,7 +185,7 @@ both fields as zero.
 
 Python assigns `CONFIG_TILE[28]` to `weight_int4` and implements packing plus
 golden execution for ordinary MATMUL. Hardware-target bundles must leave it
-zero. The array ignores this bit. MATMUL.V and the decoder row operations reject it.
+zero. The array ignores this bit. MATMUL.V, MATMUL.S and the decoder row operations reject it.
 
 ## Conformance policy
 
@@ -302,6 +310,7 @@ Remaining work is not a generation-freeze blocker:
 | 2026-12-28 | Verification of the four entries above: the Verilator and co-simulation gates recorded in `docs/project_status.md`. The synthesis gates of change-procedure step 7 were not run for any of them |
 | 2026-12-29 | Added optional MATMUL.V and updated six dependency hashes. The simulator blob remains `cc1bc64f34bf7b5a53a5760bcd500dca10cb8080`. An isolated regeneration of all ten generation-2 cases reproduced all 44 raw payloads byte for byte. Only the generating commit in each regenerated metadata file differed. The original fixture pins remain in force. |
 | 2026-12-29 | Added dispatch for RMSNORM, ROPE and SWIGLU. The simulator blob changed to `4c18fe4a89a2ff1e1d940a4ea8be4b595bdad0ae`. Isolated regeneration of all ten original cases matched all 44 raw payloads. Only the generating commit in the metadata changed. The original fixture pins remain in force. |
+| 2027-01-01 | Added optional MATMUL.S and updated six dependency hashes. The simulator blob remains `4c18fe4a89a2ff1e1d940a4ea8be4b595bdad0ae`. Isolated regeneration of ten cases reproduced all 44 raw files. Only the generating commit in the metadata changed. The original fixture pins remain in force. |
 
 ## Change procedure
 

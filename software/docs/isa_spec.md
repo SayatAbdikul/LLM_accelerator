@@ -1,7 +1,7 @@
 # TACCEL ISA specification
 
 **Revision:** 2026-12-29
-**Applies to:** the Python and RTL tree with MATMUL.V and the single-row decoder operations
+**Applies to:** the Python and RTL tree with MATMUL.V, MATMUL.S and the single-row decoder operations
 **Instruction width:** 64 bits, serialized big-endian
 
 This is the current implementation reference. The older
@@ -29,7 +29,7 @@ WBUF loads during vector MATMUL. SFU and helper operations each run alone.
 | ABUF | `0b00` | 128 KiB | 16 bytes | INT8 or FP16/FP32 bytes selected by instruction contract |
 | WBUF | `0b01` | 256 KiB | 16 bytes | INT8 weights, packed metadata/parameters |
 | ACCUM | `0b10` | 64 KiB | 16 bytes | Four little-endian INT32 values per row |
-| Reserved | `0b11` | — | — | Illegal buffer fault outside the MATMUL.V and decoder row encodings |
+| Reserved | `0b11` | — | — | Illegal buffer fault outside MATMUL.V, MATMUL.S and decoder row encodings |
 
 All SRAM offsets and transfer lengths are expressed in 16-byte units. DRAM
 addresses are byte addresses formed from one of four 56-bit address registers
@@ -58,7 +58,7 @@ The opcode field is instruction bits `[63:59]`.
 | 07 | LOAD | M | Yes | Yes | DRAM to SRAM; optional INT8 transpose |
 | 08 | STORE | M | Yes | Yes | SRAM to DRAM; transpose fields must be zero |
 | 09 | BUF_COPY | B | Yes | Yes | Blocking copy or matrix transpose between SRAM buffers |
-| 0A | MATMUL | R | Yes | Yes | INT8×INT8 tiled matrix multiply or optional MATMUL.V into INT32 |
+| 0A | MATMUL | R | Yes | Yes | INT8×INT8 tiled matrix multiply or optional MATMUL.V / MATMUL.S into INT32 |
 | 0B | REQUANT | R | Yes | Yes | Retained scalar requant helper |
 | 0C | SCALE_MUL | R | Yes | Yes | Retained integer/scale helper |
 | 0D | VADD | R | Yes | Yes | Retained INT8 vector add helper |
@@ -122,7 +122,7 @@ Used by MATMUL, retained helper operations, and generation-2 operations.
 
 Offsets are validated against each selected buffer's capacity before Python
 encoding. RTL rejects buffer ID `0b11` outside the paired field encodings
-of [MATMUL.V](#vector-matmul) and the
+of [MATMUL.V](#vector-matmul), [MATMUL.S](#streaming-matmul) and the
 [single-row decoder operations](#single-row-decoder-operations).
 
 ### M-type
@@ -236,11 +236,11 @@ are `(field + 1) × 16`.
 - nonzero: process exactly `m_exact` rows.
 
 Ordinary array MATMUL and helper operations use the padded tile count.
-MATMUL.V and the single-row decoder operations require `m_exact=1`.
+MATMUL.V, MATMUL.S and the single-row decoder operations require `m_exact=1`.
 
 `weight_int4=1` tells Python bundle/golden code to interpret packed WBUF
 weights as signed INT4 nibbles for ordinary MATMUL. The array hardware ignores
-bit 28 and uses INT8 weights. MATMUL.V and the single-row decoder operations
+bit 28 and uses INT8 weights. MATMUL.V, MATMUL.S and the single-row decoder operations
 reject this bit in both Python and RTL.
 Keep it zero for hardware targets.
 
@@ -412,6 +412,53 @@ buffer placement, accumulation flag or overrun of any operand span gives
 `FAULT_UNSUPPORTED_OP` before dispatch. Recompile for the array on targets
 without vector support.
 
+#### Streaming MATMUL
+
+`MATMUL.S` computes a single INT8 activation row times an INT8 weight
+matrix in DRAM. Enable it with `STREAM_GEMV_ENABLE=1`. This option is
+independent of `GEMV_ENABLE`. The wire encoding uses opcode `0x0A`,
+`src2_buf=0b11` and `sreg=12` together. S12 alone keeps its old meaning.
+The Python form is `MatmulInsn(src1_off=x, dst_buf=BUF_ACCUM, dst_off=y, stream=True)`.
+The logical source 2 fields and `sreg` are zero. No scale register is read.
+
+The following example multiplies 768 activations by a 768 × 160 weight
+tile at byte address 0x20000. Assembly uses one-based tile counts.
+
+```text
+SET_ADDR_LO R0, 0x0020000
+SET_ADDR_HI R0, 0
+CONFIG_TILE M=1, N=10, K=48, m_exact=1
+MATMUL.S ABUF[0], R0, ACCUM[0]
+SYNC 0b010
+```
+
+The encoded tile requires `M=0`, `m_exact=1`, `weight_int4=0`.
+Define D = 16 × (K+1) and C = 16 × (N+1) from the encoded fields.
+Require C ≤ 1024 and D × C ≤ 262144 bytes. Both `flags` and
+`src2_off` must be zero.
+
+| Location | Format | Span |
+|---|---|---:|
+| ABUF at src1_off | One row of D signed INT8 values | D / 16 words |
+| DRAM at R0 | D rows of C signed INT8 weights, contiguous in row order | D × C bytes |
+| ACCUM at dst_off | One row of C signed INT32 sums | C / 4 words |
+
+SRAM words are 16 bytes. R0 holds a 16-byte-aligned byte address.
+Each accepted DMA beat contributes to 16 adjacent output channels. The
+first input element initializes each sum. The engine overwrites exactly
+one result row. WBUF and the rest of ACCUM stay unchanged.
+
+Dispatch waits for DMA and compute to be idle. The engine captures R0 and
+the dimensions at dispatch. It reserves both DMA and systolic resources
+through the final ACCUM write. Either SYNC bit waits for completion.
+The usual DMA page splits and DRAM bounds checks apply.
+
+An absent configuration gives `FAULT_NO_CONFIG`. A disabled engine,
+unsupported shape, invalid operand placement, misaligned R0, nonzero
+flags or source 2 offset, or SRAM overrun gives `FAULT_UNSUPPORTED_OP`.
+An out-of-range DRAM transfer gives `FAULT_DRAM_OOB` before any result
+write. Older cores reject the reserved source with `FAULT_BAD_BUF`.
+
 ### Retained helpers
 
 The retained helper opcodes exist for compatibility and selected internal
@@ -506,7 +553,7 @@ RTL halts in a fault state and exposes a four-bit code:
 | 2 | FAULT_DRAM_OOB | DRAM transfer outside modeled range |
 | 3 | FAULT_SRAM_OOB | SRAM access outside selected buffer; also a same-cycle, same-buffer Port A / Port S collision (DMA, SFU, or helper against the systolic engine) |
 | 4 | FAULT_NO_CONFIG | Required tile or attention context is absent/inconsistent |
-| 5 | FAULT_BAD_BUF | Buffer ID `0b11` outside the MATMUL.V and decoder row encodings |
+| 5 | FAULT_BAD_BUF | Buffer ID `0b11` outside MATMUL.V, MATMUL.S and decoder row encodings |
 | 6 | FAULT_UNSUPPORTED_OP | Legal software operation/parameter not implemented in RTL |
 
 Examples of unsupported RTL forms are generation-2 `flags=0`, non-immediate

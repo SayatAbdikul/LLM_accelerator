@@ -35,7 +35,11 @@ from ...isa.instructions import (
     SyncInsn,
     VaddFp32Insn,
 )
-from ...isa.opcodes import ABUF_SIZE, ACCUM_SIZE, BUF_ABUF, BUF_ACCUM, BUF_WBUF, WBUF_SIZE
+from ...isa.opcodes import (
+    ABUF_SIZE, ACCUM_SIZE, BUF_ABUF, BUF_ACCUM, BUF_WBUF, WBUF_SIZE,
+    MATMUL_STREAM_MAX_BYTES, MATMUL_STREAM_MAX_N,
+)
+from ..emit._common import _set_addr
 from ..tiler import TILE, pad_dim
 from ._common import UNIT, _abuf_alloc_fp32, _m_exact_rows, _zero_fill_fp32_padding_rows
 
@@ -86,6 +90,27 @@ def _act_quant_tiles(M_pad: int, K_pad: int) -> tuple[int, int]:
             f"CONFIG_TILE M field (M_pad={M_pad}, K_pad={K_pad})"
         )
     return m_tiles, k_tiles
+
+
+def _can_stream(cg: "CodeGenerator", node: "IRNode", k: int, n: int) -> bool:
+    """Only single-stream decode with a contiguous, padded INT8 weight tile."""
+    return (cg.options.stream_gemv and cg.stream_name == "decode"
+            and node.output_shape[0] == 1 and getattr(cg.kv_layout, "n_streams", 1) == 1
+            and cg.weight_dtypes.get(node.inputs[1]) != "int4"
+            and n <= MATMUL_STREAM_MAX_N and k * n <= MATMUL_STREAM_MAX_BYTES)
+
+
+def _stream_product(cg: "CodeGenerator", node: "IRNode", src: int, symbol: str, k: int, n: int) -> None:
+    """R0 points to exactly the same [K,N] bytes as the ordinary weight LOAD."""
+    offset = cg._dram_offset_required(symbol, "streaming INT8 weights")
+    pc = len(cg.instructions)
+    cg.instructions.extend(_set_addr(0, offset))
+    cg._record_addr_site(pc, pc + 1, 0, relocation_symbol="data_base")
+    cg._emit(ConfigTileInsn(M=0, N=n // TILE - 1, K=k // TILE - 1, m_exact=1))
+    cg._emit(MatmulInsn(src1_buf=BUF_ABUF, src1_off=src, dst_buf=BUF_ACCUM, stream=True))
+    cg._emit(SyncInsn(resource_mask=0b010))
+    cg.optimization_events.append({"kind": "stream_gemv", "node": node.name,
+                                   "k": k, "n": n, "weight_bytes": k * n})
 
 
 def emit_matmul_w8a16(cg: "CodeGenerator", node: "IRNode") -> None:
@@ -223,11 +248,13 @@ def emit_matmul_w8a16(cg: "CodeGenerator", node: "IRNode") -> None:
             if cg.mem.abuf.get(input_name) is not None:
                 cg.mem.abuf.free(input_name)
 
-    # ----- Stage 3: Load INT8 weights + FP16 PC scales to WBUF -----
-    dram_off = cg._dram_offset_required(weight_name, f"loading weight '{weight_name}'")
-    w_alloc = cg.mem.wbuf.alloc(f"_w_{weight_name}", w_q.size)
-    cg._emit_dma_load(BUF_WBUF, w_alloc.offset_units, w_q.size, 0, dram_off)
-    cg._emit(SyncInsn(resource_mask=0b001))
+    # Stage scales in WBUF. The array also needs a resident weight tile.
+    stream = _can_stream(cg, node, K_pad, N_pad) and w_q.shape == (K_pad, N_pad)
+    if not stream:
+        dram_off = cg._dram_offset_required(weight_name, f"loading weight '{weight_name}'")
+        w_alloc = cg.mem.wbuf.alloc(f"_w_{weight_name}", w_q.size)
+        cg._emit_dma_load(BUF_WBUF, w_alloc.offset_units, w_q.size, 0, dram_off)
+        cg._emit(SyncInsn(resource_mask=0b001))
 
     pc_scale_dram = cg._dram_offset_required(
         pc_scale_sym,
@@ -241,28 +268,32 @@ def emit_matmul_w8a16(cg: "CodeGenerator", node: "IRNode") -> None:
     cg._emit(SyncInsn(resource_mask=0b001))
 
     # ----- Stage 4: MATMUL (INT8 × INT8 → INT32 ACCUM) -----
-    # W4A16 plan Phase 2: set CONFIG_TILE bit [28] when the weight is INT4.
-    # Lever C: the DEQUANT epilogue (Stage 5) reuses this CONFIG and writes
-    # exactly the real output rows. The MATMUL ignores m_exact (systolic),
-    # so setting it here truncates only the SFU dequant; pad output rows
-    # stay stale and are re-zeroed by the next matmul's MAX_ABS pad-fill.
-    cg._emit(ConfigTileInsn(
-        M=m_tiles - 1, N=N_pad // TILE - 1, K=k_tiles - 1,
-        weight_int4=(cg.weight_dtypes.get(weight_name) == "int4"),
-        m_exact=_m_exact_rows(M, M_pad),
-    ))
-    cg._emit(MatmulInsn(
-        src1_buf=BUF_ABUF, src1_off=int8_scratch.offset_units,
-        src2_buf=BUF_WBUF, src2_off=w_alloc.offset_units,
-        dst_buf=BUF_ACCUM, dst_off=0,
-        flags=0,
-    ))
-    cg._emit(SyncInsn(resource_mask=0b010))  # wait systolic
+    if stream:
+        _stream_product(cg, node, int8_scratch.offset_units, weight_name, K_pad, N_pad)
+    else:
+        # W4A16 plan Phase 2: set CONFIG_TILE bit [28] when the weight is INT4.
+        # Lever C: the DEQUANT epilogue (Stage 5) reuses this CONFIG and writes
+        # exactly the real output rows. The MATMUL ignores m_exact (systolic),
+        # so setting it here truncates only the SFU dequant; pad output rows
+        # stay stale and are re-zeroed by the next matmul's MAX_ABS pad-fill.
+        cg._emit(ConfigTileInsn(
+            M=m_tiles - 1, N=N_pad // TILE - 1, K=k_tiles - 1,
+            weight_int4=(cg.weight_dtypes.get(weight_name) == "int4"),
+            m_exact=_m_exact_rows(M, M_pad),
+        ))
+        cg._emit(MatmulInsn(
+            src1_buf=BUF_ABUF, src1_off=int8_scratch.offset_units,
+            src2_buf=BUF_WBUF, src2_off=w_alloc.offset_units,
+            dst_buf=BUF_ACCUM, dst_off=0,
+            flags=0,
+        ))
+        cg._emit(SyncInsn(resource_mask=0b010))  # wait systolic
 
     # INT8 scratch and weight blob are no longer needed.
     if not retain_quant:
         cg.mem.abuf.free(int8_scratch.name)
-    cg.mem.wbuf.free(f"_w_{weight_name}")
+    if not stream:
+        cg.mem.wbuf.free(f"_w_{weight_name}")
 
     # ----- Stage 5: DEQUANT_ACCUM_FP32_SCALED → FP32 output -----
     # CONFIG_TILE already at M_pad × N_pad from the MATMUL emission;
@@ -541,45 +572,43 @@ def emit_matmul_w8a16_large_weight_tiled(
         cg._emit_dma_load(BUF_WBUF, wa.offset_units, gk_len * gn_len, 0, wt_dram)
         return wa
 
-    if pipeline_full_k:
-        # Software pipeline: prefetch group g+1's weights (DMA → alternate WBUF
-        # region) during group g's MATMUL, so the weight load rides DMA‖Systolic
-        # while the array streams the current tile via its dedicated WBUF read
-        # port. W[g] is already resident (drained by group g-1's pc/dequant
-        # SYNC(0b001)), so only the prologue needs a weight SYNC. Each pc/dequant
-        # SYNC(0b001) drains the prefetch before the SFU dequant, so SFU never
-        # overlaps DMA. (Output-store overlap was also tried — Phase 2.5 — but
-        # measured 0 gain: with weights prefetched, the DMA engine's total work
-        # plus the non-overlappable SFU is the floor, not store scheduling. So
-        # the store is drained per-group here for simplicity.)
-        cur_w = _load_group_weight(0)          # prologue: begin loading group 0
-        cg._emit(SyncInsn(resource_mask=0b001))   # ensure group 0 weights landed
+    stream = all(ks == 0 and kl == K_pad and _can_stream(cg, node, kl, nl)
+                 for ks, kl, _, nl in tile_plan)
+    if pipeline_full_k or stream:
+        # The array overlaps adjacent weight loads. MATMUL.S instead
+        # consumes each weight tile directly during its own transfer.
+        if not stream:
+            cur_w = _load_group_weight(0)          # prologue: begin loading group 0
+            cg._emit(SyncInsn(resource_mask=0b001))   # ensure group 0 weights landed
         for g, ((n_start, n_len), _kl) in enumerate(n_tile_groups):
             n_tile_units = n_len // TILE
             out_tile_alloc = cg.mem.abuf.alloc(
                 f"{node.name}_out_tile_n{n_start}", M_pad * n_len * cg.elem_bytes
             )
-            # Prefetch group g+1 weights — DMA overlaps this MATMUL (the win).
-            nxt_w = _load_group_weight(g + 1) if g + 1 < len(n_tile_groups) else None
-            cg._emit(ConfigTileInsn(
-                M=m_tiles - 1, N=n_tile_units - 1, K=(K_pad // TILE) - 1,
-                weight_int4=(cg.weight_dtypes.get(weight_name) == "int4"),
-            ))
-            cg._emit(MatmulInsn(
-                src1_buf=BUF_ABUF, src1_off=int8_scratch.offset_units,
-                src2_buf=BUF_WBUF, src2_off=cur_w.offset_units,
-                dst_buf=BUF_ACCUM, dst_off=0,
-                flags=0,
-            ))
-            cg._emit(SyncInsn(resource_mask=0b010))   # wait systolic
-            cg.mem.wbuf.free(cur_w.name)
-            # pc load + DEQUANT (its SYNC(0b001) also drains the nxt_w prefetch),
-            # then the output store, drained immediately.
+            if stream:
+                symbol = cg._large_weight_tile_symbol(weight_name, 0, K_pad, n_start, n_len)
+                _stream_product(cg, node, int8_scratch.offset_units, symbol, K_pad, n_len)
+            else:
+                nxt_w = _load_group_weight(g + 1) if g + 1 < len(n_tile_groups) else None
+                cg._emit(ConfigTileInsn(
+                    M=m_tiles - 1, N=n_tile_units - 1, K=(K_pad // TILE) - 1,
+                    weight_int4=(cg.weight_dtypes.get(weight_name) == "int4"),
+                ))
+                cg._emit(MatmulInsn(
+                    src1_buf=BUF_ABUF, src1_off=int8_scratch.offset_units,
+                    src2_buf=BUF_WBUF, src2_off=cur_w.offset_units,
+                    dst_buf=BUF_ACCUM, dst_off=0,
+                    flags=0,
+                ))
+                cg._emit(SyncInsn(resource_mask=0b010))   # wait systolic
+                cg.mem.wbuf.free(cur_w.name)
+                # pc load + DEQUANT (its SYNC(0b001) also drains the nxt_w prefetch),
+                # then the output store, drained immediately.
+                cur_w = nxt_w
             _emit_pc_dequant(n_start, n_len, n_tile_units, out_tile_alloc)
             _emit_output_store(n_start, n_len, out_tile_alloc)
             cg._emit(SyncInsn(resource_mask=0b010))
             cg.mem.abuf.free(out_tile_alloc.name)
-            cur_w = nxt_w
         # Register output + finalize below (shared epilogue after the loop).
         cg.mem.abuf.free(int8_scratch.name)
         cg.dram_temp_outputs[node.name] = dram_temp_off
@@ -870,9 +899,11 @@ def _emit_matmul_w8a16_large_input_streaming(
             cg._emit_dma_load(BUF_WBUF, wa.offset_units, _kl * n_len, 0, wt_dram)
             return wa
 
-        _pf0_ks, _pf0_kl = k_tile_list[0]
-        cur_w = _load_w_tile(_pf0_ks, _pf0_kl)          # prologue: first weight
-        cg._emit(SyncInsn(resource_mask=0b001))          # ensure it landed
+        stream = all(_can_stream(cg, node, kl, n_len) for _, kl in k_tile_list)
+        if not stream:
+            _pf0_ks, _pf0_kl = k_tile_list[0]
+            cur_w = _load_w_tile(_pf0_ks, _pf0_kl)          # prologue: first weight
+            cg._emit(SyncInsn(resource_mask=0b001))          # ensure it landed
 
         for k_idx, (k_start, k_len) in enumerate(k_tile_list):
             from .quantization import prepare_streamed_activation
@@ -883,35 +914,36 @@ def _emit_matmul_w8a16_large_input_streaming(
             )
             k_tiles_units = k_len // TILE
 
-            # Stage 4: PREFETCH the next k-tile's weight (deferred, no sync) so
-            # its DMA overlaps this tile's MATMUL below. `cur_w` (this tile's
-            # weight) is already resident — loaded by the prologue or the prior
-            # iteration's prefetch. The prefetch is drained by this tile's
-            # pc-scale SYNC 0b001 (below) before the next MATMUL reads it.
-            if k_idx + 1 < len(k_tile_list):
-                _nks, _nkl = k_tile_list[k_idx + 1]
-                nxt_w = _load_w_tile(_nks, _nkl)
+            # Each K tile starts a new integer sum. Both paths preserve
+            # the order of dequantization and floating-point accumulation.
+            if stream:
+                symbol = cg._large_weight_tile_symbol(weight_name, k_start, k_len, n_start, n_len)
+                _stream_product(cg, node, int8_tile_alloc.offset_units, symbol, k_len, n_len)
             else:
-                nxt_w = None
+                if k_idx + 1 < len(k_tile_list):
+                    _nks, _nkl = k_tile_list[k_idx + 1]
+                    nxt_w = _load_w_tile(_nks, _nkl)
+                else:
+                    nxt_w = None
 
-            # Stage 5: INT8 × INT8 MATMUL (flags=0 — each K-tile resets
-            # ACCUM because we dequant per-K-tile and FP32 accumulate).
-            # W4A16 plan Phase 2: set CONFIG_TILE bit [28] for INT4 weights.
-            cg._emit(ConfigTileInsn(
-                M=m_tiles - 1, N=n_tile_units - 1, K=k_tiles_units - 1,
-                weight_int4=(cg.weight_dtypes.get(weight_name) == "int4"),
-            ))
-            cg._emit(MatmulInsn(
-                src1_buf=BUF_ABUF, src1_off=int8_tile_alloc.offset_units,
-                src2_buf=BUF_WBUF, src2_off=cur_w.offset_units,
-                dst_buf=BUF_ACCUM, dst_off=0,
-                flags=0,
-            ))
-            cg._emit(SyncInsn(resource_mask=0b010))
+                # Stage 5: INT8 × INT8 MATMUL (flags=0 — each K-tile resets
+                # ACCUM because we dequant per-K-tile and FP32 accumulate).
+                # W4A16 plan Phase 2: set CONFIG_TILE bit [28] for INT4 weights.
+                cg._emit(ConfigTileInsn(
+                    M=m_tiles - 1, N=n_tile_units - 1, K=k_tiles_units - 1,
+                    weight_int4=(cg.weight_dtypes.get(weight_name) == "int4"),
+                ))
+                cg._emit(MatmulInsn(
+                    src1_buf=BUF_ABUF, src1_off=int8_tile_alloc.offset_units,
+                    src2_buf=BUF_WBUF, src2_off=cur_w.offset_units,
+                    dst_buf=BUF_ACCUM, dst_off=0,
+                    flags=0,
+                ))
+                cg._emit(SyncInsn(resource_mask=0b010))
+                cg.mem.wbuf.free(cur_w.name)
+                cur_w = nxt_w
             if not retain_activation:
                 cg.mem.abuf.free(int8_tile_alloc.name)
-            cg.mem.wbuf.free(cur_w.name)
-            cur_w = nxt_w
 
             # Per-K-tile PC scale (+ bias under fp16) load. Kept inside
             # the K loop so weight tile + PC scale never co-exist in WBUF.

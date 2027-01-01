@@ -75,7 +75,8 @@ class ModernDecoder:
         cache_base = len(data)
         data.extend(cache.data if cache is not None else bytes(layout.kv_cache_size))
         emitter = _Emitter(self.packed, layout, cache_base,
-                           options.qkt_vector and start > 0 and steps == 1)
+                           options.qkt_vector and start > 0 and steps == 1,
+                           options.stream_gemv and batch == 1 and start > 0 and steps == 1)
         for stream in range(batch):
             for i in range(steps):
                 emitter.token(int(tokens[stream, i]), stream, start + i,
@@ -86,12 +87,13 @@ class ModernDecoder:
 
 
 class _Emitter:
-    def __init__(self, packed, layout, cache_base, vector):
+    def __init__(self, packed, layout, cache_base, vector, stream):
         self.p = packed
         self.c = c = packed.config
         self.layout = layout
         self.cache_base = cache_base
         self.vector = vector
+        self.stream = stream
         self.vector_ops = 0
         self.words = bytearray()
         self.page = None
@@ -118,15 +120,18 @@ class _Emitter:
         if sync:
             self.words.extend(encode(SyncInsn(resource_mask=sync)))
 
+    def set_base(self, offset):
+        self.relocations.append((len(self.words), offset))
+        self.emit(SetAddrLoInsn(addr_reg=0))
+        self.emit(SetAddrHiInsn(addr_reg=0))
+
     def dma(self, addr, size, buf=BUF_WBUF, off=0, *, store=False, transpose=0):
         # Keep the 16-bit offset within reach. Relocate each 1 MiB page
         # after instruction emission determines the unified DRAM data base.
         page, delta = divmod(addr, 1 << 20)
         if page != self.page:
             self.page = page
-            self.relocations.append((len(self.words), page << 20))
-            self.emit(SetAddrLoInsn(addr_reg=0))
-            self.emit(SetAddrHiInsn(addr_reg=0))
+            self.set_base(page << 20)
         if addr % UNIT or size % UNIT or not 0 < size <= 65535*UNIT:
             raise ValueError("Unaligned or oversized decoder DMA")
         cls = StoreInsn if store else LoadInsn
@@ -137,8 +142,8 @@ class _Emitter:
     def finish(self, data):
         self.emit(HaltInsn())
         base = pad_dim(len(self.words))
-        for offset, page in self.relocations:
-            addr = base + page
+        for offset, relative_addr in self.relocations:
+            addr = base + relative_addr
             self.words[offset:offset+16] = (
                 encode(SetAddrLoInsn(addr_reg=0, imm28=addr & 0xfffffff))
                 + encode(SetAddrHiInsn(addr_reg=0, imm28=addr >> 28)))
@@ -156,10 +161,10 @@ class _Emitter:
         self.emit(QuantFp32Int8Insn(src1_off=src, dst_off=self.scratch,
                                     sreg=2 if fixed else 0, flags=1), sync=4)
 
-    def product(self, n, k, scales, dst, *, vector=False):
+    def product(self, n, k, scales, dst, *, vector=False, stream=False):
         self.tile(n, k)
-        self.emit(MatmulInsn(src1_off=self.scratch, src2_buf=BUF_WBUF, dst_buf=BUF_ACCUM,
-                             vector=vector), sync=2)
+        self.emit(MatmulInsn(src1_off=self.scratch, src2_buf=0 if stream else BUF_WBUF,
+                             dst_buf=BUF_ACCUM, vector=vector, stream=stream), sync=2)
         self.vector_ops += int(vector)
         # The product is complete. Reuse WBUF for the scales and biases.
         self.dma(scales, 4*n)
@@ -170,8 +175,15 @@ class _Emitter:
         blocks = self.p.matrices[name]
         self.quant(src, blocks[0].inputs)
         for block in blocks:
-            self.dma(block.matrix, block.inputs * block.outputs)
-            self.product(block.outputs, block.inputs, block.metadata, dst)
+            if self.stream:
+                # PackedDecoder already caps each contiguous [K,N] block
+                # at 1024 channels and 256 KiB. R0 now points at the block
+                # itself, so the next ordinary DMA must restore its page.
+                self.set_base(block.matrix)
+                self.page = None
+            else:
+                self.dma(block.matrix, block.inputs * block.outputs)
+            self.product(block.outputs, block.inputs, block.metadata, dst, stream=self.stream)
             dst += block.outputs * 2 // UNIT
 
     def norm(self, name, src):

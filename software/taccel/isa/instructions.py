@@ -52,11 +52,18 @@ class RTypeInsn(Instruction):
 class MatmulInsn(RTypeInsn):
     opcode: Opcode = field(default=Opcode.MATMUL, init=False)
     vector: bool = False  # One query times token-major keys transposed logically.
+    stream: bool = False  # One activation row times DRAM weights at R0.
 
     def __post_init__(self):
         super().__post_init__()
         if not isinstance(self.vector, bool):
             raise ValueError("vector must be a boolean")
+        if not isinstance(self.stream, bool):
+            raise ValueError("stream must be a boolean")
+        if self.stream:
+            if (self.vector or self.src1_buf != BUF_ABUF or self.dst_buf != BUF_ACCUM
+                    or self.src2_buf or self.src2_off or self.flags or self.sreg):
+                raise ValueError("MATMUL.S requires ABUF, R0, ACCUM with all other fields zero")
         if self.vector:
             if (self.src1_buf, self.src2_buf, self.dst_buf) != (BUF_ABUF, BUF_WBUF, BUF_ACCUM):
                 raise ValueError("MATMUL.V requires ABUF, WBUF, ACCUM in that order")

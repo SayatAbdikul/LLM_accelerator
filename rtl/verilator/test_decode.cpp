@@ -419,8 +419,8 @@ int main(int argc, char** argv) {
     }
     end_test();
 
-    // Only the pair (reserved source 2, S15) on MATMUL selects vector.
-    // S15 by itself has always been legal on an ordinary array multiply.
+    // The two reserved-source MATMUL pairs select independent engines.
+    // S12 and S15 alone still select an ordinary array multiply.
     begin_test("decode_vector_escape");
     for (uint64_t reg = 0; reg < 16; ++reg) {
         const uint64_t word = (uint64_t(0x0A) << OPCODE_SHIFT) |
@@ -428,15 +428,20 @@ int main(int argc, char** argv) {
         apply(word | (uint64_t(1) << R_SRC2_BUF_SHIFT));
         CHK(illegal, 0);
         CHK(gemv, 0);
+        CHK(stream_gemv, 0);
         apply(word | (uint64_t(3) << R_SRC2_BUF_SHIFT));
-        CHK(illegal, reg != 15);
+        CHK(illegal, reg != 15 && reg != 12);
         CHK(gemv, reg == 15);
+        CHK(stream_gemv, reg == 12);
         if (reg == 15) CHK(src2_buf, 1);
     }
-    apply((uint64_t(0x0B) << OPCODE_SHIFT) | (uint64_t(3) << R_SRC2_BUF_SHIFT) |
-          (uint64_t(15) << R_SREG_SHIFT));
-    CHK(illegal, 1);
-    CHK(gemv, 0);
+    for (uint64_t reg : {12, 15}) {
+        apply((uint64_t(0x0B) << OPCODE_SHIFT) | (uint64_t(3) << R_SRC2_BUF_SHIFT) |
+              (reg << R_SREG_SHIFT));
+        CHK(illegal, 1);
+        CHK(gemv, 0);
+        CHK(stream_gemv, 0);
+    }
     end_test();
 
     // -----------------------------------------------------------------------

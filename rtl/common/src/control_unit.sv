@@ -55,7 +55,8 @@ module control_unit
   // drop-free A/B reference (see the run_program_noovl Makefile target) and as a
   // safe-mode fallback.
   parameter bit SYS_DMA_OVERLAP = 1'b1,
-  parameter bit GEMV_ENABLE = 1'b1
+  parameter bit GEMV_ENABLE = 1'b1,
+  parameter bit STREAM_GEMV_ENABLE = 1'b0
 ) (
   input  logic          clk,
   input  logic          rst_n,
@@ -108,6 +109,8 @@ module control_unit
   input  logic          dma_busy,
   input  logic          sys_busy,
   input  logic          gemv_busy,
+  input  logic          stream_addr_aligned,
+  output logic [15:0]   stream_beats,
   input  logic          sfu_busy,
   input  logic          helper_busy,
 
@@ -299,10 +302,34 @@ module control_unit
       ({1'b0, insn.src2_off} + gemv_key_rows > 17'(WBUF_ROWS)) ||
       ({1'b0, insn.dst_off} + (gemv_strips << 2) > 17'(ACCUM_ROWS));
 
+  // MATMUL.S consumes a contiguous K x N byte tile at R0. Compute its
+  // length at CONFIG, before dispatch. Retain the carry for 1024 x 64
+  // tiles. Never truncate a too-large product into a valid DMA request.
+  logic [16:0] stream_tiles_q;
+  logic stream_shape_ok_q, stream_unsupported;
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      stream_shape_ok_q <= 0;
+      stream_tiles_q <= 0;
+    end else if (tile_we) begin
+      stream_shape_ok_q <= insn.c_tile_m == 0 && insn.c_m_exact == 1 &&
+                           !insn.c_weight_int4 && insn.c_tile_n < 64;
+      stream_tiles_q <= (17'(insn.c_tile_n[5:0]) + 17'd1) *
+                        (17'(insn.c_tile_k) + 17'd1);
+    end
+  end
+  assign stream_beats = STREAM_GEMV_ENABLE ? {stream_tiles_q[11:0], 4'd0} : 16'd0;
+  assign stream_unsupported = !STREAM_GEMV_ENABLE || !stream_shape_ok_q ||
+      stream_tiles_q > 17'(WBUF_ROWS / 16) || !stream_addr_aligned ||
+      insn.src1_buf != BUF_ABUF || insn.src2_off != 0 || insn.flags ||
+      ({1'b0, insn.src1_off} + {7'd0, tile_k} + 17'd1 > 17'(ABUF_ROWS)) ||
+      ({1'b0, insn.dst_off} + (gemv_strips << 2) > 17'(ACCUM_ROWS));
+
   logic matmul_unsupported_now;
   assign matmul_unsupported_now =
       (insn.opcode == OP_MATMUL) && tile_valid &&
       ((insn.gemv && gemv_unsupported) ||
+       (insn.stream_gemv && stream_unsupported) ||
        (insn.src1_buf == BUF_ACCUM) || (insn.src2_buf == BUF_ACCUM) ||
        (insn.dst_buf != BUF_ACCUM) ||
        ((insn.src1_buf == BUF_WBUF) && (insn.src2_buf == BUF_WBUF) &&
@@ -345,7 +372,7 @@ module control_unit
   assign dma_ready_now = !sfu_busy && !dma_busy && !helper_busy &&
                          (!gemv_busy || key_prefetch_ok) && (SYS_DMA_OVERLAP || !sys_busy);
   assign sys_ready_now = !sys_busy && !sfu_busy && !helper_busy &&
-                         ((SYS_DMA_OVERLAP && !insn.gemv) || !dma_busy);
+                         ((SYS_DMA_OVERLAP && !insn.gemv && !insn.stream_gemv) || !dma_busy);
 
   // -------------------------------------------------------------------------
   // Sequential FSM + registers

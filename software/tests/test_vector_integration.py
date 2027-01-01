@@ -37,7 +37,8 @@ def runner():
     return binary
 
 
-def run(runner, work, ops, data=b"", *, interval=1, expected_fault=0, fault_opcode=0x0A):
+def run(runner, work, ops, data=b"", *, interval=1, expected_fault=0, fault_opcode=0x0A,
+        stream_fault=False):
     words = [op if isinstance(op, bytes) else encode(op) for op in [*ops, HaltInsn()]]
     program = ProgramBinary(instructions=b"".join(words), insn_count=len(words),
                             data=bytes(data), data_base=BASE)
@@ -53,7 +54,13 @@ def run(runner, work, ops, data=b"", *, interval=1, expected_fault=0, fault_opco
     if expected_fault:
         assert result["status"] == "fault" and result["fault_code"] == expected_fault
         assert result["fault_context"]["opcode"] == fault_opcode
-        assert not result["vector_dispatches"] and not result["busy_cycles"]["systolic"]
+        assert not result["vector_dispatches"]
+        if stream_fault:  # DMA checks the DRAM range after MATMUL.S dispatch.
+            assert result["stream_gemv_dispatches"] == 1 and not result["stream_gemv_beats"]
+            assert not result["dma"]["accepted_bytes"]
+            assert not result["sram_accesses"]["accum"]["writes"]
+        else:
+            assert not result["busy_cycles"]["systolic"]
         return
     validate_runner_summary(result)
     # Independently execute the same instruction bytes in the software model.

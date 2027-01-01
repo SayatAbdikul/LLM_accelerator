@@ -29,6 +29,7 @@ MNEMONIC_MAP = {
     "BUF_COPY": Opcode.BUF_COPY,
     "MATMUL": Opcode.MATMUL,
     "MATMUL.V": Opcode.MATMUL,
+    "MATMUL.S": Opcode.MATMUL,
     **dict.fromkeys(ROW_MNEMONICS, Opcode.GELU_FP32),
     "REQUANT": Opcode.REQUANT,
     "REQUANT_PC": Opcode.REQUANT_PC,
@@ -176,6 +177,15 @@ def parse_line(line: str) -> Tuple[Optional[str], Optional[Instruction]]:
         params = _parse_kv_or_positional_bufcopy(args_str)
         return label, BufCopyInsn(**params)
 
+    elif mnemonic == "MATMUL.S":
+        parts = [p.strip() for p in args_str.split(',')]
+        if (len(parts) != 3 or parts[1].upper() != "R0" or
+                not all(BUF_REF_RE.fullmatch(p) for p in (parts[0], parts[2]))):
+            raise SyntaxError("MATMUL.S expects ABUF[offset], R0, ACCUM[offset]")
+        src, dst = parse_buf_ref(parts[0]), parse_buf_ref(parts[2])
+        return label, MatmulInsn(src1_buf=src[0], src1_off=src[1],
+                                 dst_buf=dst[0], dst_off=dst[1], stream=True)
+
     elif mnemonic == "MATMUL.V" or mnemonic in ROW_MNEMONICS:
         # A distinct mnemonic prevents an old assembler from silently
         # ignoring a mode option and emitting an ordinary MATMUL.
@@ -191,6 +201,8 @@ def parse_line(line: str) -> Tuple[Optional[str], Optional[Instruction]]:
 
     elif opcode in (Opcode.MATMUL, Opcode.REQUANT, Opcode.REQUANT_PC,
                     Opcode.SCALE_MUL, Opcode.VADD, Opcode.DEQUANT_ADD):
+        if opcode == Opcode.MATMUL and re.search(r'\bstream\s*=', args_str, re.I):
+            raise SyntaxError("Use the MATMUL.S mnemonic for streaming weights")
         if opcode == Opcode.MATMUL and re.search(r'\bvector\s*=', args_str, re.I):
             raise SyntaxError("Use the MATMUL.V mnemonic for vector execution")
         return label, _parse_r_type(opcode, args_str)

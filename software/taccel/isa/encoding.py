@@ -2,7 +2,7 @@
 import struct
 from .opcodes import (
     Opcode, InsnFormat, OPCODE_FORMAT, RETIRED_OPCODES,
-    BUF_ABUF, BUF_WBUF, BUF_RESERVED, MATMUL_VECTOR_ESCAPE,
+    BUF_ABUF, BUF_WBUF, BUF_RESERVED, MATMUL_VECTOR_ESCAPE, MATMUL_STREAM_ESCAPE,
     OPCODE_SHIFT, OPCODE_MASK,
     R_SRC1_BUF_SHIFT, R_SRC1_OFF_SHIFT, R_SRC2_BUF_SHIFT, R_SRC2_OFF_SHIFT,
     R_DST_BUF_SHIFT, R_DST_OFF_SHIFT, R_SREG_SHIFT, R_FLAGS_SHIFT,
@@ -71,6 +71,8 @@ def encode(insn: Instruction) -> bytes:
         src2_buf, sreg = insn.src2_buf, insn.sreg
         if isinstance(insn, MatmulInsn) and insn.vector:
             src2_buf, sreg = MATMUL_VECTOR_ESCAPE
+        elif isinstance(insn, MatmulInsn) and insn.stream:
+            src2_buf, sreg = MATMUL_STREAM_ESCAPE
         src1_buf = BUF_RESERVED if isinstance(insn, DecoderRowInsn) else insn.src1_buf
         word |= (src1_buf & MASK_2BIT) << R_SRC1_BUF_SHIFT
         word |= (insn.src1_off & MASK_16BIT) << R_SRC1_OFF_SHIFT
@@ -152,6 +154,9 @@ def decode(data: bytes) -> Instruction:
         if opcode == Opcode.GELU_FP32 and src1_buf == BUF_RESERVED and sreg in DECODER_ROW_CLASSES:
             cls = DECODER_ROW_CLASSES[sreg]
             src1_buf = BUF_ABUF
+        stream = opcode == Opcode.MATMUL and (src2_buf, sreg) == MATMUL_STREAM_ESCAPE
+        if stream:
+            src2_buf, sreg = 0, 0
         vector = opcode == Opcode.MATMUL and (src2_buf, sreg) == MATMUL_VECTOR_ESCAPE
         return cls(
             src1_buf=src1_buf,
@@ -162,7 +167,7 @@ def decode(data: bytes) -> Instruction:
             dst_off=(word >> R_DST_OFF_SHIFT) & MASK_16BIT,
             sreg=0 if vector else sreg,
             flags=(word >> R_FLAGS_SHIFT) & 0x1,
-            **({"vector": True} if vector else {}),
+            **({"vector": vector, "stream": stream} if opcode == Opcode.MATMUL else {}),
         )
 
     elif fmt == InsnFormat.M_TYPE:

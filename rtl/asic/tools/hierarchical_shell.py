@@ -34,7 +34,7 @@ GEMV = {"g_gemv.u_gemv": "gemv_controller"}
 BASE_PARAMETERS = {"SFU_SYNTH_MODE": 1, "HELPER_SYNTH_MODE": 1,
                    "SYSTOLIC_ARCH_MODE": 1, "SYS_DMA_OVERLAP": 1,
                    # Preserve the original three-engine physical baseline.
-                   "GEMV_ENABLE": 0}
+                   "GEMV_ENABLE": 0, "STREAM_GEMV_ENABLE": 0}
 
 
 def write_json(path: Path, value: dict) -> None:

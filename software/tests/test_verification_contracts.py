@@ -71,6 +71,18 @@ def test_hardware_summary_counters_reconcile():
     validate_runner_summary(_hardware_summary())
 
 
+def test_stream_counts_fit_read_beats_and_reserved_compute_time():
+    summary = dict(_hardware_summary(), stream_gemv_dispatches=1, stream_gemv_cycles=30,
+                   stream_gemv_beats=16)
+    summary["dma"].update(beat_count=18, read_beat_count=16, accepted_bytes=288, read_bytes=256)
+    validate_runner_summary(summary)
+    for change in (dict(stream_gemv_dispatches=2), dict(stream_gemv_beats=17),
+                   dict(stream_gemv_cycles=15), dict(stream_gemv_beats=True),
+                   dict(vector_dispatches=1, vector_busy_cycles=29)):
+        with pytest.raises(ValueError, match="streaming GEMV"):
+            validate_runner_summary({**summary, **change})
+
+
 def test_vector_dma_overlap_is_a_subset_of_both_busy_counts():
     summary = dict(_hardware_summary(), vector_dispatches=1, vector_busy_cycles=29,
                    vector_dma_overlap_cycles=22, port_a={"dma_sys_cobusy": 22})

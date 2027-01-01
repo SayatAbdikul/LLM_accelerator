@@ -16,6 +16,38 @@ The compiler uses the array by default. On a core with `GEMV_ENABLE=1`,
 to read cached keys in token order. The option leaves prefill, projections
 and feed-forward layers on their existing paths.
 
+For batch-one decode, build with `STREAM_GEMV_ENABLE=1` and select
+`CompilerOptions(stream_gemv=True)`. [Streaming matrix-vector multiplication](software/docs/isa_spec.md#streaming-matmul)
+consumes INT8 weights as they arrive from DRAM. The 16 lanes update
+16 output channels per accepted 128-bit read. This avoids a weight-buffer
+write and read for each beat. It keeps the same DRAM weight traffic.
+GPT-2 uses this path for Q, K, V, the attention output, both feed-forward
+projections and the language model head. Small Llama and Qwen2 decoders
+also stream their linear layers. Prefill and larger batches retain the
+array schedule. Unsupported tiles and integer accumulation use the array.
+The option works independently of `qkt_vector` and `key_prefetch`.
+
+To test both hardware configurations, use separate build directories.
+The commands below use 16 MiB of simulated DRAM for synthetic cases.
+Run them from the project root with the Python environment active.
+
+```sh
+work=$(mktemp -d)
+make -C rtl/verilator -j1 BUILD_DIR="$work/off" DRAM_SIZE_124M=16777216 run_program_synth
+make -C rtl/verilator -j1 BUILD_DIR="$work/on" DRAM_SIZE_124M=16777216 \
+  VERILATOR="verilator -GSTREAM_GEMV_ENABLE=\"1'b1\"" run_program_synth
+export TACCEL_STREAM_RUNNER="$work/on/run_program_synth/Vtaccel_top"
+export TACCEL_NO_STREAM_RUNNER="$work/off/run_program_synth/Vtaccel_top"
+PYTHONPATH=software python -m pytest -qs software/tests/test_stream_gemv.py
+```
+
+The fixed-address tests print cycles for a generated one-layer GPT-2
+decoder. The width-768 case uses 12 heads, a small vocabulary and 17
+live keys. It tests read intervals of one and four cycles per beat.
+The runner reports `stream_gemv_dispatches`, `stream_gemv_beats` and
+`stream_gemv_cycles` when a stream runs. The last counter is part of
+systolic busy time and includes DMA stalls and result writes.
+
 The [small Llama and Qwen2 decoder](software/docs/modern_decoder.md) adds
 grouped-query attention, rotary position encoding, RMS normalization and a
 gated feed-forward layer. It compiles local model tensors into complete
@@ -296,6 +328,7 @@ results without naming the preset.
   The exact rules are in `software/docs/isa_spec.md`.
 - `systolic/` implements the chained 16×16 INT8 array and INT32 tiled
   accumulation.
+- `stream_gemv.svh` implements [MATMUL.S](software/docs/isa_spec.md#streaming-matmul).
 - `gemv_controller.svh` implements [MATMUL.V](software/docs/isa_spec.md#vector-matmul).
   The vector unit shares the array's issue slot, memory ports and SYNC bit.
   A running vector can overlap a direct DMA load to a disjoint WBUF region.
@@ -378,7 +411,7 @@ fixed-total GB/s memory controller.
   rejected by RTL. Supported causal decoder graphs use
   `MASKED_SOFTMAX_FP32`; the noncausal contract still needs a product decision.
 - Python supports packed INT4 weights for ordinary MATMUL. The array uses
-  INT8 weights. MATMUL.V and single-row decoder operations reject the INT4
+  INT8 weights. MATMUL.V, MATMUL.S and single-row decoder operations reject the INT4
   bit. Hardware-target compilation rejects W4 and noncausal `SOFTMAX_FP32`.
 - The verification work of 2026-12-28 leaves open items: the as-synthesized
   SFU fix has had no timing analysis, and

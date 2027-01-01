@@ -36,6 +36,7 @@
 
 `include "taccel_pkg.sv"
 `include "gemv_controller.svh"
+`include "stream_gemv.svh"
 
 module taccel_top
   import taccel_pkg::*;
@@ -57,7 +58,8 @@ module taccel_top
   // same-buffer requests fault. Set 0 for the serialized measurement control.
   parameter bit SYS_DMA_OVERLAP = 1'b1,
   // Removing the optional single-query datapath makes its escape fault.
-  parameter bit GEMV_ENABLE = 1'b1
+  parameter bit GEMV_ENABLE = 1'b1,
+  parameter bit STREAM_GEMV_ENABLE = 1'b0
 )
 (
   input  logic        clk,
@@ -313,6 +315,19 @@ module taccel_top
   logic sys_busy /* verilator public_flat_rd */;
   logic gemv_busy /* verilator public_flat_rd */;
   logic array_busy;
+  logic stream_busy /* verilator public_flat_rd */;
+  logic stream_start, dma_transfer_en;
+  logic stream_beat;
+  // The runner samples after the rising edge, when combinational RVALID
+  // can already describe the next burst. Capture the accepted event here.
+  logic obs_stream_beat_q /* verilator public_flat_rd */;
+  always_ff @(posedge clk or negedge rst_n)
+    if (!rst_n) obs_stream_beat_q <= 0;
+    else obs_stream_beat_q <= stream_beat;
+  logic [15:0] stream_beats, dma_length, dma_offset;
+  assign stream_start = STREAM_GEMV_ENABLE && sys_dispatch && insn.stream_gemv;
+  assign dma_length = stream_start ? stream_beats : insn.m_xfer_len;
+  assign dma_offset = stream_start ? 16'd0 : insn.m_dram_off;
   logic sfu_busy /* verilator public_flat_rd */, helper_busy /* verilator public_flat_rd */;
 
   // -----------------------------------------------------------------------
@@ -862,7 +877,7 @@ module taccel_top
       if (obs_dma_beat_fire_w)
         obs_dma_beat_count_q <= obs_dma_beat_count_q + 64'd1;
 
-      if (dma_dispatch) begin
+      if (dma_dispatch || stream_start) begin
         obs_dma_issue_pc_q     <= pc;
         obs_dma_issue_opcode_q <= insn.opcode;
       end
@@ -994,7 +1009,8 @@ module taccel_top
 
   control_unit #(
     .SYS_DMA_OVERLAP(SYS_DMA_OVERLAP),
-    .GEMV_ENABLE    (GEMV_ENABLE)
+    .GEMV_ENABLE    (GEMV_ENABLE),
+    .STREAM_GEMV_ENABLE(STREAM_GEMV_ENABLE)
   ) u_ctrl (
     .clk            (clk),
     .rst_n          (rst_n),
@@ -1029,7 +1045,10 @@ module taccel_top
     .sys_dispatch   (sys_dispatch),
     .sfu_dispatch   (sfu_dispatch),
     .helper_dispatch(helper_dispatch),
-    .dma_busy       (dma_busy),
+    // A fused stream reserves both resources until the last result write.
+    .dma_busy       (dma_busy || stream_busy),
+    .stream_addr_aligned(addr_rdata[3:0] == 0),
+    .stream_beats   (stream_beats),
     .sys_busy       (sys_busy),
     .gemv_busy      (gemv_busy),
     .sfu_busy       (sfu_busy),
@@ -1075,7 +1094,7 @@ module taccel_top
     .addr_hi_we   (addr_hi_we),
     .addr_wsel    (addr_wsel),
     .addr_imm28   (addr_imm28),
-    .addr_rsel    (insn.m_addr_reg),
+    .addr_rsel    ((STREAM_GEMV_ENABLE && insn.stream_gemv) ? 2'd0 : insn.m_addr_reg),
     .addr_rdata   (addr_rdata),
     .tile_we      (tile_we),
     .tile_m_in    (tile_m_in),
@@ -1180,20 +1199,25 @@ module taccel_top
     .sfu_scale_wdata(sfu_scale_wdata_w)
   );
 
+  // Reuse the LOAD burst, page and fault machinery. The zero-based
+  // virtual WBUF span bounds the transfer. Its validated data beats go
+  // exclusively to the streaming unit, without an actual Port A write.
+  assign dma_sram_en = dma_transfer_en && !stream_busy;
+  assign stream_beat = dma_transfer_en && stream_busy;
   dma_engine #(
     .DRAM_SIZE       (DRAM_SIZE)
   ) u_dma (
     .clk             (clk),
     .rst_n           (rst_n),
     // Dispatch
-    .dispatch        (dma_dispatch),
+    .dispatch        (dma_dispatch || stream_start),
     .is_store        (dma_is_store),
-    .buf_id          (insn.m_buf_id),
-    .sram_off        (insn.m_sram_off),
-    .xfer_len        (insn.m_xfer_len),
+    .buf_id          (stream_start ? BUF_WBUF : insn.m_buf_id),
+    .sram_off        (stream_start ? 16'd0 : insn.m_sram_off),
+    .xfer_len        (dma_length),
     .base_addr       (addr_rdata),
-    .dram_off        (insn.m_dram_off),
-    .is_transpose    (insn.m_transpose),
+    .dram_off        (dma_offset),
+    .is_transpose    (!stream_start && insn.m_transpose),
     .cols_log2       (insn.m_cols_log2),
     // Status
     .dma_busy        (dma_busy),
@@ -1201,7 +1225,7 @@ module taccel_top
     .dma_fault       (dma_fault_w),
     .dma_fault_code  (dma_fault_code_w),
     // SRAM Port A
-    .sram_en         (dma_sram_en),
+    .sram_en         (dma_transfer_en),
     .sram_we         (dma_sram_we),
     .sram_buf        (dma_sram_buf),
     .sram_row        (dma_sram_row),
@@ -1244,19 +1268,44 @@ module taccel_top
   logic [15:0] gemv_query_row, gemv_key_row, gemv_score_row;
   logic [127:0] gemv_score_data;
 
-  assign sys_busy = array_busy || gemv_busy;
-  assign sys_sram_a_en    = gemv_busy ? gemv_write      : array_a_en;
-  assign sys_sram_a_we    = gemv_busy ? gemv_write      : array_a_we;
-  assign sys_sram_a_buf   = gemv_busy ? BUF_ACCUM       : array_a_buf;
-  assign sys_sram_a_row   = gemv_busy ? gemv_score_row  : array_a_row;
-  assign sys_sram_a_wdata = gemv_busy ? gemv_score_data : array_a_wdata;
-  assign sys_sram_b_en    = gemv_busy ? gemv_read       : array_b_en;
-  assign sys_sram_b_buf   = gemv_busy ? BUF_ABUF        : array_b_buf;
-  assign sys_sram_b_row   = gemv_busy ? gemv_query_row  : array_b_row;
+  logic stream_read, stream_write;
+  logic [15:0] stream_act_row, stream_dst_row;
+  logic [127:0] stream_result;
+  logic [2:0] stream_phase;
+  if (STREAM_GEMV_ENABLE) begin : g_stream
+    stream_gemv u_stream (
+      .clk(clk), .rst_n(rst_n), .dispatch(stream_start), .dma_fault(dma_fault_w),
+      .tile_n(tile_n[5:0]), .beats(stream_beats),
+      .act_base(insn.src1_off), .dst_base(insn.dst_off),
+      .weight_valid(stream_beat), .weight_data(dma_sram_wdata),
+      .busy(stream_busy), .act_read(stream_read), .act_row(stream_act_row),
+      .act_data(sys_sram_b_rdata), .write_en(stream_write),
+      .dst_row(stream_dst_row), .dst_data(stream_result), .phase(stream_phase)
+    );
+  end else begin : g_no_stream
+    assign stream_busy = 0;
+    assign stream_read = 0;
+    assign stream_write = 0;
+    assign stream_act_row = 0;
+    assign stream_dst_row = 0;
+    assign stream_result = 0;
+    assign stream_phase = 0;
+  end
+
+  assign sys_busy = array_busy || gemv_busy || stream_busy;
+  assign sys_sram_a_en    = stream_busy ? stream_write : gemv_busy ? gemv_write : array_a_en;
+  assign sys_sram_a_we    = stream_busy ? stream_write : gemv_busy ? gemv_write : array_a_we;
+  assign sys_sram_a_buf   = (stream_busy || gemv_busy) ? BUF_ACCUM       : array_a_buf;
+  assign sys_sram_a_row   = stream_busy ? stream_dst_row : gemv_busy ? gemv_score_row  : array_a_row;
+  assign sys_sram_a_wdata = stream_busy ? stream_result : gemv_busy ? gemv_score_data : array_a_wdata;
+  assign sys_sram_b_en    = stream_busy ? stream_read : gemv_busy ? gemv_read : array_b_en;
+  assign sys_sram_b_buf   = (stream_busy || gemv_busy) ? BUF_ABUF        : array_b_buf;
+  assign sys_sram_b_row   = stream_busy ? stream_act_row : gemv_busy ? gemv_query_row  : array_b_row;
   assign sys_sram_w_en    = gemv_busy ? gemv_read       : array_w_en;
   assign sys_sram_w_row   = gemv_busy ? gemv_key_row    : array_w_row;
-  assign sys_obs_phase_w  = gemv_busy ? gemv_phase      : array_phase;
-  assign sys_obs_step_enable_w = gemv_busy ? ((gemv_phase == 2) || (gemv_phase == 4))
+  assign sys_obs_phase_w  = stream_busy ? stream_phase : gemv_busy ? gemv_phase      : array_phase;
+  assign sys_obs_step_enable_w = stream_busy ? ((stream_phase == 2) || (stream_phase == 4)) :
+                                 gemv_busy ? ((gemv_phase == 2) || (gemv_phase == 4))
                                            : array_step;
 
   if (GEMV_ENABLE) begin : g_gemv
@@ -1296,7 +1345,7 @@ module taccel_top
   ) u_systolic (
     .clk             (clk),
     .rst_n           (rst_n),
-    .dispatch        (sys_dispatch && !insn.gemv),
+    .dispatch        (sys_dispatch && !insn.gemv && !insn.stream_gemv),
     .tile_m          (tile_m),
     .tile_n          (tile_n),
     .tile_k          (tile_k),

@@ -19,6 +19,8 @@ class CompilerOptions:
     variable_attention: bool = False
     # Load the next packed head's keys while scoring the current head.
     key_prefetch: bool = False
+    # Target includes the optional MATMUL.S direct weight stream.
+    stream_gemv: bool = False
 
     def __post_init__(self):
         if self.variable_attention and not self.qkt_vector:

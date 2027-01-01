@@ -58,7 +58,9 @@ module decode_unit
   // -------------------------------------------------------------------------
   // The vector escape uses an otherwise illegal buffer ID. Old cores
   // therefore fault instead of treating token-major keys as a dense B tile.
-  logic gemv;
+  logic gemv, stream_gemv;
+  assign stream_gemv = (opcode_raw == OP_MATMUL) && (insn_data[40:39] == 2'b11) &&
+                       (insn_data[4:1] == 4'hc);
   assign gemv = (opcode_raw == OP_MATMUL) && (insn_data[40:39] == 2'b11) &&
                 (insn_data[4:1] == 4'hf);
   // The single-row SFU instructions use a different escape. Preserve the
@@ -80,7 +82,7 @@ module decode_unit
         5'h17, 5'h18, 5'h19, 5'h1A, 5'h1B,
         5'h1D, 5'h1E, 5'h1F: begin
           if ((insn_data[58:57] == 2'b11 && !row_sfu) ||
-              (insn_data[40:39] == 2'b11 && !gemv) ||
+              (insn_data[40:39] == 2'b11 && !gemv && !stream_gemv) ||
               insn_data[22:21] == 2'b11)
             illegal_buf = 1'b1;
         end
@@ -135,6 +137,7 @@ module decode_unit
 
     // R-type fields
     insn.gemv     = gemv;
+    insn.stream_gemv = stream_gemv;
     insn.src1_buf = insn_data[58:57];
     insn.src1_off = insn_data[56:41];
     insn.src2_buf = gemv ? BUF_WBUF : insn_data[40:39];

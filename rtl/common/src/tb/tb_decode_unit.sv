@@ -25,6 +25,7 @@ module tb_decode_unit
   output logic [15:0] dst_off,
   output logic [3:0]  sreg,
   output logic        gemv,
+  output logic        stream_gemv,
   output logic        flags,
 
   // M-type
@@ -84,6 +85,7 @@ module tb_decode_unit
   assign dst_off     = dec.dst_off;
   assign sreg        = dec.sreg;
   assign gemv        = dec.gemv;
+  assign stream_gemv = dec.stream_gemv;
   assign flags       = dec.flags;
   assign m_buf_id    = dec.m_buf_id;
   assign m_sram_off  = dec.m_sram_off;

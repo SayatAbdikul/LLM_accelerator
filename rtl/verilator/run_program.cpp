@@ -104,6 +104,7 @@ struct Summary {
     BankAccesses abuf, wbuf, accum;
     uint64_t array_steps = 0;
     // Host observations. Vector cycles are already in systolic_busy_cycles.
+    uint64_t stream_gemv_cycles = 0, stream_gemv_dispatches = 0, stream_gemv_beats = 0;
     uint64_t vector_busy_cycles = 0;
     uint64_t vector_dma_overlap_cycles = 0;
     uint64_t vector_dispatches = 0;
@@ -703,6 +704,11 @@ std::string summary_to_json(const Summary& summary) {
         oss << "  \"parse_error\": null,\n";
     }
     oss << "  \"cycles\": " << summary.cycles << ",\n";
+    if (summary.stream_gemv_dispatches) {
+        oss << "  \"stream_gemv_dispatches\": " << summary.stream_gemv_dispatches << ",\n";
+        oss << "  \"stream_gemv_cycles\": " << summary.stream_gemv_cycles << ",\n";
+        oss << "  \"stream_gemv_beats\": " << summary.stream_gemv_beats << ",\n";
+    }
     oss << "  \"vector_busy_cycles\": " << summary.vector_busy_cycles << ",\n";
     // Keep reports for existing serialized programs byte-compatible.
     if (summary.vector_dma_overlap_cycles)
@@ -1324,8 +1330,14 @@ int main(int argc, char** argv) {
 
         uint64_t vector_cycles = 0, vector_dispatches = 0;
         uint64_t vector_dma_overlap = 0;
-        bool vector_was_busy = false;
+        uint64_t stream_cycles = 0, stream_dispatches = 0, stream_beats = 0;
+        bool vector_was_busy = false, stream_was_busy = false;
         auto process_current_cycle = [&]() {
+            const bool streaming = root->taccel_top__DOT__stream_busy;
+            stream_cycles += streaming;
+            stream_dispatches += streaming && !stream_was_busy;
+            stream_beats += root->taccel_top__DOT__obs_stream_beat_q;
+            stream_was_busy = streaming;
             const bool vector_busy = root->taccel_top__DOT__gemv_busy;
             vector_cycles += vector_busy;
             vector_dma_overlap += vector_busy && root->taccel_top__DOT__dma_busy;
@@ -1405,6 +1417,9 @@ int main(int argc, char** argv) {
         summary.abuf = abuf;
         summary.wbuf = wbuf;
         summary.accum = accum;
+        summary.stream_gemv_cycles = stream_cycles;
+        summary.stream_gemv_dispatches = stream_dispatches;
+        summary.stream_gemv_beats = stream_beats;
         summary.vector_busy_cycles = vector_cycles;
         summary.vector_dma_overlap_cycles = vector_dma_overlap;
         summary.vector_dispatches = vector_dispatches;

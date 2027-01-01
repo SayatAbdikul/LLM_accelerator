@@ -268,6 +268,15 @@ def validate_runner_summary(summary: dict, *, require_hardware: bool = True) -> 
                 or bool(calls) != bool(busy) or busy < 29 * calls
                 or busy > summary.get("busy_cycles", {}).get("systolic", -1)):
             raise ValueError("invalid vector counters within systolic busy time")
+    if any(name.startswith("stream_gemv_") for name in summary):
+        calls, beats, busy = (summary.get("stream_gemv_" + key)
+                              for key in ("dispatches", "beats", "cycles"))
+        if (any(type(v) is not int or v < 1 for v in (calls, beats, busy))
+                or calls * 16 > beats or beats > busy
+                or beats > summary.get("dma", {}).get("read_beat_count", -1)
+                or busy + summary.get("vector_busy_cycles", 0)
+                > summary.get("busy_cycles", {}).get("systolic", -1)):
+            raise ValueError("invalid streaming GEMV counters")
     if "vector_dma_overlap_cycles" in summary:
         overlap = summary["vector_dma_overlap_cycles"]
         if (type(overlap) is not int or overlap < 0

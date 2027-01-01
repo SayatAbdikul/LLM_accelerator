@@ -91,6 +91,8 @@ class Disassembler:
             src1 = _buf_ref(insn.src1_buf, insn.src1_off)
             src2 = _buf_ref(insn.src2_buf, insn.src2_off)
             dst = _buf_ref(insn.dst_buf, insn.dst_off)
+            if op == Opcode.MATMUL and insn.stream:
+                return f"MATMUL.S {src1}, R0, {dst}"
             if isinstance(insn, DecoderRowInsn):
                 return f"{insn.mnemonic} {src1}, {src2}, {dst}"
             parts = [src1, src2, dst]

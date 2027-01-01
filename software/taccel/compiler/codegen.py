@@ -322,19 +322,21 @@ class CodeGenerator:
         from collections import Counter
         from ..isa.opcodes import Opcode
         histogram = Counter(insn.opcode.name for insn in self.instructions)
-        config, accum_high_water = None, 0
+        config, accum_high_water, stream_bytes = None, 0, 0
         for insn in self.instructions:
             if insn.opcode == Opcode.CONFIG_TILE:
                 config = insn
             elif insn.opcode == Opcode.MATMUL and config is not None:
-                rows = 1 if insn.vector else (config.M + 1) * TILE
+                if insn.stream:
+                    stream_bytes += (config.K + 1) * (config.N + 1) * TILE * TILE
+                rows = 1 if insn.vector or insn.stream else (config.M + 1) * TILE
                 accum_high_water = max(accum_high_water,
                     insn.dst_off * UNIT + rows * (config.N + 1) * TILE * 4)
         return {
             "target": self.target,
             "instructions": len(self.instructions),
             "opcodes": dict(sorted(histogram.items())),
-            "dma_load_bytes": sum(i.xfer_len * UNIT for i in self.instructions if i.opcode == Opcode.LOAD),
+            "dma_load_bytes": stream_bytes + sum(i.xfer_len * UNIT for i in self.instructions if i.opcode == Opcode.LOAD),
             "dma_store_bytes": sum(i.xfer_len * UNIT for i in self.instructions if i.opcode == Opcode.STORE),
             "data_bytes": len(self.dram_blob),
             "abuf_high_water_bytes": self.mem.abuf.high_water_units * UNIT,

@@ -23,7 +23,8 @@ MATMUL.V models the vector engine's busy cycles for a resident query and keys.
 """
 import numpy as np
 from . import memory
-from ..isa.opcodes import MATMUL_VECTOR_MAX_KEYS, MATMUL_VECTOR_WIDTHS
+from ..isa.opcodes import (MATMUL_STREAM_MAX_BYTES, MATMUL_STREAM_MAX_N,
+                           MATMUL_VECTOR_MAX_KEYS, MATMUL_VECTOR_WIDTHS)
 
 TILE = 16
 CYCLE_COST = 16  # cycles per 16x16 tile
@@ -56,6 +57,24 @@ def execute_matmul(state, insn):
     M = m_tiles * TILE
     N = n_tiles * TILE
     K = k_tiles * TILE
+
+    if insn.stream:
+        # Read directly from the relocated, contiguous [K,N] INT8 image.
+        exact = state.tile_config[4] if len(state.tile_config) > 4 else 0
+        base = int(state.addr_regs[0])
+        if (M != TILE or exact != 1 or weight_int4 or N > MATMUL_STREAM_MAX_N
+                or K * N > MATMUL_STREAM_MAX_BYTES or base % TILE):
+            raise ConfigError("MATMUL.S requires one row, aligned R0 and a supported INT8 tile")
+        memory._check_sram_bounds(insn.src1_buf, insn.src1_off, k_tiles)
+        memory._check_sram_bounds(insn.dst_buf, insn.dst_off, N // 4)
+        if base + K * N > len(state.dram):
+            raise memory.DRAMAccessError(base + K * N)
+        x = memory.read_int8_tile(state, insn.src1_buf, insn.src1_off, 1, K)
+        w = np.frombuffer(state.dram, dtype=np.int8, count=K*N, offset=base).reshape(K, N)
+        memory.write_int32_tile(state, insn.dst_buf, insn.dst_off, x.astype(np.int32) @ w.astype(np.int32))
+        # Ideal read beats + pipeline flush and drain. Bus stalls require RTL.
+        state.cycle_count += K * n_tiles + 3 + N // 4
+        return
 
     if insn.vector:
         m_exact = state.tile_config[4] if len(state.tile_config) > 4 else 0

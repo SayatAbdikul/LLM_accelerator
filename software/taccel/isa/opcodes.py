@@ -18,6 +18,7 @@ integer compatibility helpers at 0x0B, 0x0C, 0x0D, 0x11, and 0x13 remain
 implemented.
 
 Current extensions inside formerly reserved fields are:
+  - MATMUL src2_buf=3 plus sreg=12 for one row with weights streamed from R0;
   - MATMUL src2_buf=3 plus sreg=15 for a single query against rows of keys;
   - GELU_FP32 src1_buf=3 plus sreg=13..15 for single-row decoder operations;
   - M-type [6:3] ``cols_log2`` and [0] ``transpose`` for transposed LOAD;
@@ -164,6 +165,9 @@ R_SREG_SHIFT = 1
 R_FLAGS_SHIFT = 0
 # This pair has no legal buffer interpretation on earlier hardware. S15
 # on its own remains a valid (ignored) field on ordinary MATMUL.
+MATMUL_STREAM_ESCAPE = (BUF_RESERVED, 0xC)
+MATMUL_STREAM_MAX_N = 1024
+MATMUL_STREAM_MAX_BYTES = WBUF_SIZE  # shared DMA transfer limit
 MATMUL_VECTOR_ESCAPE = (BUF_RESERVED, 0xF)  # wire (src2_buf, sreg)
 MATMUL_VECTOR_WIDTHS = (16, 32, 64)
 MATMUL_VECTOR_MAX_KEYS = 960

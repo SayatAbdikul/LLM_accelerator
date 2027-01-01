@@ -101,6 +101,8 @@ def test_program_layout_distinguishes_executed_tokens_from_stored_logits(
 
 def test_candidate_names_and_flags_are_explicit():
     assert not matrix.candidate_options([])["combined"].qkt_vector
+    assert not matrix.candidate_options([])["combined"].stream_gemv
+    assert matrix.candidate_options(["direct=stream_gemv"])["direct"].stream_gemv
     assert not matrix.candidate_options([])["combined"].variable_attention
     assert not matrix.candidate_options([])["combined"].key_prefetch
     assert matrix.candidate_options(["ahead=qkt_vector,key_prefetch"])["ahead"].key_prefetch

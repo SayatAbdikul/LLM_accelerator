@@ -146,6 +146,7 @@ package taccel_pkg;
     //      [4:1]   = sreg,     [0]     = flags
     // MATMUL with src2_buf=11 and sreg=15 decodes to gemv with WBUF keys.
     logic        gemv;
+    logic        stream_gemv; // MATMUL.S: src2_buf=11, sreg=12, weights at R0
     logic [1:0]  src1_buf;
     logic [15:0] src1_off;
     logic [1:0]  src2_buf;
