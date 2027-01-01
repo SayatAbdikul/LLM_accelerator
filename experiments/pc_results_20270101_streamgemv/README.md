@@ -22,7 +22,7 @@ everything is local, that nothing was committed and that `main` stayed at `20362
 - **Not a quality result:** equal outputs of the two schedules do not show trained-model quality.
 - **Not a timing result:** the cycles are simulated with an ideal memory model; the tokens per second assume
   the clock. 33.333 MHz is taken as 33,333,000 Hz.
-- **In this copy (211 files, about 1.8 MB):** this README; `REPORT.md` and `COMMANDS.md`; the per-step table and
+- **In this copy (212 files, about 1.8 MB):** this README; `REPORT.md` and `COMMANDS.md`; the per-step table and
   the machine-readable comparison (`results/`, with the archived driver's own summary and the early result
   after two of the four blocks); the wrapper and the independent verifier (`wrapper/`; `wrapper_versions/` has
   the two versions of the wrapper the supervisor recorded, and every job that ran the wrapper ran the final
